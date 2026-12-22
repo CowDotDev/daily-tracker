@@ -29,6 +29,18 @@ copilot -s --model claude-haiku-5.5 --available-tools= --no-custom-instructions 
 
 `--output-format json` gives JSONL; the answer is in `assistant.message` → `data.content`.
 
+Checked 2026-12-22, when the layer was built (Linux):
+
+| Question | Answer | How |
+|---|---|---|
+| `--context default` with Haiku 5.5 | accepted | tested |
+| Reported cost against the price table | equal to the last digit | tested |
+| Signed out | exit 1, stderr `Error: No authentication information found.`; a usage file with nothing used | tested |
+| Unknown model | exit 1, stderr `Execution failed: Model "…" is not available.` | tested |
+| No network | exit 1, stderr `Error: Failed to load models`, then `[ECONNREFUSED]` | tested (dead proxy) |
+| Out of AI credits, rate limited | **not seen**; dt matches `quota`, `credits`, `402`, `429`, `rate limit` | guess |
+| Sonnet 5.5 (escalation) | ID `claude-sonnet-5.5` **not tried**; $2 in, $0.10 cached, $2.50 cache write, $10 out | docs |
+
 Open: the rates above 100K tokens; which account a signed-out CLI falls back to;
 sign-in from an app or scheduler on macOS and Windows.
 

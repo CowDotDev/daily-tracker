@@ -33,6 +33,7 @@ const TAGS: usize = 6;
 const BACKUP: usize = 7;
 const UPDATES: usize = 8;
 
+const CAP: &str = "llm.escalation_daily_cap_usd";
 const LABEL: f32 = 176.0;
 /// The width of `rune-kit`'s select in its field look.
 pub const SELECT: f32 = 280.0;
@@ -137,6 +138,8 @@ pub enum Event {
     ViewLog,
     /// Restart on what is in the checkout.
     Reload,
+    /// Ask Copilot for one tiny answer.
+    TestCopilot,
     /// Hide the window.
     Close,
     /// The window was closed by its frame.
@@ -159,6 +162,8 @@ pub struct Data {
     pub info: Value,
     pub status: Value,
     pub conflicts: Vec<String>,
+    /// `dt llm status`, or why it could not be had.
+    pub llm: Value,
 }
 
 /// Parts that are not built. Only the design renders fill this in.
@@ -206,6 +211,10 @@ pub struct Settings {
     /// Auto has nothing to follow.
     pub theme_unknown: bool,
     pub backing_up: bool,
+    /// A Copilot test is with `dt`.
+    pub testing: bool,
+    /// What the last test said: `passed`, `seconds`, `usd`.
+    pub tested: Value,
     /// `dt update status`.
     pub update: Value,
     /// A check is with `dt`.
@@ -243,6 +252,8 @@ impl Default for Settings {
             idle_available: true,
             theme_unknown: false,
             backing_up: false,
+            testing: false,
+            tested: Value::Null,
             update: Value::Null,
             checking: false,
             updating: false,
@@ -339,6 +350,9 @@ impl Settings {
     fn shown(&self, scope: Scope, key: &str) -> String {
         // "start" and "end" follow the window, so show the time they stand for.
         let value = self.value(scope, key);
+        if key == CAP && value.is_number() {
+            return format!("${:.2}", value.as_f64().unwrap_or_default());
+        }
         match value.as_str() {
             Some("start") => self.shown(scope, "checkins.start"),
             Some("end") => self.shown(scope, "checkins.end"),
@@ -422,7 +436,10 @@ impl Settings {
             return;
         }
         let Some(edit) = self.edits.get(key) else { return };
-        let typed = edit.text.trim().to_owned();
+        let mut typed = edit.text.trim().to_owned();
+        if key == CAP {
+            typed = typed.trim_start_matches('$').to_owned();
+        }
         if typed != self.shown(scope, key) {
             let kind = self.rule(key)["type"].as_str().unwrap_or_default();
             let value = match kind {
@@ -1089,6 +1106,174 @@ fn flows(ui: &mut Ui, s: &Settings) -> Vec<El> {
     out
 }
 
+fn ai(ui: &mut Ui, s: &Settings) -> Vec<El> {
+    let llm = &s.data.as_ref().expect("loaded").llm;
+    let mut out = vec![heading(ui, "GitHub Copilot", false)];
+    let Some(installed) = llm["installed"].as_bool() else {
+        let why = llm["error"]["message"].as_str().unwrap_or("dt could not say");
+        out.push(ui.fail(sentence(why)));
+        return out;
+    };
+    let signed_in = llm["signed_in"].as_bool();
+    let available = llm["model_available"].as_bool();
+    let model = llm["model_label"].as_str().unwrap_or_default().to_owned();
+    let version = llm["version"].as_str().map_or_else(|| "Installed".to_owned(), |v| format!("Installed · {v}"));
+    let waiting = "Briefings and wrap-ups wait. Nothing else is affected.";
+    let test = |ui: &Ui, label: &str| {
+        if s.testing {
+            return ui.busy("Testing…");
+        }
+        ui.button(label, Press::Neutral).on_press(|s: &mut Settings| s.ask(Event::TestCopilot))
+    };
+    let again = |ui: &Ui| row().w_full().justify_end().child(test(ui, "Test again"));
+    let command = |ui: &Ui, before: &str, command: &str, after: Option<&str>| {
+        let copied = command.to_owned();
+        let copy =
+            ui.button("Copy", Press::Neutral).on_press(move |_: &mut Settings, tx: &mut Tx| tx.copy(copied.clone()));
+        let mut said = row().gap(space::SM).center_y().child(ui.text(before)).child(ui.mono(command));
+        if let Some(after) = after {
+            said = said.child(ui.text("then")).child(ui.mono(after));
+        }
+        ui.split(said, copy)
+    };
+
+    if !installed {
+        out.push(group([ui.fail("Not installed")]));
+        out.push(command(ui, "Run", llm["install_hint"].as_str().unwrap_or_default(), None));
+        out.push(again(ui));
+        out.push(ui.muted(waiting));
+        return out;
+    }
+    if signed_in == Some(false) {
+        out.push(group([ui.ok(version), ui.fail("Signed out"), ui.pending(format!("{model} · not checked"))]));
+        out.push(command(ui, "Run", "copilot", Some("/login")));
+        out.push(again(ui));
+        out.push(
+            ui.muted("Briefings and wrap-ups wait until you sign in. Capture, check-ins and the editor still work."),
+        );
+        return out;
+    }
+    if available == Some(false) {
+        out.push(group([
+            ui.ok(version),
+            ui.ok("Signed in"),
+            ui.fail(format!("{model} isn't available on this account")),
+        ]));
+        out.push(ui.text("Check your Copilot plan and AI credits, then test again."));
+        out.push(again(ui));
+        out.push(ui.muted(waiting));
+        return out;
+    }
+
+    let account = if signed_in == Some(true) { ui.ok("Signed in") } else { ui.pending("Signed in · not checked") };
+    let answers = if available == Some(true) {
+        ui.ok(format!("{model} available"))
+    } else {
+        ui.pending(format!("{model} · not checked"))
+    };
+    out.push(group([ui.ok(version), account, ui.split(answers, test(ui, "Test"))]));
+    let tested = &s.tested;
+    if tested["passed"].as_bool() == Some(true) {
+        let seconds = tested["seconds"].as_f64().unwrap_or_default();
+        let cost = money(tested["usd"].as_f64().unwrap_or_default());
+        out.push(ui.caption(format!("Answered in {seconds:.1} s · {cost}")));
+    } else if let Some(why) = tested["error"]["message"].as_str().or(llm["error"]["message"].as_str()) {
+        out.push(ui.fail(sentence(why)).shrink());
+    }
+    out.push(ui.divider());
+    escalation(ui, s, &mut out);
+    let spent = |key: &str| money(llm["spent"][key].as_f64().unwrap_or_default());
+    out.push(ui.caption(format!("Spent today: {} · this week: {}", spent("today"), spent("week"))));
+    out
+}
+
+/// What happens when an answer fails its checks, and the models approved for single flows.
+fn escalation(ui: &mut Ui, s: &Settings, out: &mut Vec<El>) {
+    use Scope::Vault;
+    let key = "llm.escalation";
+    out.push(heading(ui, "When output fails its checks", true));
+    let chosen = s.shown(Vault, key);
+    let mut radios = RadioGroup::new().disabled(s.locked(Vault));
+    for (value, words) in [("ask", "Ask me"), ("never", "Never escalate"), ("auto_once", "Retry once")] {
+        radios = radios.item(
+            RadioItem::new(words, chosen == value)
+                .on_select(move |s: &mut Settings| s.change(Vault, "llm.escalation", Some(json!(value)))),
+        );
+    }
+    out.push(radios.build(&ui.k).label("When output fails its checks"));
+    said(ui, s, out, key);
+
+    let offered: Vec<(String, String)> = s
+        .data
+        .as_ref()
+        .and_then(|d| d.llm["models"].as_array())
+        .into_iter()
+        .flatten()
+        .map(|m| {
+            let text = |key: &str| m[key].as_str().unwrap_or_default().to_owned();
+            (text("id"), text("label"))
+        })
+        .collect();
+    let label_of =
+        |id: &str| offered.iter().find(|(known, _)| known == id).map_or_else(|| id.to_owned(), |(_, l)| l.clone());
+    let current = s.shown(Vault, "llm.escalation_model");
+    let mut listed = offered.clone();
+    if !listed.iter().any(|(id, _)| *id == current) {
+        listed.push((current.clone(), current.clone()));
+    }
+    let control = choose(ui, s, "model", "Escalation model", options(&listed), &current, s.locked(Vault), |s, id| {
+        s.change(Vault, "llm.escalation_model", Some(json!(id)));
+    });
+    item(ui, s, out, "llm.escalation_model", "Escalation model", control);
+    let cap = if chosen == "auto_once" {
+        text_field(ui, s, Vault, CAP, "Daily cap", 100.0)
+    } else {
+        ui.read_only_input("Daily cap", &s.shown(Vault, CAP), 100.0)
+    };
+    item(ui, s, out, CAP, "Daily cap (retry once)", cap);
+
+    out.push(ui.strong("Models you approved per flow"));
+    let approved = s.value(Vault, "llm.flow_models");
+    let approved = approved.as_object().cloned().unwrap_or_default();
+    if approved.is_empty() {
+        let normal = label_of(&s.shown(Vault, "llm.model"));
+        out.push(ui.muted(format!("Every flow uses {normal}.")));
+    }
+    for (flow, model) in &approved {
+        let name = match flow.as_str() {
+            "plan" => "Morning plan",
+            "wrapup" => "Wrap-up",
+            "chat_summary" => "Agent chat summary",
+            "weekly" => "Weekly rollup",
+            "ask" => "Ask",
+            "query_plan" => "Query plan",
+            "meeting_tidy" => "Meeting tidy-up",
+            other => other,
+        };
+        let words = format!("{name} → {}", label_of(model.as_str().unwrap_or_default()));
+        let mut rest = approved.clone();
+        rest.remove(flow);
+        let remove = if s.locked(Vault) {
+            ui.disabled("×", Press::Ghost)
+        } else {
+            ui.button("×", Press::Ghost)
+                .on_press(move |s: &mut Settings| s.change(Vault, "llm.flow_models", Some(json!(rest))))
+        };
+        out.push(ui.split(ui.text(words), remove.label("Remove approval")));
+    }
+    said(ui, s, out, "llm.flow_models");
+}
+
+/// A small amount with the digits that say something.
+fn money(usd: f64) -> String {
+    match usd {
+        u if u <= 0.0 => "$0.00".to_owned(),
+        u if u < 0.01 => format!("${u:.4}"),
+        u if u < 1.0 => format!("${u:.3}"),
+        u => format!("${u:.2}"),
+    }
+}
+
 fn not_configured(ui: &Ui, title: &str, why: &str) -> Vec<El> {
     vec![heading(ui, title, false), ui.pending("Not configured"), ui.muted(why)]
 }
@@ -1346,7 +1531,7 @@ pub fn rows(ui: &mut Ui, s: &Settings) -> Vec<El> {
         CHECK_INS => check_ins(ui, s),
         CALENDAR => calendar(ui, s),
         FLOWS => flows(ui, s),
-        AI => not_configured(ui, "GitHub Copilot", "AI features are not built yet. Capture and check-ins work."),
+        AI => ai(ui, s),
         AGENTS => not_configured(ui, "Agents found on this device", "Agent summaries are not built yet."),
         TAGS => tags(ui, s),
         BACKUP => backup(ui, s),

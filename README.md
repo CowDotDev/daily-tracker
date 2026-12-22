@@ -6,7 +6,8 @@ small desktop app for macOS, Linux and Windows.
 **Status: early development.** The `dt` command can set up a vault, capture into it,
 work out when to check in and back it up. The app has a tray menu, quick capture,
 check-ins, settings and updates; it has only run on Linux, its editor does not exist
-yet, and nothing has been released. See [docs/findings.md](docs/findings.md).
+yet, and there is no stable release. The GitHub Copilot layer and cost tracking are in,
+but the summaries that will use them are not. See [docs/findings.md](docs/findings.md).
 
 ## Install
 

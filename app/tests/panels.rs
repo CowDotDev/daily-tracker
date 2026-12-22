@@ -530,3 +530,31 @@ fn every_button_of_the_update_window_is_reached_with_tab() {
     let found = update_asked(&rx);
     assert!(found.contains(&update::Event::Skip) && found.contains(&update::Event::Tomorrow), "{found:?}");
 }
+
+/// The AI tab of a signed-in device.
+fn ai_tab(vault: Value) -> (Runtime<Settings>, Receiver<Msg>) {
+    let (mut rt, rx) = settings_on(4);
+    rt.update(move |s, _| {
+        let data = s.data.as_mut().expect("loaded");
+        data.vault = vault;
+        data.llm = json!({"installed": true, "version": "1.0.129", "signed_in": true, "model_available": true,
+            "model_label": "Haiku 5.5", "models": [{"id": "claude-haiku-5.5", "label": "Haiku 5.5"}],
+            "spent": {"today": 0.0, "week": 0.0}});
+    });
+    draw(&mut rt);
+    (rt, rx)
+}
+
+#[test]
+fn the_daily_cap_is_typed_with_or_without_the_dollar() {
+    let (mut rt, rx) = ai_tab(json!({"llm.escalation": "auto_once"}));
+    let key = "llm.escalation_daily_cap_usd";
+    focus(&mut rt, &format!("settings-field-{key}"));
+    for _ in 0..8 {
+        press(&mut rt, Key::Backspace, Mods::default());
+    }
+    type_text(&mut rt, "$0.5");
+    press(&mut rt, Key::Enter, Mods::default());
+    let change = Change { scope: Scope::Vault, key: key.into(), value: Some(json!(0.5)) };
+    assert!(asked(&rx).contains(&settings::Event::Change(change)));
+}

@@ -1,12 +1,12 @@
 //! Settings (SET). Drawn by the app's own window from a sample of what `dt` says. The
-//! tabs of later phases (AI, Agents, checkout mode) are mocked here.
+//! tabs of later phases (Agents, checkout mode) are mocked here.
 
 use std::borrow::Cow;
 
-use daily_tracker_app::settings::{self, Data, Later, SELECT, Settings, field, frame, heading};
+use daily_tracker_app::settings::{self, Data, Later, Settings, field, frame, heading};
 use daily_tracker_theme::{space, window};
 use rune::{El, col, row};
-use rune_kit::{Cell, Keybind, RadioGroup, RadioItem, Select, SelectAppearance, ShortcutRecorder, Table, TableColumn};
+use rune_kit::{Cell, Keybind, ShortcutRecorder, Table, TableColumn};
 use serde_json::{Value, json};
 
 use crate::State;
@@ -43,85 +43,6 @@ pub fn hotkey_field(s: &State, ui: &Ui) -> El {
         .label("Hotkey")
         .width(220.0)
         .build(&edged)
-}
-
-fn select(ui: &mut Ui, key: &str, label: &str, value: &str) -> El {
-    let control = Select::new(key.to_owned(), &[value])
-        .current(Some(value))
-        .appearance(SelectAppearance::Field)
-        .build(&ui.k, &mut ui.layer)
-        .label(label.to_owned());
-    col().w(SELECT).child(control)
-}
-
-fn group(rows: impl IntoIterator<Item = El>) -> El {
-    col().w_full().gap(space::SM).children(rows)
-}
-
-fn ai(ui: &mut Ui, frame: u8) -> Vec<El> {
-    let mut out = vec![heading(ui, "GitHub Copilot", false)];
-    let test = |ui: &Ui, label: &str| row().w_full().justify_end().child(ui.button(label, Press::Neutral));
-    match frame {
-        6 => {
-            out.push(group([
-                ui.ok("Installed · 1.0.129"),
-                ui.fail("Signed out"),
-                ui.pending("Haiku 5.5 · not checked"),
-            ]));
-            out.push(
-                ui.split(
-                    row()
-                        .gap(space::SM)
-                        .center_y()
-                        .child(ui.text("Run"))
-                        .child(ui.mono("copilot"))
-                        .child(ui.text("then"))
-                        .child(ui.mono("/login")),
-                    ui.button("Copy", Press::Neutral),
-                ),
-            );
-            out.push(test(ui, "Test again"));
-            out.push(
-                ui.muted(
-                    "Briefings and wrap-ups wait until you sign in. Capture, check-ins and the editor still work.",
-                ),
-            );
-        }
-        7 => {
-            out.push(group([
-                ui.ok("Installed · 1.0.129"),
-                ui.ok("Signed in"),
-                ui.fail("Haiku 5.5 isn't available on this account"),
-            ]));
-            out.push(ui.text("Check your Copilot plan and AI credits, then test again."));
-            out.push(test(ui, "Test again"));
-            out.push(ui.muted("Briefings and wrap-ups wait. Nothing else is affected."));
-        }
-        _ => {
-            out.push(group([
-                ui.ok("Installed · 1.0.129"),
-                ui.ok("Signed in"),
-                ui.split(ui.ok("Haiku 5.5 available"), ui.button("Test", Press::Neutral)),
-            ]));
-            out.push(ui.divider());
-            out.push(heading(ui, "When output fails its checks", true));
-            out.push(
-                RadioGroup::new()
-                    .item(RadioItem::new("Ask me", true))
-                    .item(RadioItem::new("Never escalate", false))
-                    .item(RadioItem::new("Retry once", false))
-                    .build(&ui.k)
-                    .label("When output fails its checks"),
-            );
-            let model = select(ui, "model", "Escalation model", "Sonnet 5.5");
-            out.push(field(ui, "Escalation model", model));
-            out.push(field(ui, "Daily cap (retry once)", ui.read_only_input("Daily cap", "$0.25", 100.0)));
-            out.push(ui.strong("Models you approved per flow"));
-            out.push(ui.split(ui.text("Wrap-up → Sonnet 5.5"), ui.button("×", Press::Ghost).label("Remove approval")));
-            out.push(ui.caption("Spent today: $0.0041 · this week: $0.019"));
-        }
-    }
-    out
 }
 
 fn agents_table(s: &State, ui: &Ui) -> El {
@@ -176,7 +97,19 @@ fn agents(s: &State, ui: &mut Ui) -> Vec<El> {
     ]
 }
 
-/// Checkout mode, which the updater will bring.
+/// What `dt llm status` would say: ready, signed out, or without the model.
+fn copilot(frame: u8) -> Value {
+    json!({
+        "installed": true,
+        "version": "1.0.129",
+        "signed_in": frame != 6,
+        "model_available": match frame { 6 => None, 7 => Some(false), _ => Some(true) },
+        "model_label": "Haiku 5.5",
+        "models": [{"id": "claude-haiku-5.5", "label": "Haiku 5.5"}, {"id": "claude-sonnet-5.5", "label": "Sonnet 5.5"}],
+        "spent": {"today": 0.0041, "week": 0.019},
+    })
+}
+
 /// The window as `dt` would fill it for a made-up vault.
 fn sample(ui: &Ui, frame: u8) -> Settings {
     let schema: Value = serde_json::from_str(SCHEMA).expect("the schema is JSON");
@@ -193,6 +126,7 @@ fn sample(ui: &Ui, frame: u8) -> Settings {
             "flows.primary_device": "a",
             "flows.grace_minutes": 45,
             "tags.vocabulary": ["auth", "flaky-tests", "ci", "release", "performance", "oncall"],
+            "llm.flow_models": {"wrapup": "claude-sonnet-5.5"},
         }),
         device: json!({}),
         info: json!({
@@ -211,6 +145,7 @@ fn sample(ui: &Ui, frame: u8) -> Settings {
             "backup": {"last_success": "2026-03-09T09:02:00", "files": 2},
         }),
         conflicts: conflicts.map(str::to_owned).into(),
+        llm: copilot(frame),
         ..Data::default()
     };
     let later = Later {
@@ -260,9 +195,8 @@ fn tab(frame: u8) -> usize {
 
 pub fn view(state: &State, ui: &mut Ui, frame_number: u8) -> El {
     let rows = match frame_number {
-        5..=7 => ai(ui, frame_number),
         8 => agents(state, ui),
-        1..=4 | 9..=13 => {
+        1..=7 | 9..=13 => {
             let s = sample(ui, frame_number);
             settings::rows(ui, &s)
         }

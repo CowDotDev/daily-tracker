@@ -1,7 +1,7 @@
-"""`dt doctor`, as far as this phase goes: tools, config, vault. It changes nothing.
+"""`dt doctor`, as far as the phases go: tools, config, vault, Copilot.
 
-Copilot sign-in and model checks come with the LLM layer; app and adapter checks
-with their own phases.
+It changes nothing in the vault, except that checking Copilot makes one tiny call,
+which the cost ledger records. App and adapter checks come with their own phases.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import shutil
 import sys
 import tempfile
 
-from . import backup, device_config, discovery, registry, settings, vault
+from . import backup, costs, device_config, discovery, issues, llm, registry, settings, vault
 from .clock import SystemClock
 from .ctx import Ctx, configured_vaults, device_from, select_vault
 from .errors import DtError
@@ -22,7 +22,6 @@ _TOOLS = (
     ("uv", "installs and updates dt"),
     ("git", "local backups"),
     ("rg", "searching notes"),
-    ("copilot", "needed for summaries; capture works without it"),
 )
 
 
@@ -62,6 +61,27 @@ def _check_backup(ctx: Ctx, mode: str, add) -> None:
     if error:
         problems.append(f"last backup failed: {error}")
     add("backup", "warn" if problems else "ok", "; ".join(problems) or mode)
+
+
+def _check_copilot(ctx: Ctx, add) -> None:
+    age = costs.stale(ctx.calendar().today())
+    add("prices", "warn" if age else "ok",
+        f"checked {age} days ago; update daily-tracker" if age else "current")
+    if llm.program(ctx) is None:
+        return add("copilot", "warn", "not installed (needed for summaries; capture works "
+                   "without it)")
+    if ctx.vault.marker().read_only:
+        return add("copilot", "warn", "not checked: the vault is read-only")
+    try:
+        found = llm.test(ctx)
+    except (DtError, OSError) as error:
+        return add("copilot", "warn", f"not checked: {error}")
+    add("copilot", "ok" if found["passed"] else "warn",
+        f"{found['version'] or ''} signed in, {found['model_label']} answers".strip()
+        if found["passed"] else found["error"]["message"])
+    open_issues = issues.scan(ctx)
+    add("issues", "warn" if open_issues else "ok",
+        f"{len(open_issues)} need attention (dt issues)" if open_issues else "none")
 
 
 def _check_schedule(add) -> None:
@@ -105,9 +125,10 @@ def quick() -> dict:
 
     def data() -> None:
         settings.definitions()
-        for name in ("defaults", "presets"):
+        for name in ("defaults", "presets", "prompts"):
             if not resources.folder(name).is_dir():
                 raise FileNotFoundError(f"the bundled {name} are missing")
+        costs.table()
 
     def config() -> None:
         found = device_config.load()
@@ -207,6 +228,7 @@ def _check_vault(ctx: Ctx, add) -> None:
 
     _check_backup(ctx, values["backup.mode"], add)
     _check_schedule(add)
+    _check_copilot(ctx, add)
 
     try:
         app = json.loads((root / ".obsidian/app.json").read_text(encoding="utf-8-sig"))

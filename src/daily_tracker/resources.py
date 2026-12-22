@@ -6,5 +6,6 @@ from pathlib import Path
 
 
 def folder(name: str) -> Path:
+    """A shipped folder or file."""
     packaged = Path(__file__).parent / "_data" / name
-    return packaged if packaged.is_dir() else Path(__file__).resolve().parents[2] / name
+    return packaged if packaged.exists() else Path(__file__).resolve().parents[2] / name

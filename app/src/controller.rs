@@ -80,6 +80,8 @@ pub enum Done {
     Settings(u64, Box<Loaded>),
     Changed(settings::Change, Result<Value, DtError>),
     BackedUp(Result<Value, DtError>),
+    /// `dt llm test`.
+    Tested(Result<Value, DtError>),
     /// `dt update status`, and how many updates had been started when asked.
     UpdateStatus(u64, Result<Value, DtError>),
     UpdateChecked(Result<Value, DtError>),
@@ -97,6 +99,7 @@ pub struct Loaded {
     pub vault: Result<Value, DtError>,
     pub status: Result<Value, DtError>,
     pub conflicts: Result<Value, DtError>,
+    pub llm: Result<Value, DtError>,
 }
 
 /// An answer that was not saved, or not all of it.
@@ -277,7 +280,15 @@ fn read_settings(dt: &dyn Dt, schema: Option<Value>) -> Loaded {
         let vault = ask(&["vault", "show"]);
         let status = ask(&["status"]);
         let conflicts = ask(&["conflicts"]);
-        Loaded { schema, get: joined(get), vault: joined(vault), status: joined(status), conflicts: joined(conflicts) }
+        let llm = ask(&["llm", "status"]);
+        Loaded {
+            schema,
+            get: joined(get),
+            vault: joined(vault),
+            status: joined(status),
+            conflicts: joined(conflicts),
+            llm: joined(llm),
+        }
     })
 }
 
@@ -930,6 +941,7 @@ impl<S: Shell> Controller<S> {
             s.custom = false;
             s.show_setup = false;
             s.stale = false;
+            s.tested = Value::Null;
         }));
         self.panel.refused.clear();
         self.panel.stale = false;
@@ -968,6 +980,7 @@ impl<S: Shell> Controller<S> {
             info: vault,
             status: loaded.status.unwrap_or_default(),
             conflicts,
+            llm: loaded.llm.unwrap_or_else(|error| serde_json::json!({"error": {"message": told(&error)}})),
         };
         self.panel.schema = Some(schema);
         self.panel.base_hash.clone_from(&data.base_hash);
@@ -1023,6 +1036,13 @@ impl<S: Shell> Controller<S> {
             settings::Event::RollBack => self.roll_back(),
             settings::Event::ViewLog => self.on_update_item("log"),
             settings::Event::Reload => self.reload_checkout(),
+            settings::Event::TestCopilot => {
+                self.shell.settings(Box::new(|s| {
+                    s.testing = true;
+                    s.tested = Value::Null;
+                }));
+                self.background(|dt| Done::Tested(dt.call(&["llm", "test"], None)));
+            }
         }
     }
 
@@ -1080,6 +1100,16 @@ impl<S: Shell> Controller<S> {
         }
     }
 
+    fn tested(&mut self, result: Result<Value, DtError>) {
+        let reply = result.unwrap_or_else(|error| serde_json::json!({"error": {"message": told(&error)}}));
+        self.shell.settings(Box::new(move |s| {
+            s.testing = false;
+            s.tested = reply;
+        }));
+        // What it found, and what it cost.
+        self.load_settings();
+    }
+
     fn backed_up(&mut self, result: Result<Value, DtError>) {
         let failed = result.err().map(|e| told(&e));
         self.shell.settings(Box::new(move |s| {
@@ -1115,6 +1145,7 @@ impl<S: Shell> Controller<S> {
             Done::Settings(asked, loaded) => self.settings_loaded(asked, *loaded),
             Done::Changed(change, result) => self.changed(change, result),
             Done::BackedUp(result) => self.backed_up(result),
+            Done::Tested(result) => self.tested(result),
             Done::UpdateStatus(asked, result) => self.update_status(asked, result),
             Done::UpdateChecked(result) => self.update_checked(result),
             Done::UpdateStarted(trigger, result) => self.update_started(trigger, result),

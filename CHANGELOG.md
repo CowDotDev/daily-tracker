@@ -62,3 +62,18 @@
 - CI keeps the Rust build between runs.
 - The app and `dt` now speak `api_version` 3, so update both together.
 - New dependency: `sigstore` (and what it needs), to check attestations without `gh`.
+- The GitHub Copilot layer and cost tracking (no flow uses it yet, apart from `--tidy`):
+  - `dt llm status|test`: whether Copilot is installed, signed in and has your model.
+  - `dt cost [--day|--week] [--device]`: what the calls cost, over all devices, from a
+    ledger in the vault. Prices are in `pricing.yaml`; the cost Copilot reports is used
+    where there is one.
+  - `dt meeting … --tidy` has Claude Haiku 5.5 tidy the notes. If that fails, your own
+    notes are saved.
+  - `dt issues [show|retry|dismiss]`: what a summary does when it fails. Checks, one
+    repair retry, a pricier model only if you ask or set `llm.escalation: auto_once`,
+    and a placeholder in the note that any device can resolve. Dismissing one marks that
+    day's plan or wrap-up as done.
+  - `dt doctor` now makes one tiny Copilot call and warns when prices are over 60 days old.
+  - Settings has an **AI** tab: Copilot status and Test, the escalation choice, model and
+    daily cap, approved per-flow models, and what was spent.
+- The app and `dt` now speak `api_version` 4, so update both together.

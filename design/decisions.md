@@ -2,6 +2,19 @@
 
 Newest first. "Proposed" means drawn but not yet approved.
 
+## 2026-12-22 · Phase 6: what the AI tab does beyond the screens (proposed)
+
+SET-05 to 07 are now drawn by the window's own code, and the renders are unchanged. Their
+accessibility goldens were re-blessed (the controls now do something). These states are not
+drawn:
+
+| # | As built |
+|---|---|
+| C1 | Before the first test, "Signed in" and the model read "not checked", with **Test**. Opening the window never makes a paid call. |
+| C2 | With no Copilot: "Not installed", the install command for this system with **Copy**, and **Test again**. |
+| C3 | While testing, **Test** is a spinner. After it, "Answered in 2.1 s · $0.0003", or the failure in a line of its own. |
+| C4 | The daily cap is typed with or without "$". |
+
 ## 2026-12-22 · Phase 4.5: where updates differ from the plan and screens (approved)
 
 The owner approved U1 to U9 on 2026-12-22. The design renders are unchanged; the accessibility

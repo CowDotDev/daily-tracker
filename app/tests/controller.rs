@@ -163,7 +163,7 @@ impl Drop for App {
 }
 
 fn status() -> Value {
-    json!({"api_version": 3, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
+    json!({"api_version": 4, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
            "entries_today": 7, "paused_until": null, "plan_done": false, "wrapup_done": false})
 }
 
@@ -689,6 +689,24 @@ fn opening_settings_shows_what_dt_says() {
     app.send(Msg::Tray("settings".into()));
     assert!(*app.c.shell.settings_shown.borrow());
     assert_eq!(app.dt.ran("settings schema").len(), 1, "the schema does not change");
+}
+
+#[test]
+fn testing_copilot_shows_the_answer_and_loads_again() {
+    let dt = settings_dt();
+    dt.reply("llm status", json!({"installed": true, "signed_in": null}));
+    dt.reply("llm test", json!({"passed": true, "seconds": 2.1, "usd": 0.0003}));
+    let mut app = opened(dt);
+    assert_eq!(app.c.shell.settings.borrow().data.as_ref().expect("loaded").llm["installed"], json!(true));
+    let before = app.dt.ran("llm status").len();
+    app.send(Msg::Settings(settings::Event::TestCopilot));
+    {
+        let s = app.c.shell.settings.borrow();
+        assert!(!s.testing);
+        assert_eq!(s.tested["passed"], json!(true));
+    }
+    assert_eq!(app.dt.ran("llm test").len(), 1);
+    assert!(app.dt.ran("llm status").len() > before);
 }
 
 #[test]

@@ -4,8 +4,11 @@ A flow runs once per vault per day. The synced flags in the daily note say
 whether it has; the primary device goes first and the others wait out a grace
 period. A flow you start yourself does not come through here.
 
-The flows themselves arrive with the LLM layer. Until then there are no runners
-and a due flow is only reported.
+A flow with an open issue is left alone until someone retries or dismisses it, on
+any device. One that failed for a passing reason waits its turn (plan §8.4).
+
+The flows themselves arrive with their own phases (`flows.register`). Until then
+there are no runners and a due flow is only reported.
 """
 
 from __future__ import annotations
@@ -13,13 +16,14 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Callable
 
-from . import backup, device_state, schedule
+from . import backup, device_state, issues, schedule
 from .ctx import Ctx
 from .errors import DtError
 from .platform import fs
 
 FLOWS = ("plan", "wrapup")
-Runner = Callable[[Ctx, dt.date], None]
+# Returns nothing when the flow ran, or a dict with a "status" that says otherwise.
+Runner = Callable[[Ctx, dt.date], "dict | None"]
 RUNNERS: dict[str, Runner] = {}
 
 
@@ -29,9 +33,26 @@ def is_primary(ctx: Ctx, values) -> bool:
 
 
 def flows_due(ctx: Ctx) -> list[dict]:
-    """The scheduled flows this device should run now."""
+    """The flows this device should run now: scheduled ones, and retries whose time came."""
     if ctx.vault.marker().read_only:
         return []
+    now = schedule.utc_now(ctx.calendar())
+    waiting = {(flow, day): at for flow, day, at in issues.retries(ctx)}
+    found = []
+    for flow in _scheduled(ctx):
+        key = (flow["kind"], dt.date.fromisoformat(flow["date"]))
+        if key not in waiting and not issues.for_flow(ctx, *key):
+            found.append(flow)
+    for (kind, day), at in sorted(waiting.items()):
+        done = schedule.day_flags(ctx, day)[0].get(f"{kind}_done")
+        if done or issues.for_flow(ctx, kind, day):
+            issues.stop_retrying(ctx, kind, day)  # someone else dealt with it
+        elif at <= now:
+            found.append({"kind": kind, "date": day.isoformat(), "role": "retry"})
+    return found
+
+
+def _scheduled(ctx: Ctx) -> list[dict]:
     values = ctx.settings()
     calendar = ctx.calendar()
     today = calendar.today()
@@ -100,12 +121,13 @@ def _run_flows(ctx: Ctx, runners: dict[str, Runner], result: dict) -> None:
         if schedule.day_flags(ctx, date)[0][f"{flow['kind']}_done"]:
             continue
         try:
-            runner(ctx, date)
+            outcome = runner(ctx, date) or {"status": "ran"}
         except (DtError, OSError) as error:
             result["flows"].append(flow | {"status": "failed", "message": str(error)})
             continue
-        ran = True
-        result["flows"].append(flow | {"status": "ran"})
+        ran = ran or outcome["status"] == "ran"
+        result["flows"].append(flow | {key: outcome[key] for key in ("status", "message")
+                                       if key in outcome})
     if ran or backup_wanted(ctx):
         try:
             result["backup"] = backup.run(ctx)

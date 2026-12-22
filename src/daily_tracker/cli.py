@@ -19,7 +19,7 @@ import typer
 from typer.core import TyperGroup
 
 from . import device_config, discovery, markdown, settings, vault, yamlio
-from . import cli_updates
+from . import cli_llm, cli_updates
 from .ctx import Ctx, configured_vaults, open_ctx
 from .errors import DtError
 
@@ -470,7 +470,7 @@ def _open(ctx: Ctx, path: str, how: str) -> tuple[str | None, list[str]]:
 
 
 def _note(type_name: str, words, *, via: str, as_json: bool, body=None, open_how=None,
-          auto_open: bool = False, **options) -> None:
+          auto_open: bool = False, tidy: bool = False, **options) -> None:
     """Create a titled note. `body` is read only after the vault opened."""
     from . import capture
     from .platform import launch
@@ -479,8 +479,14 @@ def _note(type_name: str, words, *, via: str, as_json: bool, body=None, open_how
         ctx = response.open()
         how = _opener(open_how) if open_how else None
         extra = body() if body else {}
-        result = capture.capture_note(ctx, type_name, " ".join(words or []),
+        title, warned = " ".join(words or []), []
+        if tidy:
+            from .flows import meeting as notes
+
+            extra["body"], warned = notes.tidy(ctx, title, extra.get("body", ""))
+        result = capture.capture_note(ctx, type_name, title,
                                       origin=_origin(via), **options, **extra)
+        result.warnings += warned
         if how is None and auto_open and not response.json and launch.interactive():
             how = ctx.settings()["meeting.open_in"]
         opened, warnings = _open(ctx, result.path, how or "none")
@@ -578,6 +584,8 @@ def _todo_done(refs: list[str], as_json: bool) -> None:
 def meeting(
     words: Words = None,
     notes: Annotated[Optional[str], typer.Option(help="Text for Notes; - reads stdin.")] = None,
+    tidy: Annotated[bool, typer.Option(
+        "--tidy", help="Have the model tidy the notes (one small paid call).")] = False,
     open_how: Open = None,
     via: Via = "cli",
     as_json: Json = False,
@@ -588,7 +596,7 @@ def meeting(
         return {"body": text, "section": "Notes"}
 
     _note("meeting", words, via=via, as_json=as_json, body=body, open_how=open_how,
-          auto_open=True)
+          auto_open=True, tidy=tidy)
 
 
 @app.command("note")
@@ -1075,6 +1083,7 @@ def schedule_status(as_json: Json = False) -> None:
 
 
 cli_updates.register(app, _responding)
+cli_llm.register(app, _responding)
 
 
 def main() -> None:
