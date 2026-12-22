@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -21,6 +22,7 @@ from . import registry
 from .adapter import FormatError, Session, Usage, Window
 
 _WORKTREE = "/.claude/worktrees/"
+_ID_NAME = re.compile(r"[0-9a-f]{8}(-?[0-9a-f]{4}){3}-?[0-9a-f]{12}", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -107,20 +109,26 @@ class Filter:
 
 
 def repo_of(cwd: str) -> str:
-    """The repository a session worked in, or the folder's name."""
+    """The repository a session worked in, or the folder's name.
+
+    Empty when neither would say anything: the home folder is named after the
+    person, and a tool names the folder of a chat with no project by a random ID.
+    """
     if not cwd:
         return ""
     plain = cwd.replace("\\", "/").rstrip("/")
-    if _WORKTREE in plain:
+    worktree = _WORKTREE in plain
+    if worktree:
         plain = plain.split(_WORKTREE)[0]
-    elif os.path.isabs(cwd):
+    name = plain.rsplit("/", 1)[-1]
+    if not worktree and os.path.isabs(cwd):
+        if Path(cwd) == Path.home():
+            return ""
         try:
-            found = capture_log.repo_name(Path(cwd))
+            name = capture_log.repo_name(Path(cwd)) or name
         except OSError:
-            found = None
-        if found:
-            return found
-    return plain.rsplit("/", 1)[-1]
+            pass
+    return "" if _ID_NAME.fullmatch(name) else name
 
 
 def fold(found: list[Session], allows) -> tuple[list[Session], list[Session], int]:

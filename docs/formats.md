@@ -65,7 +65,8 @@ Read on Linux, 2026-12-21. `~` is the user's home folder.
 
 Seen on 2026-12-22: `tool.execution_start` has `toolName` and `arguments`. `bash`
 gets an object with `command`; `apply_patch` gets the patch itself as one string. The
-agent in VS Code writes the same files with `client_name: vscode-agent-host`.
+agent in VS Code writes the same files with `client_name: vscode-agent-host`. A chat
+there with no folder open gets `~/.copilot/chats/<uuid>` as its `cwd`.
 
 ## What the adapters assume beyond the above
 

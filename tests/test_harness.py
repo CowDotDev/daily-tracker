@@ -109,6 +109,13 @@ class Words(unittest.TestCase):
         # A folder from another platform is not looked up from where dt happens to run.
         self.assertEqual(collect.repo_of("relative/project"), "project")
 
+    def test_a_folder_that_says_nothing_gets_no_label(self):
+        self.assertEqual(collect.repo_of(str(Path.home())), "")
+        self.assertEqual(collect.repo_of(str(Path.home()) + "/"), "")
+        self.assertEqual(collect.repo_of("/x/chats/0f8e6a1c-5b2d-4c9e-8a37-1d4b6f90c2e5"), "")
+        self.assertEqual(collect.repo_of("C:\\chats\\0F8E6A1C5B2D4C9E8A371D4B6F90C2E5"), "")
+        self.assertEqual(collect.repo_of("/x/cafe-1234"), "cafe-1234")
+
     def test_one_name_for_a_model(self):
         for spelled in ("claude-sonnet-5.6", "us.anthropic.claude-sonnet-5-6",
                         "anthropic/claude-sonnet-5-6-20261101", "Claude-Sonnet-5-6[1m]"):
