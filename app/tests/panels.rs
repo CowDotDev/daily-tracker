@@ -598,6 +598,36 @@ fn a_path_is_typed_for_an_agent_that_was_not_found() {
 }
 
 #[test]
+fn a_found_agents_path_is_changed_and_reset() {
+    let (mut rt, rx) = agents_tab();
+    // Switch, Test, then Set path.
+    for _ in 0..3 {
+        press(&mut rt, Key::Tab, Mods::default());
+    }
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(rt.state.path_for.as_deref(), Some("codex"));
+    rt.update(|s, _| {
+        s.tested_agent = Some(settings::Tested { id: "codex".into(), name: "Codex".into(), reply: None });
+    });
+    draw(&mut rt);
+    type_text(&mut rt, "/srv/codex");
+    press(&mut rt, Key::Enter, Mods::default());
+    let key = "harness.adapters.codex.path";
+    assert_eq!(asked(&rx), [device(key, Some(json!("/srv/codex")))]);
+    assert_eq!(rt.state.tested_agent, None, "it was read from the old place");
+    // The field comes back with what is set, ready to be cleared.
+    draw(&mut rt);
+    focus(&mut rt, "settings-agent-path-codex");
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(rt.state.edits["add:agent-path"].text, "/srv/codex");
+    for _ in 0..30 {
+        press(&mut rt, Key::Backspace, Mods::default());
+    }
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [device(key, None)]);
+}
+
+#[test]
 fn escape_leaves_the_path_field_without_saving() {
     let (mut rt, rx) = agents_tab();
     focus(&mut rt, "settings-agent-path-gemini-cli");

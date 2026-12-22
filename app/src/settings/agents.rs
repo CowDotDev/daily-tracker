@@ -97,6 +97,8 @@ impl Settings {
             return;
         }
         agent.path.clone_from(&path);
+        // What Test showed was read from the old place.
+        self.tested_agent.take_if(|test| test.id == id);
         self.change(Scope::Device, &key_of(&id, "path"), path.map(Value::String));
     }
 
@@ -120,6 +122,20 @@ fn last_session(agent: &Agent, today: &str) -> String {
     }
 }
 
+/// Opens the path field for one agent, holding what was typed for it before.
+fn path_button(ui: &Ui, agent: &Agent) -> El {
+    let (id, held) = (agent.id.clone(), agent.path.clone().unwrap_or_default());
+    ui.button("Set path", Press::Neutral)
+        .label(format!("Set path for {}", agent.name))
+        .on_press(move |s: &mut Settings, tx: &mut Tx| {
+            s.path_for = Some(id.clone());
+            s.adding = Some(PATH_FIELD.to_owned());
+            s.edits.insert(format!("add:{PATH_FIELD}"), TextEdit::new(held.clone()));
+            tx.focus(field_key(&format!("add:{PATH_FIELD}")), true);
+        })
+        .key(path_button_key(&agent.id))
+}
+
 fn table(ui: &Ui, s: &Settings) -> El {
     let (k, mac) = (ui.k.clone(), ui.mac);
     let today = s.data.as_ref().and_then(|d| d.status["date"].as_str()).unwrap_or_default().to_owned();
@@ -128,11 +144,11 @@ fn table(ui: &Ui, s: &Settings) -> El {
     let table =
         Table::new_static(|s: &Settings| s.agents.len(), |s: &Settings, i| Cow::Borrowed(s.agents[i].id.as_str()))
             .name("Agents on this device")
-            .column(TableColumn::new("agent", "Agent").width(120.0))
+            .column(TableColumn::new("agent", "Agent").width(108.0))
             .column(TableColumn::new("on", "On").width(56.0))
-            .column(TableColumn::new("last", "Last session").width(110.0))
+            .column(TableColumn::new("last", "Last session").width(104.0))
             .column(TableColumn::new("path", "Path").flex(1.0))
-            .column(TableColumn::new("act", "").width(96.0))
+            .column(TableColumn::new("act", "").width(148.0))
             .cell(move |s: &Settings, i, column| {
                 let agent = &s.agents[i];
                 let cell = Ui { k: k.clone(), mac, layer: Vec::new(), compact: true };
@@ -155,29 +171,19 @@ fn table(ui: &Ui, s: &Settings) -> El {
                         None if agent.found => Cell::text("default"),
                         None => Cell::text(""),
                     },
-                    _ if agent.found => {
-                        let id = agent.id.clone();
-                        Cell::el(
-                            cell.button("Test", Press::Neutral)
-                                .label(format!("Test {}", agent.name))
-                                .on_press(move |s: &mut Settings| s.test_agent(&id)),
-                        )
-                    }
                     // A plugin that is off has not been read, so there is nowhere to point it.
-                    _ if agent.plugin && !agent.enabled => Cell::text(""),
+                    _ if agent.plugin && !agent.enabled && !agent.found => Cell::text(""),
                     _ => {
-                        let (id, held) = (agent.id.clone(), agent.path.clone().unwrap_or_default());
-                        Cell::el(
-                            cell.button("Set path", Press::Neutral)
-                                .label(format!("Set path for {}", agent.name))
-                                .on_press(move |s: &mut Settings, tx: &mut Tx| {
-                                    s.path_for = Some(id.clone());
-                                    s.adding = Some(PATH_FIELD.to_owned());
-                                    s.edits.insert(format!("add:{PATH_FIELD}"), TextEdit::new(held.clone()));
-                                    tx.focus(field_key(&format!("add:{PATH_FIELD}")), true);
-                                })
-                                .key(path_button_key(&agent.id)),
-                        )
+                        let mut buttons = row().gap(space::XS);
+                        if agent.found {
+                            let id = agent.id.clone();
+                            buttons = buttons.child(
+                                cell.button("Test", Press::Neutral)
+                                    .label(format!("Test {}", agent.name))
+                                    .on_press(move |s: &mut Settings| s.test_agent(&id)),
+                            );
+                        }
+                        Cell::el(buttons.child(path_button(&cell, agent)))
                     }
                 }
             })
@@ -202,6 +208,7 @@ fn path_field(ui: &Ui, s: &Settings, out: &mut Vec<El>) {
         .on_submit(|s: &mut Settings, _| s.save_path())
         .build(&ui.k);
     out.push(field(ui, &label, tracked(input, Scope::Device, name, false)));
+    out.push(field(ui, "", ui.caption(ui.keys("Enter saves, Esc cancels. Leave it empty for the default."))));
 }
 
 /// One of the two folder lists. `empty` says what no entry means.

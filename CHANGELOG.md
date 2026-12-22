@@ -106,7 +106,8 @@
   - `dt doctor` warns when an agent's logs can no longer be read.
   - `dt eval chat_summary` checks the summary's prompt on made-up sessions, with real
     calls.
-  - Settings has an **Agents** tab: which agents are read, where, and the folders.
+  - Settings has an **Agents** tab: which agents are read, where each keeps its logs, and
+    the folders.
   - [`integrations/`](integrations/README.md): optional files that let an agent add notes
     when you ask it to.
 - The app and `dt` now speak `api_version` 6, so update both together.
