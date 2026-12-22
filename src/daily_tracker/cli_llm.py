@@ -385,7 +385,7 @@ def register(app: typer.Typer, responding) -> None:
     @issues_app.command("show")
     def show(issue_id: str, as_json: Json = False) -> None:
         """What failed. The details are on the device that ran it."""
-        from . import discovery, issues
+        from . import costs, discovery, issues
 
         with responding(as_json) as response:
             ctx = response.open()
@@ -395,6 +395,8 @@ def register(app: typer.Typer, responding) -> None:
             details = issues.details(ctx, issue.id)
             estimates = _estimates(issue, ctx.settings())
             data = {"issue": issue.as_json(), "details": details,
+                    # What the attempts ran on, which a changed setting does not rewrite.
+                    "model_label": costs.label(issue.model),
                     "device_name": names.get(issue.device) or issue.device,
                     "estimates": estimates}
             lines = [_issue_line(issue), f"note: {issue.path}",

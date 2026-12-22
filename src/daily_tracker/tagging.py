@@ -23,8 +23,7 @@ SUGGESTION_DAYS = 7  # how long a suggestion that is not accepted stays listed
 _EXCERPT = 40
 _NOTE_CHARS = 2000
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-# A dot counts between two parts (#release/1.4.2), never at the end of a sentence.
-_TAG = r"[\w/-]+(?:\.[\w/-]+)*"
+_TAG = r"[\w/-]+"  # what Obsidian reads as one tag: it ends at a "."
 _TYPED = re.compile(rf"(?<![^\s(\[{{,;>\"'])#({_TAG})")
 _CODE = re.compile(r"(`+).*?\1", re.DOTALL)
 _WIKILINK = re.compile(r"!?\[\[([^\]|]*)(?:\|([^\]]*))?\]\]")
@@ -40,14 +39,14 @@ _REF = re.compile(r"\[\[.*?\]\]|“[^”]*”|\d{1,2}:\d{2}")
 
 
 def sanitize(tag: str) -> str | None:
-    """A tag without its `#`, cleaned up, or None.
+    """A tag without its `#`, cleaned up so that Obsidian reads all of it, or None.
 
-    Dots are kept for version tags, though Obsidian itself ends a tag at one.
+    A tag we make keeps its words apart with `-` where it had a space or a dot.
     """
-    tag = re.sub(r"\s+", "-", str(tag).strip().lstrip("#").strip())
-    tag = re.sub(r"[^\w/.-]", "", tag)
-    tag = re.sub(r"([/.])[/.]+", r"\1", tag).strip("/.-")
-    if not tag or re.sub(r"[/.]", "", tag).isdigit() or len(tag) > 60:
+    tag = re.sub(r"[\s.]+", "-", str(tag).strip().lstrip("#").strip())
+    tag = re.sub(r"[^\w/-]", "", tag)
+    tag = re.sub(r"//+", "/", tag).strip("/-")
+    if not tag or tag.replace("/", "").isdigit() or len(tag) > 60:
         return None
     return tag
 

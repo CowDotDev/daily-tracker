@@ -120,7 +120,7 @@
   - Tags come from your own `#tags` and from rules (`tags.patterns`, `tags.keywords`,
     `tags.repos`) without a model; the wrap-up adds more, only from your vocabulary. New
     ones are only suggested. `dt tags list|accept|alias|rebuild`, and a new vault setting,
-    `tags.aliases`.
+    `tags.aliases`. A tag is what Obsidian reads as one, so no dots: `#release/1-4-2`.
   - In the app: **Save and wrap up** on the last card, with a ⋯ menu for **Not now**;
     **Wrap up** and **Regenerate** in the tray; a red dot, **Needs attention** and one
     notification when a summary fails; a panel to retry it, on a stronger model if you

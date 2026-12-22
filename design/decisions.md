@@ -22,6 +22,14 @@ the app differs:
 | W9 | Settings › Tags: **Alias…** turns the row into "means [your tags] Cancel". **Rebuild tag indexes** says how many days changed. With nothing suggested it says so. | Not drawn. |
 | W10 | The editor's regenerate and retry controls are not built. | There is no editor until Phase 12. |
 
+The owner asked on 2026-12-22 for two changes, both made:
+
+- **Always use …** on ISS-01 is an outlined button like **Retry with Sonnet 5.5**, not
+  text alone. `screens/iss-01` is re-rendered.
+- A tag is what Obsidian reads as one, so it has no dots. A typed `#release/1.4.2` is the
+  tag `release/1`, as in Obsidian; a tag that a rule or the model makes is
+  `release/1-4-2`.
+
 A1 below is built. A6 no longer applies to **Wrap up** or **Regenerate**.
 
 ## 2026-12-22 · Phase 7: the morning card and what it does (approved)

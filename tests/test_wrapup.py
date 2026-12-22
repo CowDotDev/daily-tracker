@@ -66,7 +66,7 @@ class WithDay(WithCopilot):
     def day(self):
         """A day with one of everything you can write."""
         for command in (("merged the retry wrapper, see PR #412",),
-                        ("paired on DEMO-142 #release/1.4.2",),
+                        ("paired on DEMO-142 #release/1-4-2",),
                         ("t:", "write the rollback notes"),
                         ("th:", "the oauth flow wants a second look"),
                         ("meeting", "Sprint planning", "--notes", "Ship DEMO-142 next week",
@@ -133,7 +133,7 @@ class Success(WithDay):
         self.assertEqual(front["projects"], ["payments-api"])
         self.assertEqual(front["topics"], ["auth"])
         self.assertEqual(front["tags"],
-                         ["daily", "auth", "ci", "pr/412", "release/1.4.2", "ticket/DEMO-142"])
+                         ["daily", "auth", "ci", "pr/412", "release/1-4-2", "ticket/DEMO-142"])
         self.assertEqual(self.front(self.meeting())["tags"],
                          ["meeting", "ticket/DEMO-142", "ci"])
 
@@ -235,6 +235,11 @@ class ForTheApp(WithDay):
                          - set(shown["issue"]), set())
         self.assertEqual({"checks", "answer", "code", "at"} - set(shown["details"]), set())
         self.assertEqual(shown["estimates"]["retry"]["model"], HAIKU)
+        self.set("llm.flow_models.wrapup", SONNET)
+        after = self.dt_json("issues", "show", listed["id"])[1]
+        # The attempts keep their model; only the next retry changes.
+        self.assertEqual((after["model_label"], after["estimates"]["retry"]["model"]),
+                         ("Haiku 5.5", SONNET))
         self.assertEqual(shown["estimates"]["escalate"]["model"], SONNET)
         self.assertGreater(shown["estimates"]["escalate"]["usd"], 0)
 
@@ -405,10 +410,14 @@ class Tags(WithDay):
     def listed(self) -> dict:
         return self.dt_json("tags", "list")[1]
 
-    def test_a_dot_is_part_of_a_tag_but_does_not_end_one(self):
-        self.assertEqual(tagging.typed_tags("shipped #release/1.4.2. Next #ci."),
-                         ["release/1.4.2", "ci"])
-        self.assertIsNone(tagging.sanitize("1.4"))
+    def test_a_typed_tag_ends_where_obsidian_ends_it(self):
+        self.assertEqual(tagging.typed_tags("shipped #release/1.4.2 and #release/1-5-0. #ci."),
+                         ["release/1", "release/1-5-0", "ci"])
+
+    def test_a_tag_we_make_has_no_dot_to_cut_it_short(self):
+        self.assertEqual(tagging.sanitize("release/1.4.2"), "release/1-4-2")
+        self.assertEqual(tagging.sanitize("#node.js."), "node-js")
+        self.assertIsNone(tagging.sanitize("2026"))
 
     def test_suggestions_are_listed_until_accepted(self):
         self.suggest()

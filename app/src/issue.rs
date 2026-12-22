@@ -42,6 +42,8 @@ pub struct Open {
     pub class: String,
     pub message: String,
     pub attempts: u64,
+    /// The model those attempts ran on: `Haiku 5.5`.
+    pub ran_on: String,
     pub cost: f64,
     /// The note the warning is in.
     pub path: String,
@@ -88,6 +90,7 @@ impl Open {
             class: text(&issue["class"]),
             message,
             attempts: issue["attempts"].as_u64().unwrap_or(0),
+            ran_on: text(&reply["model_label"]),
             cost: issue["cost"].as_f64().unwrap_or(0.0),
             path: text(&issue["path"]),
             device: text(&reply["device_name"]),
@@ -334,8 +337,8 @@ fn open(ui: &Ui, s: &IssuePanel, found: &Open) -> (El, El, El) {
     let attempts = match (found.class.as_str(), &found.last_at) {
         ("transient", Some(at)) => format!("{}, last at {at}", found.attempts),
         ("transient", None) => found.attempts.to_string(),
-        _ if found.retry.label.is_empty() => found.attempts.to_string(),
-        _ => format!("{} ({})", found.attempts, found.retry.label),
+        _ if found.ran_on.is_empty() => found.attempts.to_string(),
+        _ => format!("{} ({})", found.attempts, found.ran_on),
     };
     let spent = [("Attempts", attempts), ("So far", spent(found.cost))];
     match found.class.as_str() {
@@ -377,12 +380,8 @@ fn open(ui: &Ui, s: &IssuePanel, found: &Open) -> (El, El, El) {
             if let Some(more) = &found.escalate {
                 let family = more.label.split_whitespace().next().unwrap_or(&more.label);
                 let always = format!("Always use {family} for {}…", found.thing());
-                body = body.child(ui.divider()).child(retries(ui, s, found)).child(row().child(button(
-                    ui,
-                    &always,
-                    Press::Ghost,
-                    Event::Always,
-                )));
+                let always = row().child(button(ui, &always, Press::Neutral, Event::Always));
+                body = body.child(ui.divider()).child(retries(ui, s, found)).child(always);
                 (head, body, footer_split(ui, vec![dismiss], vec![note]))
             } else {
                 let right = vec![note, primary(ui, s, "Retry", Press::Primary, Event::Retry)];

@@ -22,6 +22,7 @@ fn found(class: &str) -> Open {
         class: class.into(),
         message: "The summary was missing \"Accomplishments\", even after one repair retry".into(),
         attempts: 2,
+        ran_on: "Haiku 5.5".into(),
         cost: 0.0026,
         path: "Daily/2026/2026-03-09.md".into(),
         checks: Some(vec![

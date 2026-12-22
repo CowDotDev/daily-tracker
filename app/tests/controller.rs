@@ -1486,6 +1486,7 @@ fn shown(class: &str) -> Value {
         "details": {"checks": [["\"Accomplishments\" heading present", false]], "answer": "## In progress",
                     "code": "checks", "at": "2026-03-09T17:02:00+00:00"},
         "device_name": "Desktop A",
+        "model_label": "Haiku 5.5",
         "estimates": {"retry": {"model": "claude-haiku-5.5", "label": "Haiku 5.5", "usd": 0.001},
                       "escalate": {"model": "claude-sonnet-5.5", "label": "Sonnet 5.5", "usd": 0.03}},
     })
@@ -1641,4 +1642,13 @@ fn not_now_on_a_card_from_the_menu_leaves_the_evening_as_it_was() {
     dt.reply("due", later);
     app.wait(61.0);
     assert_eq!(wraps(&app), [SCHEDULED]);
+}
+
+#[test]
+fn attempts_are_named_for_the_model_that_ran_them() {
+    let mut reply = shown("quality");
+    // **Always use …** has since changed what a retry runs on.
+    reply["estimates"]["retry"]["label"] = json!("Sonnet 5.5");
+    let found = issue::Open::from(&reply, "Mon 9 Mar".into());
+    assert_eq!((found.ran_on.as_str(), found.retry.label.as_str()), ("Haiku 5.5", "Sonnet 5.5"));
 }
