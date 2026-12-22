@@ -20,6 +20,7 @@ use daily_tracker_app::dt::{Cli, Dt};
 use daily_tracker_app::fallback::{self, Fallback};
 use daily_tracker_app::icon::{IconState, tray_icon};
 use daily_tracker_app::idle::Idle;
+use daily_tracker_app::issue::{self, IssuePanel};
 use daily_tracker_app::menu::{TrayModel, menu};
 use daily_tracker_app::settings::{self, Settings, default_accelerator};
 use daily_tracker_app::ui::{Ui, keeps_keys};
@@ -75,7 +76,7 @@ fn main_view(s: &Capture, cx: &mut Cx<Capture>) -> El {
     let Some(found) = &s.fallback else { return capture_view(s, cx) };
     let mut ui = ui(cx, s.dark, s.mac);
     ui.compact = false;
-    let page = fallback::page(&mut ui, found, true);
+    let page = fallback::page(&mut ui, found, s.fallback_more, true);
     let page = rune::col().w_full().h_full().fill(ui.k.c.bg_base).child(page);
     rune_kit::root(page, ui.layer)
 }
@@ -98,6 +99,16 @@ fn update_view(s: &Update, cx: &mut Cx<Update>) -> El {
     let mut ui = ui(cx, s.dark, s.mac);
     ui.compact = false;
     let content = update::body(&mut ui, s, cx);
+    rune_kit::root(content, ui.layer)
+}
+
+fn issue_view(s: &IssuePanel, cx: &mut Cx<IssuePanel>) -> El {
+    let mut ui = ui(cx, s.dark, s.mac);
+    ui.compact = false;
+    cx.press_on_return();
+    let content = issue::body(&mut ui, s);
+    let content = rune::col().w_full().h_full().fill(ui.k.c.bg_base).child(content);
+    let content = keeps_keys::<IssuePanel>(content.on_key_preview(|s: &mut IssuePanel, event, _| s.key(event)));
     rune_kit::root(content, ui.layer)
 }
 
@@ -137,6 +148,7 @@ struct Surfaces {
     card: OverlayHandle<CheckIn>,
     settings: AppHandle<Settings>,
     update: AppHandle<Update>,
+    issue: AppHandle<IssuePanel>,
     tray: Arc<Mutex<Option<Tray>>>,
     /// The taskbar's appearance, where the system reports it.
     taskbar_dark: Arc<Mutex<bool>>,
@@ -239,6 +251,27 @@ impl Shell for Surfaces {
 
     fn hide_update(&self) {
         self.update.close();
+    }
+
+    fn issue(&self, change: Box<dyn FnOnce(&mut IssuePanel) + Send>) {
+        self.issue.update(move |s, tx| {
+            let before = std::mem::discriminant(&s.view);
+            change(s);
+            // The keyboard starts on the main button of each page, so Enter does the obvious thing.
+            if std::mem::discriminant(&s.view) != before {
+                tx.focus(issue::PRIMARY, true);
+            }
+        });
+    }
+
+    fn show_issue(&self) {
+        self.issue.open();
+        self.issue.focus();
+        self.issue.update(|_, tx| tx.focus(issue::PRIMARY, true));
+    }
+
+    fn hide_issue(&self) {
+        self.issue.close();
     }
 
     fn tray(&self, model: TrayModel, icon: IconState) {
@@ -438,6 +471,20 @@ fn main() {
     );
     let (updates, _) = app.window(WindowSpec::from_app("update", page));
 
+    let spec = AppSpec {
+        fonts: FONTS,
+        families: FAMILIES,
+        ..AppSpec::new("Needs attention — daily-tracker", window::ISSUE, IssuePanel::default, issue_view)
+    };
+    let page =
+        App::new(spec).with_state(IssuePanel::connected(tx.clone())).windowless().float_on_open().on_close_request(
+            |_: &mut IssuePanel, _: &mut Tx| {
+                send(Msg::Issue(issue::Event::Closed));
+                CloseResponse::Close
+            },
+        );
+    let (issues, _) = app.window(WindowSpec::from_app("issue", page));
+
     let identity = rune_notify::Identity::new(APP_ID, NAME);
     if let Err(error) = rune_notify::register(&identity) {
         eprintln!("notifications: {error}");
@@ -502,6 +549,7 @@ fn main() {
         card,
         settings: preferences.clone(),
         update: updates,
+        issue: issues,
         tray,
         taskbar_dark,
         last_icon: Mutex::new(None),

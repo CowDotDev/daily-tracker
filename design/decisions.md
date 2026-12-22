@@ -2,6 +2,28 @@
 
 Newest first. "Proposed" means drawn but not yet approved.
 
+## 2026-12-22 · Phase 9: the wrap-up, the Issue panel and Settings › Tags (proposed)
+
+The app now draws CHK-07 to CHK-10 and ISS-01 to ISS-08 itself, and all renders match the
+approved ones. The accessibility goldens of those frames, TRAY-05 and SET-09 were
+re-blessed: their buttons now do something. Where the screens and wireframes don't say, or
+the app differs:
+
+| # | As built | Why |
+|---|---|---|
+| W1 | **Save and wrap up** and **Skip** (or Esc) both write the wrap-up when `flows.auto_wrapup` is on, or when you asked from the menu. When the countdown runs out it is written only by the device `dt due` gives the flow to. | A device you walked away from should not write over the one you are on. |
+| W2 | **Not now** holds for this device only. Another device can still write the day. On a card opened from the menu it only closes the card. | There is nowhere synced to record it. |
+| W3 | A wrap-up that finishes with no card up says "Wrap-up saved · N sessions · M entries" in a notification. | Not drawn. |
+| W4 | Each issue is notified once, however it failed; clicking opens the Issue panel. This replaces M2's "Briefing needs attention: Open today's note". | Two notices for one failure. |
+| W5 | **Regenerate** has Briefing and Standup (both write the morning plan again), Agent Chat Summary, Wrap-Up and a greyed Weekly. | One call writes briefing and standup. Weekly is Phase 10. |
+| W6 | **Always use …** saves the model and does not retry by itself. | Choosing a model should not spend anything. |
+| W7 | With details open the panel's footer holds only the retry buttons, as ISS-02 is drawn. | |
+| W8 | The no-tray window's **Regenerate** is a small menu, and its **Needs attention** row opens the first issue. | Not drawn. |
+| W9 | Settings › Tags: **Alias…** turns the row into "means [your tags] Cancel". **Rebuild tag indexes** says how many days changed. With nothing suggested it says so. | Not drawn. |
+| W10 | The editor's regenerate and retry controls are not built. | There is no editor until Phase 12. |
+
+A1 below is built. A6 no longer applies to **Wrap up** or **Regenerate**.
+
 ## 2026-12-22 · Phase 7: the morning card and what it does (approved)
 
 The owner approved M1 to M9 on 2026-12-22. CHK-06 is now drawn by the app's own card, with the plan field live rather than read-only,
@@ -133,7 +155,7 @@ catch A1 to A3: the gallery switches on states that the running app never does.
 
 | # | In the app | Why |
 |---|---|---|
-| A1 | The wrap-up card has **Save**, not **Save and wrap up**, and no ⋯ menu. | The wrap-up flow it leads to is Phase 9. |
+| A1 | The wrap-up card has **Save**, not **Save and wrap up**, and no ⋯ menu. | Built in Phase 9. |
 | A2 | The plan card shows no briefing progress. | The briefing is Phase 7. |
 | A3 | CAP-08 (vault read-only) has no **Queue**, **Update now** or queued count, and says to save after updating. | Queueing (§16.8) is not built. |
 | A4 | The snippet language is a list to pick from, "plain text" by default. | The design says a box you can also type in. |

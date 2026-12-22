@@ -19,7 +19,8 @@ STALE_AFTER = dt.timedelta(minutes=20)
 IDLE_SECONDS = 10 * 60
 # Another device's clock may run a little ahead of this one.
 CLOCK_SKEW = dt.timedelta(minutes=5)
-RESULTS = ("shown", "saved", "ignored")
+# "declined" is **Not now** on the wrap-up card: this device leaves that day's wrap-up be.
+RESULTS = ("shown", "saved", "ignored", "declined")
 FLAGS = ("plan_done", "wrapup_done")
 _KEEP_DAYS = 14
 _LOG_LINE = re.compile(r"^[-*+][ \t]+([01]?\d|2[0-3]):([0-5]\d)\b")
@@ -168,6 +169,13 @@ def planned(ctx: Ctx, day: dt.date) -> bool:
 def acked(ctx: Ctx, slot_day: dt.date, time: str) -> str | None:
     entry = device_state.load(ctx, "acks").get(slot_day.isoformat(), {}).get(time)
     return entry.get("result") if isinstance(entry, dict) else None
+
+
+def declined(ctx: Ctx, day: dt.date) -> bool:
+    """Whether **Not now** was chosen on this device's wrap-up card for that day."""
+    found = device_state.load(ctx, "acks").get(day.isoformat(), {})
+    return any(isinstance(entry, dict) and entry.get("result") == "declined"
+               for entry in found.values())
 
 
 def _record(ctx: Ctx, calendar: VaultCalendar, day: dt.date, time: str, result: str) -> None:

@@ -19,7 +19,7 @@ import typer
 from typer.core import TyperGroup
 
 from . import device_config, discovery, markdown, settings, vault, yamlio
-from . import cli_harness, cli_llm, cli_updates
+from . import cli_harness, cli_llm, cli_tags, cli_updates
 from .ctx import Ctx, configured_vaults, open_ctx
 from .errors import DtError
 
@@ -920,7 +920,7 @@ def _due_headless(response: _Response) -> None:
 @app.command("ack")
 def ack(
     slot: Annotated[str, typer.Option(help="The slot `dt due` gave, such as 09:00.")],
-    result: Annotated[str, typer.Option(help="shown, saved or ignored.")],
+    result: Annotated[str, typer.Option(help="shown, saved, ignored or declined.")],
     date: Annotated[Optional[str], typer.Option(help="The date `dt due` gave.")] = None,
     as_json: Json = False,
 ) -> None:
@@ -957,7 +957,7 @@ def pause(
 @app.command("status")
 def status(as_json: Json = False) -> None:
     """Today: check-ins, what was written, the last backup."""
-    from . import backup, capture_queue, device_state, schedule
+    from . import backup, capture_queue, device_state, issues, schedule
     from .platform import ipc
 
     with _responding(as_json) as response:
@@ -974,6 +974,11 @@ def status(as_json: Json = False) -> None:
         data["fallback_ran"] = device_state.load(ctx, "headless").get("at")
         holiday = ctx.calendar().next_holiday()
         data["next_holiday"] = holiday and {"date": holiday[0].isoformat(), "name": holiday[1]}
+        try:
+            data["issues"] = [issue.as_json() for issue in issues.scan(ctx)]
+        except (DtError, OSError) as error:
+            data["issues"] = []
+            data["warnings"].append(f"could not look for problems: {error}")
         response.send(data, _status_lines(data))
 
 
@@ -996,6 +1001,8 @@ def _status_lines(data: dict) -> list[str]:
                  + (f", last {last[:16].replace('T', ' ')}" if last else ""))
     if saved["last_error"]:
         lines.append(f"backup problem: {saved['last_error']}")
+    if data.get("issues"):
+        lines.append(f"needs attention: {len(data['issues'])} (`dt issues`)")
     return lines + [f"warning: {w}" for w in data["warnings"]]
 
 
@@ -1085,6 +1092,7 @@ def schedule_status(as_json: Json = False) -> None:
 cli_updates.register(app, _responding)
 cli_llm.register(app, _responding)
 cli_harness.register(app, _responding)
+cli_tags.register(app, _responding, _change_vault)
 
 
 def main() -> None:

@@ -1,18 +1,9 @@
-//! The check-in overlay (CHK). The frames of what is built are the app's own card; the
-//! flow states of later phases are drawn here.
+//! The check-in overlay (CHK), drawn by the app's own card.
 
-use daily_tracker_app::checkin::{Briefing, CheckIn, Question, card as app_card};
-use daily_tracker_theme::{space, window};
-use rune::{El, TextEdit, col};
-use rune_kit::Callout;
+use daily_tracker_app::checkin::{Briefing, CheckIn, Question, Wrap, card as app_card};
+use rune::{El, TextEdit};
 
-use crate::ui::{Press, Ui};
-
-const WIDTH: f32 = window::CHECK_IN_WIDTH;
-
-fn card(ui: &Ui, title: &str, right: El, body: El, footer: El) -> El {
-    ui.panel(WIDTH, Some(ui.split(ui.caption(title), right)), body, Some(footer))
-}
+use crate::ui::Ui;
 
 /// What the app's state would be for one frame.
 fn fixture(ui: &Ui, frame: u8) -> CheckIn {
@@ -47,9 +38,15 @@ fn fixture(ui: &Ui, frame: u8) -> CheckIn {
                 blockers: "none".into(),
             });
         }
-        7 => {
+        7..=10 => {
             s.question = Question::Wrapup;
             s.can_wrap = true;
+            s.wrap = match frame {
+                8 => Some(Wrap::Writing { sessions: Some(4) }),
+                9 => Some(Wrap::Saved { facts: "4 sessions · 7 entries · $0.0026".into(), warnings: Vec::new() }),
+                10 => Some(Wrap::Attention("Summary was missing \"Accomplishments\"".into())),
+                _ => None,
+            };
         }
         _ => unreachable!("no check-in fixture {frame}"),
     }
@@ -57,48 +54,7 @@ fn fixture(ui: &Ui, frame: u8) -> CheckIn {
 }
 
 pub fn view(ui: &mut Ui, frame: u8) -> El {
-    if matches!(frame, 1..=7) {
-        let state = fixture(ui, frame);
-        let content = app_card(ui, &state);
-        return ui.shot(content);
-    }
-    let none = || rune::el();
-    let wrap = "Wrap-up · Mon 9 Mar";
-    let shot = match frame {
-        8 => card(
-            ui,
-            wrap,
-            none(),
-            col()
-                .w_full()
-                .gap(space::SM)
-                .child(ui.ok("Agent sessions summarised (4)"))
-                .child(ui.busy("Writing the wrap-up…"))
-                .child(ui.pending("Cost")),
-            ui.split(ui.caption("You can close this; it carries on."), ui.button("Close", Press::Neutral)),
-        ),
-        9 => card(
-            ui,
-            wrap,
-            none(),
-            col()
-                .w_full()
-                .gap(space::SM)
-                .child(ui.ok("Wrap-up saved"))
-                .child(ui.muted("4 sessions · 7 entries · $0.0026")),
-            ui.split(none(), ui.buttons([ui.button("Close", Press::Neutral), ui.button("Open note", Press::Primary)])),
-        ),
-        10 => card(
-            ui,
-            wrap,
-            none(),
-            Callout::warning()
-                .title("Wrap-up needs attention")
-                .description("Summary was missing \"Accomplishments\". Your entries are saved.")
-                .build(&ui.k),
-            ui.split(none(), ui.buttons([ui.button("Close", Press::Neutral), ui.button("Show", Press::Primary)])),
-        ),
-        _ => unreachable!("no check-in frame {frame}"),
-    };
-    ui.shot(shot)
+    let state = fixture(ui, frame);
+    let content = app_card(ui, &state);
+    ui.shot(content)
 }

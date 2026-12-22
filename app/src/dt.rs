@@ -1,8 +1,9 @@
 //! Running `dt`. Everything the app knows or changes goes through here.
 
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::mpsc::{self, Sender};
 use std::time::{Duration, Instant};
 
 pub use serde_json::Value;
@@ -32,6 +33,13 @@ pub trait Dt: Send + Sync {
     /// The same, for a command that writes a briefing and so takes as long as it takes.
     fn call_long(&self, args: &[&str]) -> Result<Value, DtError> {
         self.call(args, None)
+    }
+
+    /// [`Dt::call_long`] for a command run with `--progress`: each step it says it has
+    /// started is passed to `on_step` as it comes, before the reply.
+    fn call_steps(&self, args: &[&str], on_step: &mut dyn FnMut(&Value)) -> Result<Value, DtError> {
+        let _ = on_step;
+        self.call_long(args)
     }
 }
 
@@ -87,6 +95,24 @@ pub fn parse(stdout: &str, stderr: &str) -> Result<Value, DtError> {
     ))
 }
 
+/// Sends each line of a pipe as it comes, and returns all of it at the end.
+fn follow(pipe: Option<impl Read + Send + 'static>, lines: Sender<String>) -> std::thread::JoinHandle<String> {
+    std::thread::spawn(move || {
+        let mut all = String::new();
+        let mut bytes = Vec::new();
+        if let Some(pipe) = pipe {
+            let mut pipe = BufReader::new(pipe);
+            while pipe.read_until(b'\n', &mut bytes).is_ok_and(|read| read > 0) {
+                let line = String::from_utf8_lossy(&bytes).into_owned();
+                let _ = lines.send(line.clone());
+                all.push_str(&line);
+                bytes.clear();
+            }
+        }
+        all
+    })
+}
+
 fn drain(pipe: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<String> {
     std::thread::spawn(move || {
         let mut bytes = Vec::new();
@@ -99,16 +125,26 @@ fn drain(pipe: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<St
 
 impl Dt for Cli {
     fn call(&self, args: &[&str], stdin: Option<&str>) -> Result<Value, DtError> {
-        self.run(args, stdin, TIMEOUT)
+        self.run(args, stdin, TIMEOUT, &mut |_| {})
     }
 
     fn call_long(&self, args: &[&str]) -> Result<Value, DtError> {
-        self.run(args, None, LONG_TIMEOUT)
+        self.run(args, None, LONG_TIMEOUT, &mut |_| {})
+    }
+
+    fn call_steps(&self, args: &[&str], on_step: &mut dyn FnMut(&Value)) -> Result<Value, DtError> {
+        self.run(args, None, LONG_TIMEOUT, on_step)
     }
 }
 
 impl Cli {
-    fn run(&self, args: &[&str], stdin: Option<&str>, timeout: Duration) -> Result<Value, DtError> {
+    fn run(
+        &self,
+        args: &[&str],
+        stdin: Option<&str>,
+        timeout: Duration,
+        on_step: &mut dyn FnMut(&Value),
+    ) -> Result<Value, DtError> {
         let mut command = Command::new(&self.program);
         command.arg("--json").args(args);
         command.stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() });
@@ -121,7 +157,8 @@ impl Cli {
         let mut child = command
             .spawn()
             .map_err(|e| DtError::new("no_dt", format!("cannot run {}: {e}", self.program.display())))?;
-        let out = drain(child.stdout.take());
+        let (said, lines) = mpsc::channel();
+        let out = follow(child.stdout.take(), said);
         let err = drain(child.stderr.take());
         if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
             // A command that failed early closes the pipe; its JSON says why.
@@ -134,9 +171,24 @@ impl Cli {
                 let _ = child.wait();
                 return Err(DtError::new("timeout", "dt did not answer"));
             }
-            std::thread::sleep(Duration::from_millis(5));
+            if let Ok(line) = lines.recv_timeout(Duration::from_millis(5)) {
+                step(&line, on_step);
+            } else {
+                // The pipe may close a moment before the process is gone.
+                std::thread::sleep(Duration::from_millis(1));
+            }
         }
+        lines.try_iter().for_each(|line| step(&line, on_step));
         parse(&out.join().unwrap_or_default(), &err.join().unwrap_or_default())
+    }
+}
+
+/// A line of `--progress`: an object that names a step, unlike the reply.
+fn step(line: &str, on_step: &mut dyn FnMut(&Value)) {
+    if let Ok(value) = serde_json::from_str::<Value>(line)
+        && value["progress"].is_string()
+    {
+        on_step(&value);
     }
 }
 
@@ -161,6 +213,22 @@ mod tests {
         assert_eq!(program_from(vars, |_| false), PathBuf::from("dt"));
         let set = |name: &str| (name == "DT_BIN").then(|| "/opt/dt".into());
         assert_eq!(program_from(set, |_| true), PathBuf::from("/opt/dt"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn steps_arrive_before_the_reply() {
+        use std::os::unix::fs::PermissionsExt;
+        let file = std::env::temp_dir().join(format!("dt-steps-{}", std::process::id()));
+        let body = "#!/bin/sh\necho '{\"progress\": \"wrapup\", \"sessions\": 2}'\necho '{\"ok\": true}'\n";
+        std::fs::write(&file, body).expect("written");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700)).expect("runnable");
+        let mut steps = Vec::new();
+        let reply = Cli::new(file.clone()).call_steps(&["wrap"], &mut |step| steps.push(step.clone()));
+        let _ = std::fs::remove_file(file);
+        assert_eq!(reply.expect("a reply")["ok"], true);
+        assert_eq!(steps.len(), 1);
+        assert_eq!(steps[0]["sessions"], 2);
     }
 
     #[test]

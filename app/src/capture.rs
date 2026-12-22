@@ -216,6 +216,8 @@ pub struct Capture {
     pub language_select: SelectState,
     /// Set in the main window when there is no tray: it shows this instead.
     pub fallback: Option<crate::fallback::Fallback>,
+    /// The stand-in window's **Regenerate** menu is open.
+    pub fallback_more: bool,
     pub out: Outbox,
 }
 
@@ -245,6 +247,7 @@ impl Default for Capture {
             due_select: SelectState::default(),
             language_select: SelectState::default(),
             fallback: None,
+            fallback_more: false,
             out: Outbox::default(),
         }
     }

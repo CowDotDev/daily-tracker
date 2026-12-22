@@ -288,4 +288,4 @@ def standup(ctx: Ctx, day: dt.date) -> tuple[str, str, dict[str, str] | None]:
     return path, body, short
 
 
-register(Flow("plan", "Briefing", BRIEFING, write, "plan_done"))
+register(Flow("plan", "Briefing", BRIEFING, write, "plan_done", steps=("plan",)))

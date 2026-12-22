@@ -68,6 +68,8 @@ def _scheduled(ctx: Ctx) -> list[dict]:
     for name in FLOWS:
         if not values[f"flows.auto_{name}"] or flags[f"{name}_done"] or now < at[name] + grace:
             continue
+        if name == "wrapup" and schedule.declined(ctx, today):
+            continue
         # By the end of the day a morning briefing has nothing left to say.
         if name == "plan" and at["wrapup"] > at["plan"] and now >= at["wrapup"]:
             continue

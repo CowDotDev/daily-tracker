@@ -44,6 +44,12 @@ impl Drafts {
         plain.then(|| self.folder.join(format!("{vault_id}.draft.json")))
     }
 
+    /// Another file the app keeps for a vault, beside its draft.
+    pub fn beside(&self, vault_id: &str, name: &str) -> Option<PathBuf> {
+        self.path(vault_id)?;
+        Some(self.folder.join(format!("{vault_id}.{name}")))
+    }
+
     pub fn load(&self, vault_id: &str) -> Option<Draft> {
         let value: Value = serde_json::from_slice(&std::fs::read(self.path(vault_id)?).ok()?).ok()?;
         let field = |name: &str| value[name].as_str().map(str::to_owned);

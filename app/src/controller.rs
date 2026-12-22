@@ -2,6 +2,7 @@
 //! the saves. No drawing here, and no vault: `dt` answers and a [`Shell`] shows, so
 //! all of it runs headless in tests.
 
+mod evening;
 mod updates;
 
 use std::collections::VecDeque;
@@ -18,6 +19,7 @@ use crate::dt::{Dt, DtError, Value};
 use crate::fallback::Fallback;
 use crate::icon::IconState;
 use crate::ipc::{API_VERSION, Health};
+use crate::issue::{self, IssuePanel};
 use crate::menu::{Todo, TrayModel};
 use crate::settings;
 use crate::update;
@@ -63,6 +65,7 @@ pub enum Msg {
     Reload,
     Relaunch,
     Update(update::Event),
+    Issue(issue::Event),
     Quit,
     Done(Done),
 }
@@ -93,6 +96,21 @@ pub enum Done {
     UpdateStarted(&'static str, Result<Value, DtError>),
     /// Skipped or put off.
     UpdateChose(Result<Value, DtError>),
+    /// `dt wrap` for this day has started a step.
+    Step(String, Value),
+    /// `dt wrap` for this day came back; `true` when you asked for it here.
+    Wrapped(String, bool, Result<Value, DtError>),
+    /// A section written again from the menu: what, the day and the reply.
+    Regenerated(&'static str, String, Result<Value, DtError>),
+    /// `dt issues show`, and what the last press could not do.
+    IssueShown(String, Option<String>, Result<Value, DtError>),
+    /// `dt issues retry`, with what the issue is called.
+    Retried(String, String, Result<Value, DtError>),
+    Dismissed(String, Result<Value, DtError>),
+    /// `dt tags accept`, `alias` or `rebuild`.
+    TagsChanged(Result<Value, DtError>),
+    /// **Always use …** was written to the settings.
+    ModelChosen(String, Result<Value, DtError>),
 }
 
 /// A briefing `dt` is writing for this app.
@@ -101,6 +119,8 @@ pub struct Writing {
     pub date: String,
     /// Asked for from the menu, so say how it ended even when nothing was written.
     pub asked: bool,
+    /// Write it again, even from the same notes.
+    pub refresh: bool,
 }
 
 const WRITING: &str = "Writing your briefing…";
@@ -114,6 +134,7 @@ pub struct Loaded {
     pub status: Result<Value, DtError>,
     pub conflicts: Result<Value, DtError>,
     pub llm: Result<Value, DtError>,
+    pub tags: Result<Value, DtError>,
     pub agents: Result<Value, DtError>,
 }
 
@@ -163,6 +184,9 @@ pub trait Shell {
     fn update(&self, change: Box<dyn FnOnce(&mut update::Update) + Send>);
     fn show_update(&self);
     fn hide_update(&self);
+    fn issue(&self, change: Box<dyn FnOnce(&mut IssuePanel) + Send>);
+    fn show_issue(&self);
+    fn hide_issue(&self);
     fn tray(&self, model: TrayModel, icon: IconState);
     fn fallback(&self, fallback: Fallback);
     fn notify(&self, title: &str, body: &str);
@@ -178,6 +202,7 @@ enum Timer {
     CloseCapture,
     ClearToast,
     HideCheckIn,
+    CloseIssue,
 }
 
 struct Prompt {
@@ -189,7 +214,16 @@ struct Prompt {
     typing: bool,
     hover: bool,
     saving: bool,
+    /// Answered; the card may still be up.
     saved: bool,
+    /// Asked for from the menu.
+    asked: bool,
+    /// The card's **⋯** menu is open.
+    more: bool,
+    /// The card is following the wrap-up being written.
+    wrapping: bool,
+    /// The issue the card's **Show** opens.
+    issue: String,
 }
 
 /// How long a card waits for an answer: 0 keeps it open, anything else is at least 5 s.
@@ -203,6 +237,7 @@ struct Prefs {
     open_meetings_in: String,
     skip_when_idle: bool,
     notifications: bool,
+    auto_wrapup: bool,
     /// How long a card asked for from the menu waits.
     auto_dismiss: u64,
 }
@@ -214,6 +249,7 @@ impl Default for Prefs {
             open_meetings_in: "app".into(),
             skip_when_idle: true,
             notifications: true,
+            auto_wrapup: true,
             auto_dismiss: 120,
         }
     }
@@ -258,6 +294,7 @@ pub struct Controller<S: Shell> {
     next_second: Instant,
     now: Instant,
     updates: updates::Updates,
+    evening: evening::Evening,
     /// What an update reads about this app before restarting it.
     pub health: Arc<Health>,
     /// `dt` speaks another version of the contract.
@@ -317,6 +354,7 @@ fn read_settings(dt: &dyn Dt, schema: Option<Value>) -> Loaded {
         let status = ask(&["status"]);
         let conflicts = ask(&["conflicts"]);
         let llm = ask(&["llm", "status"]);
+        let tags = ask(&["tags", "list"]);
         let agents = ask(&["harness", "detect"]);
         Loaded {
             schema,
@@ -325,6 +363,7 @@ fn read_settings(dt: &dyn Dt, schema: Option<Value>) -> Loaded {
             status: joined(status),
             conflicts: joined(conflicts),
             llm: joined(llm),
+            tags: joined(tags),
             agents: joined(agents),
         }
     })
@@ -418,6 +457,7 @@ impl<S: Shell> Controller<S> {
             next_second: now,
             now,
             updates: updates::Updates::new(now),
+            evening: evening::Evening::default(),
             health: Arc::default(),
             mismatch: false,
             queued: None,
@@ -434,6 +474,7 @@ impl<S: Shell> Controller<S> {
         let dark = self.dark();
         self.shell.capture(Box::new(move |s| s.dark = dark));
         self.shell.check_in(Box::new(move |s| s.dark = dark));
+        self.shell.issue(Box::new(move |s| s.dark = dark));
         let unknown = cfg!(target_os = "linux") && self.system_dark.is_none();
         self.shell.settings(Box::new(move |s| (s.dark, s.theme_unknown) = (dark, unknown)));
     }
@@ -516,6 +557,10 @@ impl<S: Shell> Controller<S> {
             Some("settings are being saved")
         } else if self.writing.is_some() {
             Some("the briefing is being written")
+        } else if self.evening.wrapping.is_some() || self.evening.regenerating.is_some() {
+            Some("the wrap-up is being written")
+        } else if self.retrying_issue() {
+            Some("a summary is being retried")
         } else {
             None
         };
@@ -544,18 +589,19 @@ impl<S: Shell> Controller<S> {
                 self.prompt = None;
                 self.shell.hide_check_in();
             }
+            Timer::CloseIssue => self.close_issue(),
         }
     }
 
     fn second(&mut self) {
         let Some(prompt) = &mut self.prompt else { return };
-        if prompt.total == 0 || prompt.typing || prompt.hover || prompt.saving || prompt.saved {
+        if prompt.total == 0 || prompt.typing || prompt.hover || prompt.more || prompt.saving || prompt.saved {
             return;
         }
         prompt.seconds = prompt.seconds.saturating_sub(1);
         let left = prompt.seconds;
         if left == 0 {
-            self.dismiss(String::new());
+            self.dismiss(String::new(), false);
         } else {
             self.shell.check_in(Box::new(move |s| s.seconds = left));
         }
@@ -577,10 +623,11 @@ impl<S: Shell> Controller<S> {
                 self.windowed = true;
                 self.show_fallback();
             }
-            Msg::NotificationClicked => match (&self.prompt, self.updates.click) {
-                (Some(_), _) => self.shell.focus_check_in(),
-                (None, Some(showing)) => self.open_update_window(showing),
-                (None, None) => match self.note_click.take() {
+            Msg::NotificationClicked => match (&self.prompt, self.updates.click, self.evening.click.take()) {
+                (Some(prompt), ..) if !prompt.saved => self.shell.focus_check_in(),
+                (_, Some(showing), _) => self.open_update_window(showing),
+                (_, None, Some(issue)) => self.open_issue(issue),
+                (_, None, None) => match self.note_click.take() {
                     Some(path) => self.open_note(path),
                     None => self.open_capture(None),
                 },
@@ -599,6 +646,7 @@ impl<S: Shell> Controller<S> {
             Msg::Relaunch => self.shell.relaunch(),
             Msg::Quit => self.shell.quit(),
             Msg::Update(event) => self.on_update(event),
+            Msg::Issue(event) => self.on_issue(event),
             Msg::Done(done) => self.on_done(done),
         }
         self.report_health();
@@ -790,10 +838,10 @@ impl<S: Shell> Controller<S> {
         let question = Question::from_kind(&text("kind"));
         let seconds = card_seconds(found["auto_dismiss_seconds"].as_u64().unwrap_or(120));
         let (date, slot) = (text("date"), text("slot"));
-        // The plan card asked for from the menu is the scheduled one too.
+        // A plan or wrap-up card asked for from the menu is the scheduled one too.
         if let Some(open) = &mut self.prompt
-            && open.question == Question::Plan
-            && question == Question::Plan
+            && open.question == question
+            && question != Question::CheckIn
             && open.date == date
             && open.slot.is_empty()
             && !open.saved
@@ -803,7 +851,8 @@ impl<S: Shell> Controller<S> {
             return;
         }
         // A card being answered is not replaced, and the same slot never starts over.
-        if self.prompt.as_ref().is_some_and(|p| p.typing || p.saving || (p.date == date && p.slot == slot)) {
+        let busy = |p: &Prompt| (p.typing && !p.saved) || p.saving || (p.date == date && p.slot == slot);
+        if self.prompt.as_ref().is_some_and(busy) {
             return;
         }
         self.show_prompt(question, date, slot, seconds);
@@ -820,6 +869,10 @@ impl<S: Shell> Controller<S> {
             hover: false,
             saving: false,
             saved: false,
+            asked: false,
+            more: false,
+            wrapping: false,
+            issue: String::new(),
         });
         self.cancel(Timer::HideCheckIn);
         // Recorded as soon as it shows, so a restart does not ask twice.
@@ -829,9 +882,22 @@ impl<S: Shell> Controller<S> {
         let day = day_label(&date);
         let (vault, dark) = (self.vault.clone(), self.dark());
         let hotkey = self.hotkey.clone();
+        let can_wrap = question == Question::Wrapup && !self.read_only && !self.mismatch;
         self.shell.check_in(Box::new(move |s| {
             let out = s.out.clone();
-            *s = CheckIn { question, vault, day, dark, seconds, total: seconds, busy, out, ..CheckIn::default() };
+            let fresh = CheckIn {
+                question,
+                vault,
+                day,
+                dark,
+                seconds,
+                total: seconds,
+                busy,
+                can_wrap,
+                out,
+                ..CheckIn::default()
+            };
+            *s = fresh;
             if let Some(hotkey) = hotkey {
                 s.hotkey = hotkey;
             }
@@ -851,13 +917,47 @@ impl<S: Shell> Controller<S> {
     }
 
     /// Skip, Esc or the countdown running out. Typed words go to the capture draft.
-    fn dismiss(&mut self, text: String) {
+    /// None of them stops the wrap-up: **Not now** does.
+    fn dismiss(&mut self, text: String, by_hand: bool) {
         if !text.is_empty() {
             self.add_to_draft(text);
         }
         self.ack("ignored");
+        let wrap = self.prompt.as_ref().filter(|p| p.question == Question::Wrapup && !p.saved);
+        if let Some(prompt) = wrap.filter(|_| !self.read_only && !self.mismatch) {
+            let (date, asked) = (prompt.date.clone(), prompt.asked);
+            let owed = self.evening.owed.as_ref() == Some(&date);
+            if by_hand && (asked || self.prefs.auto_wrapup) {
+                return self.card_wraps(true);
+            }
+            self.prompt = None;
+            self.shell.hide_check_in();
+            // Nobody there: written only if this device is the one to write it now.
+            if asked {
+                self.wrap(date, true);
+            } else if owed {
+                self.wrap_due(date, true);
+            }
+            return;
+        }
         self.prompt = None;
         self.shell.hide_check_in();
+    }
+
+    /// Puts an unanswered card away for another, keeping its words.
+    fn set_aside(&mut self) {
+        if self.prompt.as_ref().is_some_and(|p| !p.saved && !p.saving) {
+            let (tx, rx) = std::sync::mpsc::channel();
+            self.shell.check_in(Box::new(move |s| {
+                let _ = tx.send(s.text.text.trim().to_owned());
+            }));
+            let typed: String = rx.try_recv().unwrap_or_default();
+            if !typed.is_empty() {
+                self.add_to_draft(typed);
+            }
+            self.ack("ignored");
+        }
+        self.prompt = None;
     }
 
     /// Adds words to what quick capture is holding, on screen or as a draft.
@@ -889,11 +989,40 @@ impl<S: Shell> Controller<S> {
                 self.open_note(path);
             }
             checkin::Event::Hover(over) => prompt.hover = over,
-            checkin::Event::Skip(_) if prompt.saving => {}
-            checkin::Event::Skip(text) => self.dismiss(text),
+            checkin::Event::More(open) => {
+                prompt.more = open;
+                self.shell.check_in(Box::new(move |s| s.more = open));
+            }
+            checkin::Event::NotNow => {
+                if !prompt.saving && !prompt.saved {
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    self.shell.check_in(Box::new(move |s| {
+                        let _ = tx.send(s.text.text.trim().to_owned());
+                    }));
+                    self.not_now(rx.try_recv().unwrap_or_default());
+                }
+            }
+            checkin::Event::Close => {
+                self.prompt = None;
+                self.cancel(Timer::HideCheckIn);
+                self.shell.hide_check_in();
+            }
+            checkin::Event::Show => {
+                let issue = std::mem::take(&mut prompt.issue);
+                self.prompt = None;
+                self.shell.hide_check_in();
+                self.open_issue(issue);
+            }
+            checkin::Event::Skip(_) if prompt.saving || prompt.saved => {}
+            checkin::Event::Skip(text) => self.dismiss(text, true),
             checkin::Event::Save(text) => {
                 if prompt.saving || prompt.saved {
                     return;
+                }
+                // **Save and wrap up** with nothing typed only wraps up.
+                if text.is_empty() {
+                    self.ack("saved");
+                    return self.card_wraps(true);
                 }
                 prompt.saving = true;
                 let question = prompt.question;
@@ -909,7 +1038,12 @@ impl<S: Shell> Controller<S> {
         match result {
             Ok(line) => {
                 prompt.saved = true;
+                let wraps = prompt.question == Question::Wrapup && !self.read_only && !self.mismatch;
                 self.ack("saved");
+                if wraps {
+                    self.card_wraps(true);
+                    return self.poll(false);
+                }
                 self.shell.check_in(Box::new(move |s| s.saved = Some(line)));
                 self.after(TOAST, Timer::HideCheckIn);
                 self.poll(false);
@@ -932,15 +1066,21 @@ impl<S: Shell> Controller<S> {
 
     /// Writes what `dt due` says this device should write now.
     fn run_due(&mut self, due: &Value) {
-        let flows = due["flows"].as_array().into_iter().flatten();
-        for flow in flows.filter(|flow| flow["kind"] == "plan") {
+        let flows: Vec<&Value> = due["flows"].as_array().into_iter().flatten().collect();
+        for flow in flows.iter().filter(|flow| flow["kind"] == "wrapup") {
+            let date = flow["date"].as_str().unwrap_or_default().to_owned();
+            if !date.is_empty() {
+                self.wrap_due(date, flow["role"] == "retry");
+            }
+        }
+        for flow in flows.iter().filter(|flow| flow["kind"] == "plan") {
             let date = flow["date"].as_str().unwrap_or_default().to_owned();
             // Once a day; a failure that can pass comes back as a retry when its time is up.
             if date.is_empty() || (flow["role"] != "retry" && self.briefed.as_ref() == Some(&date)) {
                 continue;
             }
             self.briefed = Some(date.clone());
-            self.write_briefing(Writing { date, asked: false });
+            self.write_briefing(Writing { date, asked: false, refresh: false });
         }
     }
 
@@ -959,7 +1099,9 @@ impl<S: Shell> Controller<S> {
         self.background(move |dt| {
             let mut args = vec!["plan", "--headless", "--date", writing.date.as_str()];
             // Asking from the menu writes it again; the schedule writes it once.
-            if !writing.asked {
+            if writing.refresh {
+                args.push("--refresh");
+            } else if !writing.asked {
                 args.push("--if-not-done");
             }
             let result = dt.call_long(&args);
@@ -985,7 +1127,7 @@ impl<S: Shell> Controller<S> {
             }
             self.shell.focus_check_in();
         }
-        self.write_briefing(Writing { date, asked: true });
+        self.write_briefing(Writing { date, asked: true, refresh: false });
     }
 
     fn planned(&mut self, writing: Writing, result: Result<Value, DtError>) {
@@ -1024,7 +1166,13 @@ impl<S: Shell> Controller<S> {
             let day = format!("{} · {}", self.vault, day_label(&writing.date));
             let said = match status {
                 "ran" => Some(("Briefing ready", day)),
-                "issue" => Some(("Briefing needs attention", "Open today's note.".to_owned())),
+                // The issue has its own notification, which the poll below sends.
+                "issue" => {
+                    if writing.asked {
+                        self.say_again(&reply);
+                    }
+                    None
+                }
                 "unavailable" | "failed" if writing.asked => Some(("Couldn't write the briefing", message)),
                 _ => None,
             };
@@ -1060,6 +1208,9 @@ impl<S: Shell> Controller<S> {
         let run = |args: &[&str]| args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
         match id.split_once(':').unwrap_or((id, "")) {
             ("plan", _) => self.plan_my_day(),
+            ("wrapup", _) => self.wrap_my_day(),
+            ("regen", what) => self.regenerate(what),
+            ("issue", id) => self.open_issue(id.into()),
             ("capture", "") => self.open_capture(None),
             ("capture", kind) => self.open_capture(Some(kind.into())),
             ("edit", _) => self.action(None, run(&["edit", "today"])),
@@ -1091,7 +1242,10 @@ impl<S: Shell> Controller<S> {
         let paused = self.paused_label();
         let done =
             self.status["plan_done"].as_bool() == Some(true) || self.status["wrapup_done"].as_bool() == Some(true);
-        let icon = if paused.is_some() {
+        let attention = self.attention();
+        let icon = if !attention.is_empty() {
+            IconState::Attention
+        } else if paused.is_some() {
             IconState::Paused
         } else if done {
             IconState::Done
@@ -1107,6 +1261,7 @@ impl<S: Shell> Controller<S> {
             entries: self.status["entries_today"].as_u64().unwrap_or(0),
             can_plan: !self.vault.is_empty() && !self.read_only && !self.mismatch,
             update: self.update_item(),
+            attention,
         };
         self.shell.tray(model, icon);
         if self.windowed && !self.capture_open {
@@ -1118,7 +1273,9 @@ impl<S: Shell> Controller<S> {
         if self.capture_open {
             return;
         }
+        let attention = self.attention().into_iter().map(|(id, _)| id).collect();
         self.shell.fallback(Fallback {
+            attention,
             todos: self.todos.len(),
             entries: self.status["entries_today"].as_u64().unwrap_or(0),
             paused: self.paused_label().is_some(),
@@ -1141,6 +1298,7 @@ impl<S: Shell> Controller<S> {
             s.tested = Value::Null;
             s.tested_agent = None;
             s.path_for = None;
+            s.aliasing = None;
         }));
         self.panel.refused.clear();
         self.panel.stale = false;
@@ -1177,6 +1335,7 @@ impl<S: Shell> Controller<S> {
             base_hash: get["base_hash"].as_str().unwrap_or_default().to_owned(),
             problems: texts(&get["problems"]),
             info: vault,
+            tags: loaded.tags.unwrap_or_default(),
             status: loaded.status.unwrap_or_default(),
             conflicts,
             llm: loaded.llm.unwrap_or_else(|error| serde_json::json!({"error": {"message": told(&error)}})),
@@ -1226,6 +1385,9 @@ impl<S: Shell> Controller<S> {
                 self.background(|dt| Done::BackedUp(dt.call(&["backup"], None)));
             }
             settings::Event::OpenNote(path) => self.action(None, vec!["edit".into(), "--".into(), path]),
+            settings::Event::AcceptTag(tag) => self.change_tags(vec!["accept".into(), tag]),
+            settings::Event::AliasTag(name, target) => self.change_tags(vec!["alias".into(), name, target]),
+            settings::Event::RebuildTags => self.change_tags(vec!["rebuild".into()]),
             settings::Event::Close => {
                 self.panel.open = false;
                 self.shell.hide_settings();
@@ -1249,6 +1411,54 @@ impl<S: Shell> Controller<S> {
                 Done::AgentTested(id, reply)
             }),
         }
+    }
+
+    /// `dt tags …`, which writes the vault, so it takes its turn with the settings.
+    fn change_tags(&mut self, what: Vec<String>) {
+        if self.panel.writing {
+            return;
+        }
+        self.panel.writing = true;
+        self.panel.changes += 1;
+        let rebuild = what[0] == "rebuild";
+        let mut args: Vec<String> = std::iter::once("tags".to_owned()).chain(what).collect();
+        if !rebuild && !self.panel.base_hash.is_empty() {
+            args.extend(["--base-hash".into(), self.panel.base_hash.clone()]);
+        }
+        self.shell.settings(Box::new(|s| {
+            s.errors.remove("tags.rebuild");
+            s.notes.remove("tags.rebuild");
+        }));
+        self.background(move |dt| {
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            // Every note of the vault may be read.
+            Done::TagsChanged(if rebuild { dt.call_long(&args) } else { dt.call(&args, None) })
+        });
+    }
+
+    fn tags_changed(&mut self, result: Result<Value, DtError>) {
+        self.panel.writing = false;
+        match result {
+            Ok(reply) => {
+                if let Some(count) = reply["changed"].as_array().map(Vec::len) {
+                    let days = if count == 1 { "1 day" } else { &format!("{count} days") };
+                    let note = format!("Rebuilt. {days} changed.");
+                    self.shell.settings(Box::new(move |s| {
+                        s.notes.insert("tags.rebuild".into(), note);
+                    }));
+                }
+            }
+            Err(error) if error.code == "changed" => self.panel.stale = true,
+            Err(error) => {
+                let message = settings::reason(&error.message);
+                self.shell.settings(Box::new(move |s| {
+                    s.errors.insert("tags.rebuild".into(), message);
+                }));
+            }
+        }
+        self.write_next();
+        self.load_settings();
+        self.load_config();
     }
 
     fn write_next(&mut self) {
@@ -1342,6 +1552,7 @@ impl<S: Shell> Controller<S> {
         // A click opens what was said last.
         self.updates.click = None;
         self.note_click = None;
+        self.evening.click = None;
         if self.prefs.notifications {
             self.shell.notify(title, body);
         }
@@ -1368,6 +1579,14 @@ impl<S: Shell> Controller<S> {
             Done::UpdateChecked(result) => self.update_checked(result),
             Done::UpdateStarted(trigger, result) => self.update_started(trigger, result),
             Done::UpdateChose(result) => self.update_chose(result),
+            Done::Step(date, step) => self.wrap_step(&date, &step),
+            Done::Wrapped(date, asked, result) => self.wrapped(&date, asked, result),
+            Done::Regenerated(label, date, result) => self.regenerated(label, &date, result),
+            Done::IssueShown(id, said, result) => self.issue_shown(&id, said, result),
+            Done::Retried(id, label, result) => self.retried(&id, &label, result),
+            Done::Dismissed(id, result) => self.issue_dismissed(&id, result),
+            Done::ModelChosen(id, result) => self.model_chosen(&id, result),
+            Done::TagsChanged(result) => self.tags_changed(result),
             Done::Action(say, result) => match result {
                 Ok(_) => {
                     if let Some(say) = say {
@@ -1404,6 +1623,7 @@ impl<S: Shell> Controller<S> {
                 open_meetings_in: values["meeting.open_in"].as_str().unwrap_or("app").to_owned(),
                 skip_when_idle: values["checkins.skip_when_idle"].as_bool().unwrap_or(true),
                 notifications: values["notifications"].as_bool().unwrap_or(true),
+                auto_wrapup: values["flows.auto_wrapup"].as_bool().unwrap_or(true),
                 auto_dismiss: values["checkins.auto_dismiss_seconds"].as_u64().unwrap_or(120),
             };
             // Where the app holds the shortcut itself, the tray and the card name it.
@@ -1431,6 +1651,7 @@ impl<S: Shell> Controller<S> {
                     self.read_only = read_only;
                     self.queued = read_only.then(|| status["queued"].as_u64().unwrap_or(0));
                 }
+                self.take_issues(&status);
                 self.status = status;
             }
             Err(error) => {

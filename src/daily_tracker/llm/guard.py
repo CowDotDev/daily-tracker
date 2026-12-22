@@ -139,10 +139,11 @@ def _keep(ctx: Ctx, step: Step, day: dt.date, answer: Answer) -> None:
             old.unlink(missing_ok=True)
 
 
-def forget(ctx: Ctx, day: dt.date) -> None:
-    """Drop the day's kept results: what is asked for again must not be answered from them."""
+def forget(ctx: Ctx, day: dt.date, steps: tuple[str, ...] = ()) -> None:
+    """Drop a day's kept results, of these steps or of all: they are to be asked for again."""
     for path in (ctx.state_dir / "checkpoints").glob(f"{day.isoformat()}-*.json"):
-        path.unlink(missing_ok=True)
+        if not steps or path.stem[11:] in steps:
+            path.unlink(missing_ok=True)
 
 
 # --- running a step -----------------------------------------------------------------

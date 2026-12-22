@@ -1,4 +1,4 @@
-"""`dt plan`, `dt standup`, `dt llm …`, `dt cost` and `dt issues …` (plan §6.1, §8, §9).
+"""`dt plan`, `dt wrap`, `dt standup`, `dt llm …`, `dt cost` and `dt issues …` (plan §6.1, §8, §9).
 
 `cli.py` registers them.
 """
@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 import sys
 from typing import Annotated, Optional
@@ -127,6 +128,57 @@ def _issue_line(issue) -> str:
 
 _PLAN_QUESTION = "What's the plan today? (; between items, Enter to skip)"
 _NOT_WRITTEN = ("issue", "retry_later", "unavailable", "failed")
+_WRAP_QUESTION = "Anything else from today? (Enter to skip)"
+
+
+def _wrap_lines(data: dict, body: str) -> list[str]:
+    said = {"ran": f"Wrap-up written: {data['path']}",
+            "skipped": "Already written. `dt wrap --refresh` writes it again.",
+            "retry_later": f"{data.get('message')}. dt tries again by itself.",
+            "issue": f"The wrap-up needs attention: {data.get('message')}"}
+    lines = [said.get(data["status"]) or data.get("message") or data["status"]]
+    if data["status"] == "ran":
+        if body:
+            lines += ["", body, ""]
+        lines.append(f"{data['sessions']} agent sessions · cost {usd(data['usd'])}")
+    return lines + [f"warning: {w}" for w in data.get("warnings", ())]
+
+
+def _progress(event: dict) -> None:
+    """One line of JSON as each part starts; the reply is the last line."""
+    typer.echo(json.dumps(event))
+    sys.stdout.flush()
+
+
+def _wrap(response, *, date: str | None, options, headless: bool) -> None:
+    """At a terminal, ask for a last entry; then write the wrap-up and back up."""
+    from . import backup, capture, costs, flows, schedule
+    from .capture_log import Origin
+    from .flows import wrapup as evening
+    from .platform import launch
+
+    ctx = response.open()
+    today = ctx.calendar().today()
+    day = _day(date, today, "--date")
+    if (not headless and not response.json and not options.only and day == today
+            and launch.interactive() and not schedule.day_flags(ctx, day)[0]["wrapup_done"]):
+        answer = typer.prompt(_WRAP_QUESTION, default="", show_default=False).strip()
+        if answer:
+            capture.capture_entry(ctx, "log", answer, origin=Origin("cli"))
+    spent = costs.spent(ctx)["today"]
+    result = flows.execute(ctx, "wrapup", day, options)
+    data = result | {"date": day.isoformat(),
+                     "usd": round(max(costs.spent(ctx)["today"] - spent, 0.0), 6)}
+    data.setdefault("path", evening.tagging.daily_path(ctx, day))
+    data.setdefault("sessions", 0)
+    if data["status"] == "ran" and not options.only and ctx.settings()["backup.mode"] != "none":
+        try:
+            backup.run(ctx)
+        except (DtError, OSError) as error:
+            data["warnings"] = [*data.get("warnings", []), f"not backed up: {error}"]
+    response.send(data, _wrap_lines(data, evening.written(ctx, day)))
+    if data["status"] in _NOT_WRITTEN:
+        raise typer.Exit(1)
 
 
 def _plan_lines(data: dict, briefing: str, standup: str) -> list[str]:
@@ -207,6 +259,35 @@ def register(app: typer.Typer, responding) -> None:
                                     if_not_done=if_not_done)
             _plan(response, date=date, options=options, headless=headless)
 
+    @app.command("wrap")
+    def wrap(
+        date: Annotated[Optional[str], typer.Option(help="YYYY-MM-DD, today or yesterday.")] = None,
+        refresh: Annotated[bool, typer.Option("--refresh", help="Write it again.")] = False,
+        fresh: Annotated[bool, typer.Option("--fresh", help="Ignore kept results.")] = False,
+        model: Model = None,
+        only: Annotated[Optional[str], typer.Option(
+            "--only", help="chat_summary: write just the Agent Chat Summary again.")] = None,
+        headless: Annotated[bool, typer.Option("--headless", help="Ask nothing.")] = False,
+        if_not_done: Annotated[bool, typer.Option(
+            "--if-not-done", help="Nothing to do if the day is already written.")] = False,
+        progress: Annotated[bool, typer.Option(
+            "--progress", help="Say what is being done, one JSON line each.")] = False,
+        as_json: Json = False,
+    ) -> None:
+        """Write today's wrap-up: agent summary, wrap-up, tags and cost."""
+        from . import flows
+
+        with responding(as_json) as response:
+            if only not in (None, "chat_summary"):
+                raise DtError("bad_option", "--only takes chat_summary")
+            if only and if_not_done:
+                raise DtError("bad_option", "--only writes a section again; drop --if-not-done")
+            options = flows.Options(
+                model=model, regenerate=refresh or bool(only), fresh=fresh,
+                if_not_done=if_not_done, only=only,
+                progress=_progress if progress else None)
+            _wrap(response, date=date, options=options, headless=headless)
+
     @app.command("standup")
     def standup(
         date: Annotated[Optional[str], typer.Option(help="YYYY-MM-DD, today or yesterday.")] = None,
@@ -226,7 +307,7 @@ def register(app: typer.Typer, responding) -> None:
 
     @app.command("eval")
     def evaluate(
-        flow: Annotated[str, typer.Argument(help="plan or chat_summary.")] = "plan",
+        flow: Annotated[str, typer.Argument(help="plan, chat_summary or wrapup.")] = "plan",
         case: Annotated[Optional[str], typer.Option("--case", help="Only this one.")] = None,
         as_json: Json = False,
     ) -> None:
@@ -334,16 +415,18 @@ def register(app: typer.Typer, responding) -> None:
     @issues_app.command("retry")
     def retry(issue_id: str, model: Model = None, as_json: Json = False) -> None:
         """Run the failed step and what follows it again."""
-        from . import flows, issues
+        from . import costs, flows, issues
 
         with responding(as_json) as response:
             ctx = response.open()
             issue = issues.get(ctx, issue_id)
+            spent = costs.spent(ctx)["today"]
             result = flows.execute(
                 ctx, issue.flow, dt.date.fromisoformat(issue.date),
                 flows.Options(model=model, issue_id=issue.id, step=issue.step))
             if result["status"] != "ran":
                 raise DtError("still_failing", result["message"])
+            result["usd"] = round(max(costs.spent(ctx)["today"] - spent, 0.0), 6)
             response.send(result, [f"Done: {result['path']}"])
 
     @issues_app.command("dismiss")

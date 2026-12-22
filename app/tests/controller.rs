@@ -9,12 +9,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use daily_tracker_app::capture::{Capture, Phase};
-use daily_tracker_app::checkin::{Briefing, CheckIn, Question};
+use daily_tracker_app::checkin::{self, Briefing, CheckIn, Question, Wrap};
 use daily_tracker_app::controller::{Controller, Job, Msg, Shell};
 use daily_tracker_app::draft::Drafts;
 use daily_tracker_app::dt::{Dt, DtError, Value};
 use daily_tracker_app::fallback::Fallback;
 use daily_tracker_app::icon::IconState;
+use daily_tracker_app::issue::{self, IssuePanel, View as IssueView};
 use daily_tracker_app::menu::{TrayModel, UpdateItem};
 use daily_tracker_app::settings::{self, Change, Scope, Settings};
 use daily_tracker_app::update::{self, Update, View};
@@ -26,6 +27,8 @@ type Call = (String, Option<String>);
 #[derive(Default)]
 struct MockDt {
     calls: Mutex<Vec<Call>>,
+    /// What a command with `--progress` says before its reply.
+    steps: Mutex<Vec<Value>>,
     /// `(command prefix, reply)`; the latest match wins.
     replies: Mutex<Vec<(String, Result<Value, DtError>)>>,
 }
@@ -46,6 +49,11 @@ impl MockDt {
 }
 
 impl Dt for MockDt {
+    fn call_steps(&self, args: &[&str], on_step: &mut dyn FnMut(&Value)) -> Result<Value, DtError> {
+        self.steps.lock().unwrap().iter().for_each(on_step);
+        self.call(args, None)
+    }
+
     fn call(&self, args: &[&str], stdin: Option<&str>) -> Result<Value, DtError> {
         let command = args.join(" ");
         self.calls.lock().unwrap().push((command.clone(), stdin.map(str::to_owned)));
@@ -63,6 +71,8 @@ struct MockShell {
     settings_shown: RefCell<bool>,
     update: RefCell<Update>,
     update_shown: RefCell<bool>,
+    issue: RefCell<IssuePanel>,
+    issue_shown: RefCell<bool>,
     capture_shown: RefCell<bool>,
     card_shown: RefCell<bool>,
     no_overlay: bool,
@@ -118,6 +128,15 @@ impl Shell for MockShell {
     fn hide_update(&self) {
         *self.update_shown.borrow_mut() = false;
     }
+    fn issue(&self, change: Box<dyn FnOnce(&mut IssuePanel) + Send>) {
+        change(&mut self.issue.borrow_mut());
+    }
+    fn show_issue(&self) {
+        *self.issue_shown.borrow_mut() = true;
+    }
+    fn hide_issue(&self) {
+        *self.issue_shown.borrow_mut() = false;
+    }
     fn tray(&self, model: TrayModel, icon: IconState) {
         *self.tray.borrow_mut() = Some((model, icon));
     }
@@ -153,7 +172,7 @@ impl Drop for App {
 }
 
 fn status() -> Value {
-    json!({"api_version": 6, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
+    json!({"api_version": 7, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
            "entries_today": 7, "paused_until": null, "plan_done": false, "wrapup_done": false})
 }
 
@@ -568,7 +587,7 @@ fn a_pause_dims_the_icon_and_names_the_end() {
 fn without_a_tray_there_is_a_window() {
     let mut app = App::new(mock_dt());
     app.send(Msg::NoTray);
-    assert_eq!(*app.c.shell.fallback.borrow(), Some(Fallback { todos: 1, entries: 7, paused: false }));
+    assert_eq!(*app.c.shell.fallback.borrow(), Some(Fallback { todos: 1, entries: 7, ..Fallback::default() }));
 }
 
 #[test]
@@ -1297,4 +1316,329 @@ fn a_checkout_shows_how_far_behind_it_is() {
     assert_eq!(app.item(), UpdateItem::Checkout { label: "3 new commits on main".into(), commits: 3, blocked: false });
     app.send(Msg::Tray("update:apply".into()));
     assert!(matches!(app.shows(), Some(View::Running(r)) if r.checkout));
+}
+
+// --- the wrap-up (plan §9.4) ------------------------------------------------------
+
+/// `dt due` at the wrap-up time: the question, and the flow where this device owes it.
+fn evening(owed: bool) -> Value {
+    let mut found = due("wrapup");
+    if owed {
+        found["flows"] = json!([{"kind": "wrapup", "date": "2026-03-09", "role": "primary"}]);
+    }
+    found
+}
+
+fn wrap_dt(owed: bool) -> Arc<MockDt> {
+    let dt = mock_dt();
+    dt.reply("due", evening(owed));
+    dt.reply(
+        "wrap",
+        json!({"status": "ran", "path": "Daily/2026/2026-03-09.md", "sessions": 4,
+                            "entries": 7, "usd": 0.0026, "warnings": ["Codex logs couldn't be read"]}),
+    );
+    dt.steps.lock().unwrap().push(json!({"progress": "wrapup", "sessions": 4}));
+    dt
+}
+
+const SCHEDULED: &str = "wrap --headless --progress --date 2026-03-09 --if-not-done";
+const BY_HAND: &str = "wrap --headless --progress --date 2026-03-09";
+
+fn wraps(app: &App) -> Vec<String> {
+    app.dt.ran("wrap").into_iter().map(|(command, _)| command).collect()
+}
+
+fn notified(app: &App) -> Vec<String> {
+    app.c.shell.log.borrow().iter().filter(|l| l.starts_with("notify:")).cloned().collect()
+}
+
+fn card_wrap(app: &App) -> Option<Wrap> {
+    app.c.shell.card.borrow().wrap.clone()
+}
+
+#[test]
+fn saving_the_last_question_saves_the_entry_and_then_wraps_up() {
+    let dt = wrap_dt(true);
+    let mut app = App::new(dt.clone());
+    assert!(app.card_shown());
+    assert_eq!(app.c.shell.card.borrow().question, Question::Wrapup);
+    assert!(app.c.shell.card.borrow().can_wrap);
+    // Not written while the card is still asking: the answer belongs in it.
+    assert!(wraps(&app).is_empty());
+    app.type_card("shipped the retry wrapper");
+    app.save_card();
+    assert_eq!(app.commands("log"), ["log --stdin --via prompt"]);
+    assert_eq!(wraps(&app), [BY_HAND]);
+    let facts = "4 sessions · 7 entries · $0.0026".to_owned();
+    assert_eq!(card_wrap(&app), Some(Wrap::Saved { facts, warnings: vec!["Codex logs couldn't be read".into()] }));
+    assert_eq!(app.acks(), ["shown", "saved"]);
+    app.wait(11.0);
+    assert!(!app.card_shown(), "the card leaves by itself");
+}
+
+#[test]
+fn save_and_wrap_up_works_with_nothing_typed() {
+    let mut app = App::new(wrap_dt(true));
+    app.save_card();
+    assert!(app.commands("log").is_empty());
+    assert_eq!(wraps(&app), [BY_HAND]);
+}
+
+#[test]
+fn skipping_still_wraps_up_and_keeps_the_words() {
+    let mut app = App::new(wrap_dt(false));
+    app.type_card("half a thought");
+    app.send(Msg::CheckIn(checkin::Event::Skip("half a thought".into())));
+    assert_eq!(wraps(&app), [BY_HAND]);
+    assert!(app.card_shown(), "it shows how far it is");
+    assert_eq!(app.c.shell.capture.borrow().text.text, "");
+    app.send(Msg::OpenCapture(None));
+    assert_eq!(app.c.shell.capture.borrow().text.text, "half a thought");
+}
+
+#[test]
+fn nobody_at_the_card_wraps_up_only_on_the_device_that_owes_it() {
+    for (owed, expected) in [(true, vec![SCHEDULED]), (false, vec![])] {
+        let dt = wrap_dt(owed);
+        let mut app = App::new(dt.clone());
+        dt.reply("due", json!({"due": []}));
+        app.wait(121.0);
+        assert!(!app.card_shown());
+        assert_eq!(wraps(&app), expected, "owed: {owed}");
+    }
+}
+
+#[test]
+fn not_now_leaves_the_day_unwritten() {
+    let dt = wrap_dt(true);
+    let mut app = App::new(dt.clone());
+    app.send(Msg::CheckIn(checkin::Event::More(true)));
+    assert!(app.c.shell.card.borrow().more);
+    app.wait(30.0);
+    assert!(app.card_shown(), "an open menu stops the countdown");
+    app.send(Msg::CheckIn(checkin::Event::NotNow));
+    assert!(!app.card_shown());
+    assert_eq!(app.acks(), ["shown", "declined"]);
+    app.wait(61.0);
+    assert!(wraps(&app).is_empty());
+}
+
+#[test]
+fn a_wrap_up_with_no_card_is_written_once_and_said() {
+    let dt = wrap_dt(true);
+    let mut found = evening(true);
+    found["due"] = json!([]);
+    dt.reply("due", found);
+    let mut app = App::new(dt);
+    app.wait(61.0);
+    assert_eq!(wraps(&app), [SCHEDULED]);
+    assert_eq!(notified(&app), ["notify: Wrap-up saved / 4 sessions · 7 entries"]);
+    app.send(Msg::NotificationClicked);
+    assert_eq!(app.commands("edit"), ["edit -- Daily/2026/2026-03-09.md"]);
+}
+
+#[test]
+fn a_wrap_up_that_fails_shows_on_the_card_and_opens_the_panel() {
+    let dt = wrap_dt(true);
+    dt.reply(
+        "wrap",
+        json!({"status": "issue", "message": "summary was missing \"Accomplishments\"",
+                            "issue": {"id": "2026-03-09-wrapup-3f2a"}}),
+    );
+    dt.reply("issues show", shown("quality"));
+    let mut app = App::new(dt);
+    app.save_card();
+    assert_eq!(card_wrap(&app), Some(Wrap::Attention("Summary was missing \"Accomplishments\"".into())));
+    app.send(Msg::CheckIn(checkin::Event::Show));
+    assert!(!app.card_shown());
+    assert!(*app.c.shell.issue_shown.borrow());
+    assert_eq!(app.commands("issues show"), ["issues show 2026-03-09-wrapup-3f2a"]);
+}
+
+#[test]
+fn wrap_up_from_the_menu_asks_first_and_is_written_even_if_nobody_answers() {
+    let dt = wrap_dt(false);
+    dt.reply("due", json!({"due": []}));
+    let mut app = App::new(dt);
+    app.send(Msg::Tray("wrapup".into()));
+    assert!(app.card_shown());
+    assert_eq!(app.c.shell.card.borrow().question, Question::Wrapup);
+    app.wait(121.0);
+    assert_eq!(wraps(&app), [BY_HAND]);
+}
+
+// --- needs attention (plan §8.4) --------------------------------------------------
+
+const ISSUE: &str = "2026-03-09-wrapup-3f2a";
+
+fn with_issue(dt: &MockDt) {
+    let mut found = status();
+    found["issues"] = json!([{"id": ISSUE, "label": "Wrap-up", "date": "2026-03-09"}]);
+    dt.reply("status", found);
+}
+
+/// `dt issues show`.
+fn shown(class: &str) -> Value {
+    json!({
+        "issue": {"id": ISSUE, "label": "Wrap-up", "step": "wrapup", "date": "2026-03-09", "class": class,
+                  "message": "Summary was missing \"Accomplishments\"", "attempts": 2, "cost": 0.0026,
+                  "path": "Daily/2026/2026-03-09.md"},
+        "details": {"checks": [["\"Accomplishments\" heading present", false]], "answer": "## In progress",
+                    "code": "checks", "at": "2026-03-09T17:02:00+00:00"},
+        "device_name": "Desktop A",
+        "estimates": {"retry": {"model": "claude-haiku-5.5", "label": "Haiku 5.5", "usd": 0.001},
+                      "escalate": {"model": "claude-sonnet-5.5", "label": "Sonnet 5.5", "usd": 0.03}},
+    })
+}
+
+fn attention() -> (Arc<MockDt>, App) {
+    let dt = mock_dt();
+    with_issue(&dt);
+    dt.reply("issues show", shown("quality"));
+    let app = App::new(dt.clone());
+    (dt, app)
+}
+
+fn view(app: &App) -> IssueView {
+    app.c.shell.issue.borrow().view.clone()
+}
+
+#[test]
+fn an_issue_gets_a_red_dot_a_menu_item_and_one_notification() {
+    let (_, mut app) = attention();
+    let (model, icon) = app.c.shell.tray.borrow().clone().expect("a tray update");
+    assert_eq!(icon, IconState::Attention);
+    assert_eq!(model.attention, [(ISSUE.to_owned(), "Wrap-up · Mon 9 Mar".to_owned())]);
+    app.wait(125.0);
+    assert_eq!(notified(&app), ["notify: Wrap-up needs attention / Open to retry."]);
+    let remembered = std::fs::read_to_string(app.state.join("v1.notified.json")).expect("remembered");
+    assert!(remembered.contains(ISSUE));
+    app.send(Msg::NotificationClicked);
+    assert!(*app.c.shell.issue_shown.borrow());
+    assert!(matches!(view(&app), IssueView::Open(found) if found.title() == "Wrap-up · Mon 9 Mar"));
+}
+
+#[test]
+fn a_retry_runs_the_step_again_on_the_model_that_was_pressed() {
+    for (event, command) in [
+        (issue::Event::Retry, format!("issues retry {ISSUE}")),
+        (issue::Event::Escalate, format!("issues retry {ISSUE} --model claude-sonnet-5.5")),
+    ] {
+        let (dt, mut app) = attention();
+        dt.reply("issues retry", json!({"status": "ran", "path": "note.md", "usd": 0.031}));
+        app.send(Msg::Tray(format!("issue:{ISSUE}")));
+        app.send(Msg::Issue(event));
+        assert_eq!(app.commands("issues retry"), [command]);
+        assert!(!*app.c.shell.issue_shown.borrow(), "the panel closes");
+        assert!(
+            notified(&app).contains(&"notify: Wrap-up saved · $0.0310 / The warning is gone from the note.".to_owned())
+        );
+    }
+}
+
+#[test]
+fn a_retry_that_fails_again_shows_the_issue_as_it_is_now() {
+    let (dt, mut app) = attention();
+    dt.fail("issues retry", "still_failing", "Summary was missing \"Accomplishments\"");
+    app.send(Msg::Tray(format!("issue:{ISSUE}")));
+    app.send(Msg::Issue(issue::Event::Retry));
+    assert_eq!(app.commands("issues show").len(), 2);
+    assert!(matches!(view(&app), IssueView::Open(_)));
+    assert!(*app.c.shell.issue_shown.borrow());
+}
+
+#[test]
+fn always_using_the_pricier_model_asks_first() {
+    let (_, mut app) = attention();
+    app.send(Msg::Tray(format!("issue:{ISSUE}")));
+    app.send(Msg::Issue(issue::Event::Always));
+    assert!(matches!(view(&app), IssueView::Confirm(_)));
+    assert!(app.commands("settings set").is_empty());
+    app.send(Msg::Issue(issue::Event::Use));
+    assert_eq!(
+        app.commands("settings set"),
+        ["settings set --scope vault --key llm.flow_models.wrapup --value claude-sonnet-5.5"]
+    );
+    assert!(app.commands("issues retry").is_empty(), "choosing a model spends nothing by itself");
+}
+
+#[test]
+fn dismiss_says_so_and_closes() {
+    let (_, mut app) = attention();
+    app.send(Msg::Tray(format!("issue:{ISSUE}")));
+    app.send(Msg::Issue(issue::Event::Dismiss));
+    assert_eq!(app.commands("issues dismiss"), [format!("issues dismiss {ISSUE}")]);
+    assert!(matches!(view(&app), IssueView::Dismissed { .. }));
+    app.wait(4.0);
+    assert!(!*app.c.shell.issue_shown.borrow());
+}
+
+#[test]
+fn an_issue_resolved_elsewhere_says_where_and_runs_nothing() {
+    let (dt, mut app) = attention();
+    app.send(Msg::Tray(format!("issue:{ISSUE}")));
+    dt.fail("issues retry", "already_resolved", "already resolved on Laptop B");
+    app.send(Msg::Issue(issue::Event::Retry));
+    assert!(matches!(view(&app), IssueView::Resolved { message, .. } if message == "Already resolved on Laptop B."));
+}
+
+#[test]
+fn regenerate_writes_one_section_again() {
+    let dt = mock_dt();
+    dt.reply("wrap", json!({"status": "ran", "path": "note.md"}));
+    let mut app = App::new(dt);
+    app.send(Msg::Tray("regen:chat_summary".into()));
+    app.send(Msg::Tray("regen:wrapup".into()));
+    app.send(Msg::Tray("regen:plan".into()));
+    assert_eq!(
+        wraps(&app),
+        ["wrap --headless --only chat_summary --date 2026-03-09", "wrap --headless --refresh --date 2026-03-09"]
+    );
+    assert_eq!(app.commands("plan --headless"), ["plan --headless --date 2026-03-09 --refresh"]);
+    assert!(notified(&app).iter().any(|l| l.starts_with("notify: Wrap-up written again")));
+}
+
+#[test]
+fn suggested_tags_are_accepted_and_aliased_through_dt() {
+    let dt = mock_dt();
+    dt.reply("settings schema", json!({"schema": {"properties": {}}, "choices": {}}));
+    dt.reply("settings get", json!({"values": {}, "base_hash": "h1"}));
+    dt.reply("tags list", json!({"suggestions": [{"tag": "caching", "count": 4}]}));
+    let mut app = App::new(dt);
+    app.send(Msg::Tray("settings".into()));
+    app.send(Msg::Settings(settings::Event::AcceptTag("caching".into())));
+    app.send(Msg::Settings(settings::Event::AliasTag("cache".into(), "caching".into())));
+    app.send(Msg::Settings(settings::Event::RebuildTags));
+    assert_eq!(app.commands("tags accept"), ["tags accept caching --base-hash h1"]);
+    assert_eq!(app.commands("tags alias"), ["tags alias cache caching --base-hash h1"]);
+    assert_eq!(app.commands("tags rebuild"), ["tags rebuild"]);
+}
+
+#[test]
+fn a_failed_briefing_is_said_once() {
+    let dt = mock_dt();
+    with_issue(&dt);
+    dt.reply("plan --headless", json!({"status": "issue", "issue": {"id": ISSUE}, "message": "no"}));
+    let mut app = App::new(dt.clone());
+    dt.reply("due", plan_due("primary"));
+    dt.reply("due", json!({"due": [], "flows": [{"kind": "plan", "date": "2026-03-09", "role": "primary"}]}));
+    app.wait(125.0);
+    assert_eq!(app.commands("plan --headless").len(), 1);
+    assert_eq!(notified(&app), ["notify: Wrap-up needs attention / Open to retry."]);
+}
+
+#[test]
+fn not_now_on_a_card_from_the_menu_leaves_the_evening_as_it_was() {
+    let dt = wrap_dt(true);
+    dt.reply("due", json!({"due": []}));
+    let mut app = App::new(dt.clone());
+    app.send(Msg::Tray("wrapup".into()));
+    app.send(Msg::CheckIn(checkin::Event::NotNow));
+    assert!(!app.card_shown());
+    assert!(app.acks().is_empty());
+    let mut later = evening(true);
+    later["due"] = json!([]);
+    dt.reply("due", later);
+    app.wait(61.0);
+    assert_eq!(wraps(&app), [SCHEDULED]);
 }

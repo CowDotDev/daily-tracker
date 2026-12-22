@@ -26,6 +26,8 @@ BACKOFF_WINDOW = dt.timedelta(hours=2)
 SCAN_DAYS = 45
 _MARKER = re.compile(r"^<!-- dt:issue (?P<attrs>[^>]*?) *-->\s*$")
 _ATTRIBUTE = re.compile(r"([a-z]+)=(\S+)")
+_LABELS = {"plan": "Briefing", "wrapup": "Wrap-up", "weekly": "Weekly rollup",
+           "chat_summary": "Agent Chat Summary"}
 
 
 @dataclass(frozen=True)
@@ -47,7 +49,13 @@ class Issue:
     def as_json(self) -> dict:
         data = asdict(self)
         data["class"] = data.pop("klass")
+        data["label"] = title(self.flow, self.step)
         return data
+
+
+def title(flow: str, step: str) -> str:
+    """What an issue is about, as the app and notifications name it."""
+    return _LABELS.get(step) or _LABELS.get(flow, flow)
 
 
 def note_type_of(flow: str) -> str:

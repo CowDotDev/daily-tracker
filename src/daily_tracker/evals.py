@@ -20,9 +20,12 @@ from .clock import FixedClock
 from .ctx import Ctx, Vault, device_from
 from .errors import DtError
 
-FLOWS = ("plan", "chat_summary")
+FLOWS = ("plan", "chat_summary", "wrapup")
 TODAY = dt.date(2026, 3, 9)
 _WORDS = 220  # in what the model wrote, headings aside
+_POINTS, _POINT_WORDS = 5, 22  # under each wrap-up heading
+_VOCABULARY = ("auth", "flaky-tests", "ci", "release", "performance", "oncall")
+_PRECISION, _WRONG_PER_10, _FOUND = 0.8, 1.0, 0.5  # the tagging targets (plan §18)
 _REFERENCE = re.compile(r"\b[A-Z]{2,}-\d+\b|(?<![\w&])#\d+\b")
 _FOLDERS = ("DT_CONFIG_DIR", "DT_STATE_DIR", "DT_LOG_DIR", "DT_DATA_DIR")
 
@@ -184,6 +187,100 @@ def _summary_case(ctx: Ctx, case: dict) -> dict:
     return {"problems": summary_problems(case, section), "written": section}
 
 
+def wrapup_problems(case: dict, written: str) -> list[str]:
+    """What is wrong with a written Wrap-Up, for one case."""
+    under: dict[str, list[str]] = {}
+    title = ""
+    for line in written.split("\n"):
+        if line.startswith("### "):
+            title = line[4:]
+            under[title] = []
+        elif title and line.startswith("- "):
+            under[title].append(line[2:])
+
+    def said(heading: str) -> str:
+        return "\n".join(under.get(heading, [])).casefold()
+
+    text = written.casefold()
+    found = [f"{heading} lacks: {item}"
+             for key, heading in (("done", "Accomplishments"), ("progress", "In progress"),
+                                  ("tomorrow", "Candidates for tomorrow"))
+             for item in case.get(key, ()) if not _says(said(heading), item)]
+    found += [f"Accomplishments claims: {item}" for item in case.get("not_done", ())
+              if _says(said("Accomplishments"), item)]
+    found += [f"In progress still has: {item}" for item in case.get("settled", ())
+              if _says(said("In progress"), item)]
+    found += [f"must not say: {item}" for item in case.get("never", ()) if item.casefold() in text]
+    given = yamlio.dump({k: case.get(k, {}) for k in ("daily", "meetings", "summary")})
+    found += [f"made up {item}" for item in sorted(set(_REFERENCE.findall(written)))
+              if item not in given]
+    for heading, points in under.items():
+        if len(points) > _POINTS:
+            found.append(f"{heading}: {len(points)} points")
+        found += [f"{heading}: a point of {len(point.split())} words" for point in points
+                  if len(point.split()) > _POINT_WORDS]
+    return found
+
+
+def tag_score(wanted: dict[str, list[str]], texts: dict[str, str],
+              picked: dict[str, list[str]]) -> dict:
+    """The topics picked for each entry against the ones that are right for it."""
+    score = {"entries": len(texts), "picked": 0, "right": 0, "wanted": 0, "found": 0,
+             "wrong": []}
+    for ident, text in texts.items():
+        right = {tag for words, tags in wanted.items() if words.casefold() in text.casefold()
+                 for tag in tags}
+        chosen = set(picked.get(ident, ()))
+        score["picked"] += len(chosen)
+        score["right"] += len(chosen & right)
+        # An entry with two right topics counts as found with either of them.
+        score["wanted"] += bool(right)
+        score["found"] += bool(chosen & right)
+        said = " ".join(text.split())[:50]
+        score["wrong"] += [f"#{tag} on “{said}”" for tag in sorted(chosen - right)]
+    return score
+
+
+def tag_targets(scores: list[dict]) -> dict:
+    total = {key: sum(score[key] for score in scores)
+             for key in ("entries", "picked", "right", "wanted", "found")}
+    wrong = total["picked"] - total["right"]
+    total |= {"precision": round(total["right"] / total["picked"], 3) if total["picked"] else 1.0,
+              "wrong_per_10": round(wrong * 10 / total["entries"], 2) if total["entries"] else 0.0,
+              "recall": round(total["found"] / total["wanted"], 3) if total["wanted"] else 1.0}
+    total["passed"] = (total["precision"] >= _PRECISION and total["wrong_per_10"] <= _WRONG_PER_10
+                       and total["recall"] >= _FOUND)
+    return total
+
+
+def _wrapup_case(ctx: Ctx, case: dict) -> dict:
+    """The wrap-up's one call. Agent logs are never read here."""
+    from . import flows, tagging, todos
+    from .flows import wrapup
+    from .llm import guard
+
+    day = ctx.calendar().today()
+    rule = tagging.rules({"tags.vocabulary": case.get("vocabulary", _VOCABULARY),
+                          "tags.aliases": {}, "tags.repos": {}, "tags.patterns": [],
+                          "tags.keywords": {}})
+    found = tagging.read_day(ctx, day)
+    mine = [f"- {todo.text}" for todo in todos.scan(ctx)]
+    step = wrapup.step_for(found, rule, case.get("summary", "").strip(), mine)
+    try:
+        data = flows.Session(ctx, day, flows.Options(), "first").step(step).data
+    except guard.StepFailed as error:
+        if error.klass == "account":
+            raise DtError("cannot_eval", error.message) from None
+        return {"problems": [f"failed: {error.message}"], "written": error.raw}
+    written = wrapup.tidy(data["wrapup_md"])
+    texts = {entry.id: entry.text for entry in found.entries}
+    texts |= {note.id: f"{note.title}\n{note.text}" for note in found.notes}
+    picked = {item["id"]: [t for t in map(rule.topic, item["tags"]) if t]
+              for key in ("entry_tags", "note_tags") for item in data[key]}
+    return {"problems": wrapup_problems(case, written), "written": written,
+            "tags": tag_score(case.get("tags", {}), texts, picked)}
+
+
 def _run_case(ctx: Ctx, case: dict) -> dict:
     from . import flows
     from .flows import plan
@@ -213,7 +310,8 @@ def run(flow: str = "plan", *, only: str | None = None, copilot: str | None = No
         with tempfile.TemporaryDirectory(dir=parent, ignore_cleanup_errors=True) as folder, \
                 _apart(Path(folder)):
             ctx = _vault(Path(folder), case, copilot)
-            outcome = (_summary_case if flow == "chat_summary" else _run_case)(ctx, case)
+            outcome = {"chat_summary": _summary_case, "wrapup": _wrapup_case}.get(
+                flow, _run_case)(ctx, case)
             month = f"{ctx.calendar().today():%Y-%m}"
             records = [r for r in ledger.read(ctx, "costs", month)[0] if r.get("kind") == "tracker"]
         if "calls" in case and len(records) != case["calls"]:
@@ -225,7 +323,17 @@ def run(flow: str = "plan", *, only: str | None = None, copilot: str | None = No
         answered += sum(r.get("output_tokens", 0) for r in records)
         results.append({"name": case["name"], "passed": not outcome["problems"], **outcome,
                         "calls": len(records)})
+    extra = {}
+    scores = [r["tags"] for r in results if "tags" in r]
+    if scores:  # judged over all the cases, not one by one
+        extra["tags"] = targets = tag_targets(scores)
+        said = (f"precision {targets['precision']:.0%} (at least {_PRECISION:.0%}), "
+                f"{targets['wrong_per_10']} wrong per 10 entries (at most {_WRONG_PER_10:g}), "
+                f"{targets['recall']:.0%} found (at least {_FOUND:.0%})")
+        wrong = [item for score in scores for item in score["wrong"]]
+        results.append({"name": f"tags: {said}", "passed": targets["passed"], "calls": 0,
+                        "problems": [] if targets["passed"] else wrong})
     passed = sum(r["passed"] for r in results)
     return {"flow": flow, "passed": passed, "total": len(results), "cases": results,
             "calls": calls, "input_tokens": sent, "output_tokens": answered,
-            "usd": round(usd, 6)}
+            "usd": round(usd, 6), **extra}

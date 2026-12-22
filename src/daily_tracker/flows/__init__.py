@@ -12,8 +12,8 @@ them, so every path that can run a flow has them.
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 
 from .. import coordination, issues, llm, markdown, registry, schedule, vault
 from ..ctx import Ctx
@@ -30,6 +30,8 @@ class Options:
     regenerate: bool = False
     fresh: bool = False
     if_not_done: bool = False  # leave a day alone that is written or has an issue
+    only: str | None = None  # write only this step's section again
+    progress: Callable[[dict], None] | None = None
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,16 @@ class Session:
     day: dt.date
     options: Options
     attempt: str
+    kept: dict = field(default_factory=dict)  # sections that stand even if a later step fails
+    after: list = field(default_factory=list)  # other writes, once the sections are in
+    info: dict = field(default_factory=dict)  # more to report about a run
+
+    def keep(self, section: str, body: str | Callable[[], str]) -> None:
+        self.kept[section] = body
+
+    def progress(self, step: str, **more) -> None:
+        if self.options.progress:
+            self.options.progress({"progress": step, **more})
 
     def step(self, step: guard.Step) -> guard.Answer:
         model = self.options.model if self.options.step in (None, step.name) else None
@@ -52,6 +64,9 @@ class Flow:
     section: str  # the generated section a problem is reported in
     write: Callable[[Session], dict[str, str]]  # {section: new content}
     flag: str | None = None  # frontmatter set once it is done
+    steps: tuple[str, ...] = ()  # its model calls in order; the last writes `section`
+    # A step whose problems are reported in a section of its own: (label, section)
+    places: Mapping[str, tuple[str, str]] = field(default_factory=dict)
 
 
 FLOWS: dict[str, Flow] = {}
@@ -97,17 +112,26 @@ def execute(ctx: Ctx, name: str, day: dt.date, options: Options = Options()) -> 
         waiting = any((f, d) == (name, day) for f, d, _ in issues.retries(ctx))
         attempt = ("regenerate" if options.regenerate
                    else "retry" if waiting or options.issue_id else "first")
-        if options.regenerate or options.fresh:
-            guard.forget(ctx, day)
+        if options.fresh:
+            guard.forget(ctx, day, flow.steps)
+        elif options.regenerate:  # what is asked for again is not answered from before
+            guard.forget(ctx, day, (options.only,) if options.only else flow.steps[-1:])
+        session = Session(ctx, day, options, attempt)
         try:
-            sections = flow.write(Session(ctx, day, options, attempt))
+            sections = flow.write(session)
         except guard.StepFailed as failure:
-            return _unresolved(ctx, flow, day, failure, current, options)
-        return _finish(ctx, flow, day, sections, options)
+            return _unresolved(ctx, flow, session, failure, current)
+        return _finish(ctx, flow, session, sections)
 
 
-def _finish(ctx: Ctx, flow: Flow, day: dt.date, sections: dict[str, str],
-            options: Options) -> dict:
+def _write(ctx: Ctx, flow: Flow, path: str, note: registry.NoteType,
+           sections: dict[str, str]) -> None:
+    for section, body in sections.items():
+        vault.replace_generated(ctx, path, note, section, _clean(body))
+
+
+def _finish(ctx: Ctx, flow: Flow, session: Session, sections: dict[str, str]) -> dict:
+    day, options = session.day, session.options
     type_name = issues.note_type_of(flow.name)
     note = registry.load(ctx.vault.root).note_type(type_name)
     with vault.write_lock(ctx):
@@ -115,21 +139,26 @@ def _finish(ctx: Ctx, flow: Flow, day: dt.date, sections: dict[str, str],
         if options.issue_id and (current is None or current.id != options.issue_id):
             raise issues.gone(ctx, options.issue_id)
         path = vault.ensure_note(ctx, type_name, day).path
-        if current:
+        # Writing one section again leaves a problem with another part as it is.
+        resolves = current and (not options.only or current.step == options.only)
+        if resolves:
             issues.clear(ctx, current)
-        for section, body in sections.items():
-            vault.replace_generated(ctx, path, note, section, _clean(body))
-        if flow.flag:
+        _write(ctx, flow, path, note, sections)
+        for write in session.after:
+            write(path)
+        if flow.flag and not options.only:
             vault.set_frontmatter(ctx, path, {flow.flag: True})
-        if current:
+        if resolves:
             issues.resolved(ctx, current.id, "retried")
-    issues.stop_retrying(ctx, flow.name, day)
-    return {"status": "ran", "path": path}
+    if not options.only:
+        issues.stop_retrying(ctx, flow.name, day)
+    return {"status": "ran", "path": path, **session.info}
 
 
-def _unresolved(ctx: Ctx, flow: Flow, day: dt.date, failure: guard.StepFailed,
-                current: issues.Issue | None, options: Options) -> dict:
-    said = {"class": failure.klass, "message": failure.message}
+def _unresolved(ctx: Ctx, flow: Flow, session: Session, failure: guard.StepFailed,
+                current: issues.Issue | None) -> dict:
+    day, options = session.day, session.options
+    said = {"class": failure.klass, "message": failure.message, "step": failure.step}
     if options.issue_id:
         current = issues.for_flow(ctx, flow.name, day)  # sync may have changed it meanwhile
         if current is None or current.id != options.issue_id:
@@ -146,10 +175,22 @@ def _unresolved(ctx: Ctx, flow: Flow, day: dt.date, failure: guard.StepFailed,
         failure.attempts + (current.attempts if current else 0), ctx.device.device_id,
         failure.usd + (current.cost if current else 0), failure.input_tokens, failure.model,
         day.isoformat(), message=failure.message)
-    issue = issues.put(ctx, issue, label=flow.label, section=flow.section, day=day)
+    label, section = flow.places.get(failure.step, (flow.label, flow.section))
+    type_name = issues.note_type_of(flow.name)
+    note = registry.load(ctx.vault.root).note_type(type_name)
+    with vault.write_lock(ctx):
+        # What the steps before the failed one got is worth keeping.
+        kept = {name: body() if callable(body) else body for name, body in session.kept.items()}
+        if current:
+            issues.clear(ctx, current)
+        if kept:
+            path = vault.ensure_note(ctx, type_name, day).path
+            _write(ctx, flow, path, note, {n: b for n, b in kept.items() if n != section})
+        issue = issues.put(ctx, issue, label=label, section=section, day=day)
     issues.save_details(ctx, issue_id, {
         "code": failure.code, "model": failure.model, "checks": failure.checks,
-        "answer": failure.raw, "prompt": failure.prompt})
+        "answer": failure.raw, "prompt": failure.prompt,
+        "at": ctx.calendar().now().isoformat(timespec="seconds")})
     issues.stop_retrying(ctx, flow.name, day)
     return {"status": "issue", "issue": issue.as_json(), **said}
 
@@ -170,4 +211,4 @@ def dismiss(ctx: Ctx, issue_id: str) -> issues.Issue:
     return issue
 
 
-from . import plan  # noqa: E402,F401  registers the morning flow
+from . import plan, wrapup  # noqa: E402,F401  register the morning and evening flows

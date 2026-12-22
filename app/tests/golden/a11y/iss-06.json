@@ -22,17 +22,25 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Open note",
               "role": "button"
             },
             {
-              "actions": [
-                "focus"
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus"
+                  ],
+                  "name": "Close",
+                  "role": "button"
+                }
               ],
-              "name": "Close",
-              "role": "button"
+              "key": "issue-primary",
+              "role": "group"
             }
           ],
           "key": "shot",

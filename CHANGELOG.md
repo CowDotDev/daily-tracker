@@ -93,8 +93,7 @@
 - The app and `dt` now speak `api_version` 5, so update both together.
 - Setting **Close prompt after** to 0 now keeps a check-in card open; it closed after 5
   seconds.
-- Agent sources, which the wrap-up's **Agent Chat Summary** will be written from (the
-  wrap-up itself is not built yet):
+- Agent sources, which the wrap-up's **Agent Chat Summary** is written from:
   - `dt` reads the session logs of Claude Code, Codex, GitHub Copilot, OpenCode, Gemini
     CLI and Antigravity, read-only. Gemini CLI, the Antigravity desktop app and IDE, and
     most other desktop apps and IDE extensions have not been tried against real logs.
@@ -113,3 +112,20 @@
 - Settings › Updates has **Update now** when a version is on offer, and says what an
   install is doing while it runs, including one that started on its own.
 - The app and `dt` now speak `api_version` 6, so update both together.
+- The wrap-up and automatic tagging:
+  - `dt wrap` writes the day's `## Agent Chat Summary`, `## Wrap-Up`, `## Tags` and
+    `## Cost`, then marks the day wrapped up, so no device asks or writes it again. Your
+    entries are never changed. With `--refresh` or `--only` it writes again; `--progress`
+    says each step as it starts.
+  - Tags come from your own `#tags` and from rules (`tags.patterns`, `tags.keywords`,
+    `tags.repos`) without a model; the wrap-up adds more, only from your vocabulary. New
+    ones are only suggested. `dt tags list|accept|alias|rebuild`, and a new vault setting,
+    `tags.aliases`.
+  - In the app: **Save and wrap up** on the last card, with a ⋯ menu for **Not now**;
+    **Wrap up** and **Regenerate** in the tray; a red dot, **Needs attention** and one
+    notification when a summary fails; a panel to retry it, on a stronger model if you
+    choose; and Settings › **Tags** with the suggestions.
+  - `dt eval wrapup` checks the prompt and the tagging over synthetic cases. It makes
+    real, small calls.
+- `dt issues retry --json` adds `usd`, what the retry cost.
+- The app and `dt` now speak `api_version` 7, so update both together.

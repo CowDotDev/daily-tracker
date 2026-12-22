@@ -15,6 +15,7 @@ pub mod fallback;
 pub mod icon;
 pub mod idle;
 pub mod ipc;
+pub mod issue;
 pub mod menu;
 pub mod settings;
 pub mod ui;

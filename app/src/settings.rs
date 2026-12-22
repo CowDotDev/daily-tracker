@@ -81,7 +81,7 @@ const PLACED: [&str; 29] = [
 ];
 const PLACED_MORE: [&str; 4] = ["tags.vocabulary", "backup.mode", "updates.channel", "updates.mode"];
 /// Settings the approved screens leave out, or whose tab is not built yet.
-const HIDDEN: [&str; 17] = [
+const HIDDEN: [&str; 18] = [
     "me.handles",
     "capture.inline_max_lines",
     "capture.redact_on_save",
@@ -94,6 +94,7 @@ const HIDDEN: [&str; 17] = [
     "harness.include_paths",
     "harness.exclude_paths",
     "harness.adapters",
+    "tags.aliases",
     "tags.repos",
     "tags.patterns",
     "tags.keywords",
@@ -149,6 +150,12 @@ pub enum Event {
     TestCopilot,
     /// What one agent's logs give for today.
     TestAgent(String),
+    /// Add a suggested tag to the vocabulary.
+    AcceptTag(String),
+    /// Say a suggested tag means one in the vocabulary.
+    AliasTag(String, String),
+    /// Write every day's tag index again.
+    RebuildTags,
     /// Hide the window.
     Close,
     /// The window was closed by its frame.
@@ -171,6 +178,8 @@ pub struct Data {
     pub info: Value,
     pub status: Value,
     pub conflicts: Vec<String>,
+    /// `dt tags list`.
+    pub tags: Value,
     /// `dt llm status`, or why it could not be had.
     pub llm: Value,
     /// `dt harness detect`, or why it could not be had.
@@ -207,6 +216,8 @@ pub struct Settings {
     /// Said under a field.
     pub errors: BTreeMap<String, String>,
     pub notes: BTreeMap<String, String>,
+    /// The suggested tag whose **Alias…** list is open.
+    pub aliasing: Option<String>,
     /// Which lists are open.
     pub selects: BTreeMap<String, SelectState>,
     pub recorder: ShortcutRecorderState,
@@ -259,6 +270,7 @@ impl Default for Settings {
             edits: BTreeMap::new(),
             errors: BTreeMap::new(),
             notes: BTreeMap::new(),
+            aliasing: None,
             selects: BTreeMap::new(),
             recorder: ShortcutRecorderState::new(None),
             binder: None,
@@ -360,6 +372,20 @@ impl Settings {
 
     fn flag(&self, scope: Scope, key: &str) -> bool {
         self.value(scope, key).as_bool() == Some(true)
+    }
+
+    /// The suggested tags, each with how often it came up.
+    fn suggested(&self) -> Vec<(String, String)> {
+        let found = self.data.as_ref().and_then(|d| d.tags["suggestions"].as_array());
+        found
+            .into_iter()
+            .flatten()
+            .filter_map(|item| {
+                let count = item["count"].as_u64().unwrap_or(1);
+                let entries = if count == 1 { "entry" } else { "entries" };
+                Some((item["tag"].as_str()?.to_owned(), format!("{count} {entries} this week")))
+            })
+            .collect()
     }
 
     fn list(&self, scope: Scope, key: &str) -> Vec<String> {
@@ -672,7 +698,8 @@ fn choose(
     let state = s.selects.get(key).copied().unwrap_or_default();
     let owned = key.to_owned();
     let control = Select::options(key.to_owned(), options)
-        .current(Some(current))
+        .current((!current.is_empty()).then_some(current))
+        .placeholder("Choose a tag")
         .appearance(SelectAppearance::Field)
         .max_height(280.0)
         .disabled(disabled)
@@ -1324,21 +1351,61 @@ fn tags(ui: &mut Ui, s: &Settings) -> Vec<El> {
     out.push(add_field(ui, s, Vault, key, "Add tag", "Add tag", SELECT));
     said(ui, s, &mut out, key);
     out.extend([ui.divider(), ui.strong("Suggested")]);
-    for (tag, count) in &s.later.suggestions {
-        out.push(ui.split(
-            row().gap(space::MD).child(col().w(100.0).child(ui.text(tag.clone()))).child(ui.muted(count.clone())),
-            ui.buttons([ui.button("Accept", Press::Neutral), ui.button("Alias…", Press::Ghost)]),
-        ));
+    let suggestions = if s.live { s.suggested() } else { s.later.suggestions.clone() };
+    let none = suggestions.is_empty();
+    for (tag, count) in suggestions {
+        let right = if s.aliasing.as_ref() == Some(&tag) {
+            alias_of(ui, s, &tag)
+        } else {
+            let (accept, alias) = (tag.clone(), tag.clone());
+            let button = |label: &str, press: Press| {
+                if s.locked(Vault) { ui.disabled(label, press) } else { ui.button(label, press) }
+            };
+            ui.buttons([
+                button("Accept", Press::Neutral)
+                    .on_press(move |s: &mut Settings| s.ask(Event::AcceptTag(accept.clone()))),
+                button("Alias…", Press::Ghost).on_press(move |s: &mut Settings| s.aliasing = Some(alias.clone())),
+            ])
+        };
+        out.push(
+            ui.split(row().gap(space::MD).child(col().w(100.0).child(ui.text(tag))).child(ui.muted(count)), right),
+        );
     }
-    if s.live {
-        out.push(ui.muted("No suggestions. They appear after a wrap-up."));
-        out.push(row().child(ui.disabled("Rebuild tag indexes", Press::Neutral)));
-        out.push(ui.caption("Not built yet."));
+    out.push(ui.muted(if none {
+        "No suggestions. They appear after a wrap-up."
     } else {
-        out.push(ui.muted("Suggestions are never added until you accept them."));
-        out.push(row().child(ui.button("Rebuild tag indexes", Press::Neutral)));
+        "Suggestions are never added until you accept them."
+    }));
+    let rebuild = if s.locked(Vault) {
+        ui.disabled("Rebuild tag indexes", Press::Neutral)
+    } else {
+        ui.button("Rebuild tag indexes", Press::Neutral).on_press(|s: &mut Settings| s.ask(Event::RebuildTags))
+    };
+    out.push(row().child(rebuild));
+    // Under the button, not in the column the settings' own notes sit in.
+    if let Some(error) = s.errors.get("tags.rebuild") {
+        out.push(ui.fail(error.clone()));
+    } else if let Some(note) = s.notes.get("tags.rebuild") {
+        out.push(ui.muted(note.clone()));
     }
     out
+}
+
+/// Narrower than the settings lists, so the row it opens in still fits.
+const ALIAS_LIST: f32 = 160.0;
+
+/// **Alias…**: which tag of yours a suggested one stands for.
+fn alias_of(ui: &mut Ui, s: &Settings, tag: &str) -> El {
+    let mine = s.list(Scope::Vault, "tags.vocabulary");
+    let found: Vec<(String, String)> = mine.into_iter().map(|t| (t.clone(), t)).collect();
+    let name = tag.to_owned();
+    let label = format!("{tag} means");
+    let list = choose(ui, s, "tags.alias", &label, options(&found), "", false, move |s: &mut Settings, id| {
+        s.aliasing = None;
+        s.ask(Event::AliasTag(name.clone(), id.to_owned()));
+    });
+    let cancel = ui.button("Cancel", Press::Ghost).on_press(|s: &mut Settings| s.aliasing = None);
+    row().gap(space::SM).center_y().child(ui.caption("means")).child(list.w(ALIAS_LIST)).child(cancel)
 }
 
 /// `today 09:02`, or with the day before that.

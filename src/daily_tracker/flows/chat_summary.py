@@ -17,6 +17,7 @@ from . import Session
 
 SECTION = "Agent Chat Summary"
 STEP = "chat_summary"
+NONE = "- No agent sessions."
 _THEMES = 4
 _LINE = 200
 _BOX = re.compile(r"^(?:\[[ xX]?\]\s*)+")
@@ -101,11 +102,18 @@ def gather(session: Session) -> collect.Collected:
     return found
 
 
-def section(session: Session) -> str:
-    """The section's text. Raises `guard.StepFailed` if the call does not come off."""
+def summarize(session: Session) -> tuple[str, collect.Collected]:
+    """The section's text and the sessions behind it.
+
+    Raises `guard.StepFailed` if the call does not come off.
+    """
     found = gather(session)
     if not found.sessions:
-        return "\n\n".join(["- No agent sessions.", *_warnings(found)])
+        return "\n\n".join([NONE, *_warnings(found)]), found
     digests, left = condense.digests(found.sessions, found.names)
     answer = session.step(step_for(digests))
-    return render(found, digests, answer.data, left)
+    return render(found, digests, answer.data, left), found
+
+
+def section(session: Session) -> str:
+    return summarize(session)[0]
