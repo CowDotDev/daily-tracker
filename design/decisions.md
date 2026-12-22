@@ -82,6 +82,18 @@ AI, Agents and checkout mode (SET-05 to 08, 12) are still drawn by the gallery a
 | S13 | Enter presses buttons and opens lists, as Space does. In quick capture Enter saves. | A window with nothing to save. |
 | S14 | The window asks a tiling desktop to float it, and its rows narrow if it is tiled. | Not said. |
 
+## 2026-12-22 · Where Settings › Updates differs from SET-11 (not yet approved)
+
+Found by the owner on the first real update: nothing on the tab installed the version it
+said was available, and an automatic install showed only a greyed **Check now**. SET-11
+draws neither state.
+
+| # | In the app | Why |
+|---|---|---|
+| U1 | With a version on offer, **Update now** stands beside **Check now**, also for one skipped or put off. An update that upgrades the vault opens the UPD-02 window first. | The frame shows only an up-to-date device. |
+| U2 | In auto mode with an offer waiting, a line says it installs by itself outside check-in hours, or once you're away. | Otherwise "Install automatically" looks as if it did nothing. |
+| U3 | While an update runs, the check line becomes what it is doing ("Installing 0.5.0: downloading, 8 of 19 MB") with **Show progress**, which opens the UPD-03 window. | Not drawn. |
+
 ## 2026-12-22 · Phase 8: where Settings › Agents differs from SET-08 (approved)
 
 The owner approved G1 to G5 on 2026-12-22, asking for G2 to work for every agent first;

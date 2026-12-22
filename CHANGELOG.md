@@ -110,4 +110,6 @@
     the folders.
   - [`integrations/`](integrations/README.md): optional files that let an agent add notes
     when you ask it to.
+- Settings › Updates has **Update now** when a version is on offer, and says what an
+  install is doing while it runs, including one that started on its own.
 - The app and `dt` now speak `api_version` 6, so update both together.

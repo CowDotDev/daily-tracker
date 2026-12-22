@@ -1232,7 +1232,8 @@ impl<S: Shell> Controller<S> {
             }
             settings::Event::Closed => self.panel.open = false,
             settings::Event::CheckUpdates => self.check_updates(true),
-            settings::Event::ApplyUpdate => self.apply_update("manual"),
+            settings::Event::ApplyUpdate => self.apply_from_settings(),
+            settings::Event::ShowUpdate => self.on_update_item("progress"),
             settings::Event::RollBack => self.roll_back(),
             settings::Event::ViewLog => self.on_update_item("log"),
             settings::Event::Reload => self.reload_checkout(),

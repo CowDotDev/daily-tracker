@@ -561,6 +561,39 @@ fn agents_tab() -> (Runtime<Settings>, Receiver<Msg>) {
     (rt, rx)
 }
 
+/// The Updates tab with a release on offer.
+fn updates_tab(blocked: Option<&str>) -> (Runtime<Settings>, Receiver<Msg>) {
+    let (mut rt, rx) = settings_on(8);
+    rt.update(move |s, _| {
+        s.update = json!({"version": "0.4.2", "source": "release", "mode": "notify", "offer": true,
+                          "summary": "Checked today 12:00 · 0.5.0 available",
+                          "available": {"version": "0.5.0", "blocked": blocked}});
+    });
+    draw(&mut rt);
+    (rt, rx)
+}
+
+#[test]
+fn an_update_on_offer_is_installed_from_the_updates_tab() {
+    let (mut rt, rx) = updates_tab(None);
+    press(&mut rt, Key::Tab, Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [settings::Event::ApplyUpdate]);
+    // While it runs, the one button left opens the window that follows it.
+    rt.update(|s, _| s.updating = true);
+    draw(&mut rt);
+    focus(&mut rt, &settings::tab_key(8));
+    press(&mut rt, Key::Tab, Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [settings::Event::ShowUpdate]);
+
+    // One that cannot be installed is not offered: the first button is Check now.
+    let (mut rt, rx) = updates_tab(Some("Too new for this computer."));
+    press(&mut rt, Key::Tab, Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [settings::Event::CheckUpdates]);
+}
+
 fn device(key: &str, value: Option<Value>) -> settings::Event {
     settings::Event::Change(Change { scope: Scope::Device, key: key.into(), value })
 }

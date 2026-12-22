@@ -1172,6 +1172,36 @@ fn in_auto_mode_a_bad_moment_is_tried_again_soon() {
 }
 
 #[test]
+fn settings_installs_an_update_but_shows_a_vault_upgrade_first() {
+    let (dt, mut app) = with_update(offered("0.5.0"));
+    dt.reply("update status", updates(json!({"running": true})));
+    app.send(Msg::Settings(settings::Event::ApplyUpdate));
+    assert_eq!(app.commands("update apply"), ["update apply --detach --trigger manual"]);
+    assert!(app.c.shell.settings.borrow().updating);
+
+    let mut upgrade = offered("0.6.0");
+    upgrade["available"]["requires_migration"] = json!(true);
+    let (_, mut app) = with_update(upgrade);
+    app.send(Msg::Settings(settings::Event::ApplyUpdate));
+    assert!(matches!(app.shows(), Some(View::Available { upgrades: true, .. })));
+    assert!(app.commands("update apply").is_empty());
+}
+
+#[test]
+fn settings_says_an_automatic_update_is_being_installed() {
+    let dt = mock_dt();
+    let mut ready = offered("0.5.0");
+    ready["mode"] = json!("auto");
+    ready["apply_now"] = json!(true);
+    dt.reply("update check", ready);
+    dt.reply("update status", updates(json!({"running": true})));
+    let mut app = App::new(dt.clone());
+    assert!(app.c.shell.settings.borrow().updating);
+    app.send(Msg::Settings(settings::Event::ShowUpdate));
+    assert!(matches!(app.shows(), Some(View::Running(_))));
+}
+
+#[test]
 fn an_update_that_cannot_start_says_why() {
     let (dt, mut app) = with_update(offered("0.5.0"));
     dt.fail("update apply", "busy", "an update is already running");

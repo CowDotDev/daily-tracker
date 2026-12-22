@@ -316,6 +316,16 @@ impl<S: Shell> Controller<S> {
         }
     }
 
+    /// Update now, in Settings. An update that upgrades the vault is shown first,
+    /// with its warning; that window has its own Update now.
+    pub(super) fn apply_from_settings(&mut self) {
+        if !self.updates.applying && self.updates.status["available"]["requires_migration"] == true {
+            self.open_update_window(Showing::Offer);
+        } else {
+            self.apply_update("manual");
+        }
+    }
+
     pub(super) fn apply_update(&mut self, trigger: &'static str) {
         if self.updates.applying {
             if trigger == "manual" {
@@ -337,6 +347,7 @@ impl<S: Shell> Controller<S> {
             self.open_update_window(Showing::Running);
         }
         self.refresh_tray();
+        self.show_in_settings();
         self.background(move |dt| Done::UpdateStarted(trigger, dt.call(&args, None)));
     }
 
@@ -356,6 +367,7 @@ impl<S: Shell> Controller<S> {
                     self.notify("Update failed", &message);
                 }
                 self.refresh_tray();
+                self.show_in_settings();
             }
         }
     }

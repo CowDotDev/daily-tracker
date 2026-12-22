@@ -130,7 +130,7 @@ fn notes(ui: &Ui, items: &str) -> El {
 }
 
 /// `8` and `19` for 8 000 000 of 19 000 000 bytes.
-fn megabytes(bytes: u64) -> u64 {
+pub(crate) fn megabytes(bytes: u64) -> u64 {
     (bytes + 500_000) / 1_000_000
 }
 

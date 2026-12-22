@@ -24,6 +24,7 @@ use serde_json::{Value, json};
 use crate::clock::Moment;
 use crate::controller::{Msg, Outbox};
 use crate::ui::{Press, Ui};
+use crate::update::{Running, megabytes};
 
 pub const TABS: [&str; 9] =
     ["General", "Check-ins", "Calendar", "Flows", "AI", "Agents", "Tags", "Backup & Sync", "Updates"];
@@ -138,6 +139,8 @@ pub enum Event {
     CheckUpdates,
     /// Pull what is new into a checkout.
     ApplyUpdate,
+    /// Open the window that follows a running update.
+    ShowUpdate,
     RollBack,
     ViewLog,
     /// Restart on what is in the checkout.
@@ -1436,9 +1439,27 @@ fn updates(ui: &mut Ui, s: &Settings) -> Vec<El> {
     };
     let version = status["version"].as_str().unwrap_or(&s.version);
     let mut out = vec![heading(ui, "Version", false), ui.text(format!("{version} · {from}"))];
-    let summary = if s.checking { "Checking…" } else { status["summary"].as_str().unwrap_or("Not checked yet") };
-    let check = asks(ui, s, "Check now", Press::Neutral, s.checking, Event::CheckUpdates);
-    out.push(ui.split(ui.muted(summary).shrink(), check));
+    if s.updating {
+        // However it started: on its own, from the tray or from here.
+        let show = ui.button("Show progress", Press::Neutral).on_press(|s: &mut Settings| s.ask(Event::ShowUpdate));
+        out.push(ui.split(ui.busy(installing(status, checkout.is_some())).shrink(), show));
+    } else {
+        let summary = if s.checking { "Checking…" } else { status["summary"].as_str().unwrap_or("Not checked yet") };
+        let check = asks(ui, s, "Check now", Press::Neutral, s.checking, Event::CheckUpdates);
+        // Skipped or put off too: whoever is looking here may have changed their mind.
+        let offer = &status["available"];
+        let offered =
+            checkout.is_none() && offer["version"].is_string() && offer["blocked"].as_str().is_none_or(str::is_empty);
+        if offered {
+            let install = asks(ui, s, "Update now", Press::Primary, false, Event::ApplyUpdate);
+            out.push(ui.split(ui.muted(summary).shrink(), ui.buttons([install, check])));
+            if s.shown(Device, "updates.mode") == "auto" && status["offer"] == true {
+                out.push(ui.caption("It installs by itself outside check-in hours, or once you're away."));
+            }
+        } else {
+            out.push(ui.split(ui.muted(summary).shrink(), check));
+        }
+    }
     if checkout.is_some() {
         checkout_rows(ui, s, &mut out);
         return out;
@@ -1471,6 +1492,27 @@ fn updates(ui: &mut Ui, s: &Settings) -> Vec<El> {
         }
     }
     out
+}
+
+/// What a running update is doing, in a line.
+fn installing(status: &Value, checkout: bool) -> String {
+    let offered = status["available"]["version"].as_str().unwrap_or_default();
+    let running = Running::from(&status["progress"], offered, checkout);
+    let what = match running.version.as_str() {
+        _ if checkout => "Updating from the checkout".to_owned(),
+        "" => "Installing".to_owned(),
+        version => format!("Installing {version}"),
+    };
+    let step = match (running.step.as_str(), &running.waiting) {
+        ("waiting", Some(why)) => format!("waiting: {why}"),
+        ("waiting", None) => "waiting for a safe moment".to_owned(),
+        ("downloading", _) if checkout => "pulling".to_owned(),
+        ("downloading", _) if running.total > 0 => {
+            format!("downloading, {} of {} MB", megabytes(running.done), megabytes(running.total))
+        }
+        (step, _) => step.to_owned(),
+    };
+    format!("{what}: {step}")
 }
 
 /// SET-12: a device that runs from a checkout.
