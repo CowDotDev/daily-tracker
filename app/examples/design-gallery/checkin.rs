@@ -1,8 +1,10 @@
-//! The check-in overlay (CHK).
+//! The check-in overlay (CHK). The frames of what is built are the app's own card; the
+//! flow states of later phases are drawn here.
 
+use daily_tracker_app::checkin::{CheckIn, Question, card as app_card};
 use daily_tracker_theme::{space, window};
-use rune::{El, col, row};
-use rune_kit::{Callout, ProgressCircle, Toast};
+use rune::{El, TextEdit, col, row};
+use rune_kit::{Callout, ProgressCircle};
 
 use crate::ui::{Press, Ui};
 
@@ -41,55 +43,49 @@ fn card(ui: &Ui, title: &str, right: El, body: El, footer: El) -> El {
     ui.panel(WIDTH, Some(ui.split(ui.caption(title), right)), body, Some(footer))
 }
 
-/// A focused card shows an accent edge: it has the keys.
-fn with_keys(ui: &Ui, card: El) -> El {
-    card.border(1.0, ui.k.c.border_focus)
+/// What the app's state would be for one frame.
+fn fixture(ui: &Ui, frame: u8) -> CheckIn {
+    let mut s = CheckIn {
+        vault: "Sample".into(),
+        day: "Mon 9 Mar".into(),
+        hotkey: ui.hotkey().into(),
+        mac: ui.mac,
+        still: true,
+        ..CheckIn::default()
+    };
+    match frame {
+        1 => s.seconds = 118,
+        2 => {
+            s.text = TextEdit::new("Reviewing PR #412");
+            s.typing = true;
+        }
+        3 => s.seconds = 9,
+        4 => s.saved = Some("Saved to Log · 15:02".into()),
+        5 => {
+            s.question = Question::Plan;
+            s.seconds = 112;
+            s.text = TextEdit::new("Finish DEMO-142; review PR #412");
+            s.busy = Some("Writing your briefing…".into());
+        }
+        7 => {
+            s.question = Question::Wrapup;
+            s.can_wrap = true;
+        }
+        _ => unreachable!("no check-in fixture {frame}"),
+    }
+    s
 }
 
 pub fn view(ui: &mut Ui, frame: u8) -> El {
+    if matches!(frame, 1..=5 | 7) {
+        let state = fixture(ui, frame);
+        let content = app_card(ui, &state);
+        return ui.shot(content);
+    }
     let none = || rune::el();
-    let check = "Check-in · Sample";
     let plan = "Plan · Mon 9 Mar";
     let wrap = "Wrap-up · Mon 9 Mar";
-    let question = "What have you been working on?";
     let shot = match frame {
-        1 => card(
-            ui,
-            check,
-            countdown(ui, 118),
-            col().w_full().gap(space::SM).child(ui.text(question)).child(entry(ui, "", false)),
-            open_footer(ui),
-        ),
-        2 => with_keys(
-            ui,
-            card(
-                ui,
-                check,
-                ui.caption("paused"),
-                col().w_full().gap(space::SM).child(ui.text(question)).child(entry(ui, "Reviewing PR #412", true)),
-                ui.split(ui.caption(format!("{} save · Esc skip", ui.keys("Enter"))), skip_save(ui)),
-            ),
-        ),
-        3 => card(
-            ui,
-            check,
-            countdown(ui, 9),
-            col().w_full().gap(space::SM).child(ui.text(question)).child(entry(ui, "", false)),
-            ui.split(ui.caption("Closes in 9 s"), skip_save(ui)),
-        ),
-        4 => Toast::new("saved", "Saved to Log · 15:02").build(&ui.k),
-        5 => card(
-            ui,
-            plan,
-            countdown(ui, 112),
-            col()
-                .w_full()
-                .gap(space::SM)
-                .child(ui.text("What's the plan today?"))
-                .child(entry(ui, "Finish DEMO-142; review PR #412", true))
-                .child(ui.caption("Separate items with ; to make them todos.")),
-            ui.split(ui.busy("Writing your briefing…"), skip_save(ui)),
-        ),
         6 => {
             let standup = |label: &str, value: &str| {
                 row().gap(space::MD).child(col().w(72.0).child(ui.caption(label))).child(ui.text(value))
@@ -110,20 +106,6 @@ pub fn view(ui: &mut Ui, frame: u8) -> El {
                     .child(ui.text("What's the plan today?"))
                     .child(entry(ui, "", false)),
                 open_footer(ui),
-            )
-        }
-        7 => {
-            let overflow = row()
-                .gap(space::SM)
-                .center_y()
-                .child(ui.button("⋯", Press::Ghost).label("More options"))
-                .child(countdown(ui, 120));
-            card(
-                ui,
-                wrap,
-                overflow,
-                col().w_full().gap(space::SM).child(ui.text("Anything else from today?")).child(entry(ui, "", false)),
-                ui.split(ui.button("Skip", Press::Ghost), ui.button("Save and wrap up", Press::Primary)),
             )
         }
         8 => card(

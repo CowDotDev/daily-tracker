@@ -16,7 +16,7 @@ from . import backup, device_config, discovery, registry, settings, vault
 from .clock import SystemClock
 from .ctx import Ctx, configured_vaults, device_from, select_vault
 from .errors import DtError
-from .platform import clipboard, scheduler
+from .platform import clipboard, hotkey, scheduler
 
 _TOOLS = (
     ("uv", "installs and updates dt"),
@@ -147,6 +147,10 @@ def _check_vault(ctx: Ctx, add) -> None:
         add("state folder", "ok", str(ctx.state_dir))
     except OSError as error:
         add("state folder", "fail", f"{ctx.state_dir}: {error.strerror}")
+
+    bind = hotkey.hint(values["hotkey"])
+    if bind:
+        add("hotkey", "ok", bind)
 
     _check_backup(ctx, values["backup.mode"], add)
     _check_schedule(add)

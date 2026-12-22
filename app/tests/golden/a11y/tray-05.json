@@ -14,6 +14,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Quick capture",
@@ -35,6 +36,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Today's note",
@@ -42,6 +44,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "New… ▾",
@@ -56,6 +59,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Pause ▾",

@@ -243,3 +243,10 @@ impl Ui {
         page
     }
 }
+
+/// A click on nothing inside `area` leaves the field being typed in focused. Rune blurs on
+/// a press that has no target, so the area has to be one. An empty long-press handler does
+/// that without announcing the area as clickable.
+pub fn keeps_keys<S: 'static>(area: El) -> El {
+    area.preserve_focus_on_press(true).on_long_press(|_: &mut S, _, _| {})
+}

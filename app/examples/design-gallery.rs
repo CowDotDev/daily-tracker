@@ -21,12 +21,12 @@ mod editor;
 mod settings;
 #[path = "design-gallery/tray.rs"]
 mod tray;
-#[path = "design-gallery/ui.rs"]
-mod ui;
 #[path = "design-gallery/windows.rs"]
 mod windows;
 
 use capture::{Extra, Phase, Tab};
+// The same helpers and views the app uses, so these renders are the app's.
+use daily_tracker_app::ui;
 
 pub struct State {
     frame: &'static str,

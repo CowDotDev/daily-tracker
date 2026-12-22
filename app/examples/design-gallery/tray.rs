@@ -1,10 +1,11 @@
 //! The tray menu (TRAY). The OS draws the real menu; these show items, order and words.
 
+use daily_tracker_app::fallback::{Fallback, page};
 use daily_tracker_theme::space;
 use rune::{El, col, el, row};
 use rune_kit::{Kit, glyphs};
 
-use crate::ui::{Press, Ui};
+use crate::ui::Ui;
 
 const MENU: f32 = 300.0;
 
@@ -135,24 +136,8 @@ pub fn view(ui: &mut Ui, frame: u8) -> El {
 
 /// TRAY-05: the window used when nothing can show a tray icon.
 pub fn fallback(ui: &mut Ui) -> El {
-    let pair =
-        |a: El, b: El| row().w_full().gap(space::SM).child(col().w(200.0).child(a)).child(col().w(200.0).child(b));
-    let list = |label: &str| ui.split(ui.text(label), ui.icon(&glyphs::CHEVRON_RIGHT, ui.k.c.text_muted));
-    let body = col()
-        .w_full()
-        .gap(space::MD)
-        .child(pair(ui.button("Quick capture", Press::Primary), ui.button("Plan my day", Press::Neutral)))
-        .child(pair(ui.button("Wrap up", Press::Neutral), ui.button("Today's note", Press::Neutral)))
-        .child(ui.divider())
-        .child(ui.buttons([
-            ui.button("New… ▾", Press::Ghost),
-            ui.button("Regenerate ▾", Press::Ghost),
-            ui.button("Pause ▾", Press::Ghost),
-        ]))
-        .child(list("Open todos (3)"))
-        .child(ui.split(ui.warn("Needs attention (1)"), ui.icon(&glyphs::CHEVRON_RIGHT, ui.k.c.text_muted)));
-    let footer = ui.split(ui.caption("7 entries · $0.0041"), ui.button("Settings", Press::Neutral));
-    let page = ui.page(Some(ui.muted("No system tray found, so here is a window.")), body, Some(footer));
+    let state = Fallback { todos: 3, entries: 7, paused: false };
+    let page = page(ui, &state, false);
     ui.window("daily-tracker — Sample", (460.0, 360.0), page)
 }
 

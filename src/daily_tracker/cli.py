@@ -43,6 +43,8 @@ schedule_app = typer.Typer(no_args_is_help=True,
 app.add_typer(vault_app, name="vault")
 app.add_typer(settings_app, name="settings")
 app.add_typer(schedule_app, name="schedule")
+app_app = typer.Typer(no_args_is_help=True, help="The desktop app.")
+app.add_typer(app_app, name="app")
 
 _options = {"vault": None, "json": False}
 
@@ -165,12 +167,18 @@ def vault_show(as_json: Json = False) -> None:
 @app.command("registry")
 def show_registry(as_json: Json = False) -> None:
     """Note types and entry kinds of the vault."""
-    from . import registry
+    from . import discovery, markdown, registry, vault
 
     with _responding(as_json) as response:
         ctx = response.open()
         types = registry.load(ctx.vault.root)
-        response.send(types.as_json(), [
+        data = types.as_json()
+        # What a template lays out, for the app to say before the note is made.
+        for name, note in types.note_types.items():
+            text = vault.read(ctx, f"{discovery.TEMPLATES}/{note.template}") or ""
+            data["note_types"][name]["headings"] = [
+                line[3:].strip() for line in markdown.split_lines(text) if line.startswith("## ")]
+        response.send(data, [
             "note types:  " + ", ".join(types.note_types),
             "entry kinds: " + ", ".join(types.entry_kinds),
         ])
@@ -715,6 +723,61 @@ def write(
                       + [f"warning: {w}" for w in result["warnings"]])
 
 
+# --- the app ------------------------------------------------------------------
+
+
+@app.command("capture")
+def open_capture(
+    kind: Annotated[Optional[str], typer.Argument(help="Which tab: log, todo, meeting, …")] = None,
+    as_json: Json = False,
+) -> None:
+    """Open the app's quick-capture window. Bind a key to this on Wayland."""
+    from .platform import ipc
+
+    with _responding(as_json) as response:
+        fields = {"kind": kind} if kind else {}
+        ipc.send("open_capture", vault_id=_known_vault_id(), **fields)
+        response.send({"opened": "capture"}, [])
+
+
+@app.command("clipboard", hidden=True)
+def clipboard_text(as_json: Json = False) -> None:
+    """The text on the clipboard: what the app previews before saving a snippet."""
+    from .platform import clipboard
+
+    with _responding(as_json) as response:
+        text = clipboard.read_text()
+        response.send({"text": text}, [text])
+
+
+@app_app.command("install")
+def app_install_command(
+    binary: Annotated[Optional[Path], typer.Option(
+        help="An app already built; default: build this checkout with cargo.")] = None,
+    login: Annotated[bool, typer.Option(help="Start the app when you sign in.")] = True,
+    as_json: Json = False,
+) -> None:
+    """Build and install the app for this user."""
+    from .platform import app_install
+
+    with _responding(as_json) as response:
+        result = app_install.install(binary=binary, login=login)
+        response.send(result, [f"Installed {result['version']} at {result['app']}"]
+                      + [f"  {path}" for path in result["files"]]
+                      + [f"warning: {w}" for w in result["warnings"]])
+
+
+@app_app.command("uninstall")
+def app_uninstall_command(as_json: Json = False) -> None:
+    """Remove the installed app. Notes and settings stay."""
+    from .platform import app_install
+
+    with _responding(as_json) as response:
+        result = app_install.uninstall()
+        response.send(result, [f"Removed {path}" for path in result["removed"]]
+                      or ["The app was not installed"])
+
+
 def _command_names() -> list[str]:
     visible = [c.name or c.callback.__name__ for c in app.registered_commands if not c.hidden]
     return visible + [group.name for group in app.registered_groups]
@@ -845,10 +908,12 @@ def pause(
 def status(as_json: Json = False) -> None:
     """Today: check-ins, what was written, the last backup."""
     from . import backup, device_state, schedule
+    from .platform import ipc
 
     with _responding(as_json) as response:
         ctx = response.open()
         data = schedule.status(ctx)
+        data["api_version"] = ipc.API_VERSION
         data["backup"] = backup.state(ctx)
         data["fallback_ran"] = device_state.load(ctx, "headless").get("at")
         response.send(data, _status_lines(data))

@@ -126,6 +126,21 @@ def logged_within(ctx: Ctx, calendar: VaultCalendar, minutes: int) -> bool:
     return False
 
 
+def entries_today(ctx: Ctx, calendar: VaultCalendar) -> int:
+    """Lines in today's Log, for the tray's "Today: N entries"."""
+    types = registry.load(ctx.vault.root)
+    kind = next((k for k in types.entry_kinds.values() if k.default), None)
+    if kind is None:
+        return 0
+    try:
+        text = _note(ctx, types, kind.note, calendar.today())
+    except DtError:
+        return 0
+    lines = markdown.split_lines(text or "")
+    span = markdown.find_section(lines, kind.section)
+    return sum(bool(_LOG_LINE.match(line)) for line in lines[span[0] + 1:span[1]]) if span else 0
+
+
 # --- acks and pause: this device only ----------------------------------------------
 
 
@@ -284,6 +299,8 @@ def status(ctx: Ctx) -> dict:
     today_slots = slots(values, calendar, today) if values["checkins.enabled"] and workday else []
     return {
         "date": today.isoformat(),
+        "now": calendar.now().isoformat(timespec="seconds"),
+        "entries_today": entries_today(ctx, calendar),
         "workday": workday,
         "checkins_enabled": values["checkins.enabled"],
         "paused_until": until and until.isoformat(timespec="seconds"),

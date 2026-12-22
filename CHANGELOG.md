@@ -21,3 +21,13 @@
   Scheduler) for when the app is not running. It does backups now; the morning and
   wrap-up summaries it will run do not exist yet.
 - `dt "back from lunch"` and similar are no longer mistaken for a mistyped command.
+- The desktop app, first version: a tray icon and menu, quick capture (log, todo, thought,
+  meeting, snippet, note) that keeps a draft until it is saved, check-in cards that do not
+  take the keyboard until you ask, Light / Dark / Auto, and a page to use when there is no
+  tray.
+- `dt capture [kind]` opens quick capture in the running app, for a compositor key bind.
+- `dt app install|uninstall`: builds the app, installs it for this user and starts it at
+  sign-in. So far only run on Linux.
+- `dt status --json` adds `now`, `entries_today` and `api_version`; `dt registry --json`
+  adds each note type's `headings`.
+- `dt doctor` prints the Hyprland bind for the hotkey.

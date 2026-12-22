@@ -16,6 +16,7 @@
               "children": [
                 {
                   "actions": [
+                    "click",
                     "focus"
                   ],
                   "key": "segment0",
@@ -28,6 +29,7 @@
                 },
                 {
                   "actions": [
+                    "click",
                     "focus"
                   ],
                   "key": "segment1",
@@ -40,6 +42,7 @@
                 },
                 {
                   "actions": [
+                    "click",
                     "focus"
                   ],
                   "key": "segment2",
@@ -52,6 +55,7 @@
                 },
                 {
                   "actions": [
+                    "click",
                     "focus"
                   ],
                   "key": "segment3",
@@ -64,6 +68,7 @@
                 },
                 {
                   "actions": [
+                    "click",
                     "focus"
                   ],
                   "key": "segment4",
@@ -76,6 +81,7 @@
                 },
                 {
                   "actions": [
+                    "click",
                     "focus"
                   ],
                   "key": "segment5",
@@ -92,43 +98,51 @@
               "setSize": 6
             },
             {
-              "actions": [
-                "scroll-up",
-                "scroll-down",
-                "set-scroll-offset"
-              ],
               "children": [
                 {
                   "actions": [
-                    "click",
-                    "scroll-into-view"
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
                   ],
-                  "key": "input",
-                  "name": "Entry",
-                  "placeholder": "What needs doing?",
-                  "role": "multiline-text-input",
-                  "selection": [
-                    1,
-                    33,
-                    1,
-                    33
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-text-selection",
+                        "scroll-into-view"
+                      ],
+                      "key": "input",
+                      "name": "Entry",
+                      "placeholder": "What needs doing?",
+                      "role": "multiline-text-input",
+                      "selection": [
+                        1,
+                        33,
+                        1,
+                        33
+                      ],
+                      "states": [
+                        "read-only"
+                      ],
+                      "value": "Write rollback notes for web-shop"
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "scroll": [
+                    0.0,
+                    0.0,
+                    0.0
                   ],
                   "states": [
-                    "read-only"
-                  ],
-                  "value": "Write rollback notes for web-shop"
+                    "clips"
+                  ]
                 }
               ],
-              "key": "scroll",
-              "role": "scroll-view",
-              "scroll": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "states": [
-                "clips"
-              ]
+              "key": "capture-entry",
+              "role": "group"
             },
             {
               "name": "Loading",

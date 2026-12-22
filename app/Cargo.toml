@@ -1,6 +1,6 @@
 [package]
 name = "daily-tracker-app"
-description = "The daily-tracker desktop app (UI work starts once the designs are approved)"
+description = "The daily-tracker desktop app: tray, quick capture and check-ins"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,6 +10,13 @@ publish.workspace = true
 rune.workspace = true
 rune-kit.workspace = true
 daily-tracker-theme.workspace = true
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "60d759920641effbc580b39a77be900006885b4f" }
+interprocess = "2"
+serde_json = "1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 
 # `tooling` renders headlessly (`--snap`). Dev-only: it must not reach a release app.
 [dev-dependencies]

@@ -39,12 +39,13 @@ sign-in from an app or scheduler on macOS and Windows.
 | Builds on Linux | `hello`, `overlay`, `settings`, `kit-gallery` build with no extra `-dev` packages | tested |
 | Headless render | `--snap` works with no display server | tested |
 | Release builds | `--snap` and other agent flags need the **`tooling`** feature; without it a release binary ignores them and opens a window | tested |
-| Light/dark | `cx.system_dark()`; on Linux it follows the XDG portal's `SettingChanged` and redraws | source |
+| Light/dark | `cx.system_dark()`; on Linux it follows the XDG portal's `SettingChanged` and redraws ordinary windows. A **visible overlay is not redrawn**, and the tray is not told the bar's colour, so the app also reads the portal itself (every 10 s) | tested |
 | Global hotkey on Wayland | registers through the XDG GlobalShortcuts portal. Hyprland assigns no key itself: a compositor bind with the `global` dispatcher to `<app id>:<shortcut id>` is needed. A physical key press then opened the app's card | tested |
 | Portal app ID | needs `rune::set_app_id`, **and** a launch from the app's own desktop entry. Started from inside another app, it registered under that app's ID | tested |
 | Stale hotkey entries | the Hyprland portal still listed a shortcut after the app that registered it had quit | tested |
 | Overlay | layer-shell surface, bottom-right; showing it does not move focus | tested |
 | Keyboard focus | with `KeyPolicy::Exclusive`, showing alone takes no keys; after the hotkey, `request_keys` let typing and Return work without a click | tested by hand |
+| Clicking an overlay | with `KeyPolicy::Exclusive`, a click focuses the field but gives no keys. The app calls `request_keys` when the field is pressed (`on_any_press`; `on_press` never fires, the field takes the press) | tested (headless compositor) |
 | Tray | item registers; its menu works | tested |
 | Notifications | posts and appears. The click callback fires when the notification daemon invokes the default action. One click by hand was **not** recorded (cause unknown). `available()` is false right after `register` (probe still running) | tested |
 | Single instance | a second launch forwards its arguments to the first | tested |
@@ -137,7 +138,7 @@ Formats are in [formats.md](formats.md). Two rules matter for cost reports:
 
 ## Licences
 
-- Rune: MIT, with its bundled assets listed in its `THIRD_PARTY_NOTICES.md` (includes
+- Rune (including `rune-notify`): MIT, with its bundled assets listed in its `THIRD_PARTY_NOTICES.md` (includes
   OFL fonts and BSD cursor images, which our notices must carry).
 - Rust crates reachable from `rune`, `rune-kit`, `rune-notify` (88): all permissive
   (MIT, Apache-2.0, Zlib, BSD-3-Clause, OFL-1.1, Unicode-3.0). No copyleft.
@@ -168,7 +169,8 @@ Formats are in [formats.md](formats.md). Two rules matter for cost reports:
    snapshot tests.
 5. §12.2: on Wayland, register through the GlobalShortcuts portal and have `dt doctor`
    print the compositor bind. Ship a desktop entry and launch the app through it.
-6. §12.7: `platform/appearance.rs` is probably unnecessary on Linux.
+6. §12.7: `platform/appearance.rs` is probably unnecessary on Linux. (Phase 4 found it is
+   needed after all, for overlays and the tray.)
 7. §9.1: the app measures idle time and passes it to `dt due`. Where only a fallback
    scheduler is running, skip the idle rule.
 8. §12.6: keep the app's own socket beside Rune's single instance, with the stale-socket

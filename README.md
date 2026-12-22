@@ -4,7 +4,8 @@ A personal note-taking system on top of an Obsidian vault: a Python `dt` CLI and
 small desktop app for macOS, Linux and Windows.
 
 **Status: early development.** The `dt` command can set up a vault, capture into it,
-work out when to check in and back it up; the app does not exist yet, and there are no
+work out when to check in and back it up. The app has a tray menu, quick capture and
+check-ins; it has only run on Linux, its editor does not exist yet, and there are no
 releases. See
 [docs/findings.md](docs/findings.md).
 
@@ -18,6 +19,20 @@ dt edit                                 # today's note
 dt status                               # also: dt pause --for 1h, dt backup
 dt schedule install                     # the fallback job for when the app is closed
 ```
+
+## The app
+
+It needs the Rust toolchain in `rust-toolchain.toml`. This builds it, installs it for
+your user and starts it when you next sign in:
+
+```sh
+uv run dt app install          # --no-login to leave sign-in alone
+uv run dt doctor               # on Hyprland, prints the bind for Ctrl+Alt+N
+uv run dt app uninstall        # notes and settings stay
+```
+
+Start it from your app launcher. A check-in appears in a corner and leaves the keyboard
+where it was; click its field or press the hotkey to answer.
 
 ## Development
 

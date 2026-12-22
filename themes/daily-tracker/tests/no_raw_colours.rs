@@ -25,7 +25,9 @@ fn the_app_names_no_raw_colours() {
     for file in files {
         let source = std::fs::read_to_string(&file).expect("a UTF-8 source file");
         for (line, text) in source.lines().enumerate() {
-            if RAW.iter().any(|raw| text.contains(raw)) {
+            // `TrayIcon::rgba` takes pixels, not a colour.
+            let code = text.replace("TrayIcon::rgba(", "");
+            if RAW.iter().any(|raw| code.contains(raw)) {
                 hits.push(format!("{}:{}: {}", file.display(), line + 1, text.trim()));
             }
         }

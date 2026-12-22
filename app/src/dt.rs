@@ -1,0 +1,118 @@
+//! Running `dt`. Everything the app knows or changes goes through here.
+
+use std::io::{Read, Write};
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+pub use serde_json::Value;
+
+/// How long a command may take before the app gives up on it.
+const TIMEOUT: Duration = Duration::from_secs(30);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DtError {
+    pub code: String,
+    pub message: String,
+}
+
+impl DtError {
+    pub fn new(code: &str, message: impl Into<String>) -> Self {
+        DtError { code: code.into(), message: message.into() }
+    }
+}
+
+/// `dt --json <args>`. Text from the user goes on stdin, never on the command line.
+pub trait Dt: Send + Sync {
+    fn call(&self, args: &[&str], stdin: Option<&str>) -> Result<Value, DtError>;
+}
+
+pub struct Cli {
+    program: PathBuf,
+}
+
+impl Cli {
+    pub fn new(program: PathBuf) -> Self {
+        Cli { program }
+    }
+}
+
+/// Reads the one JSON object `dt` prints.
+pub fn parse(stdout: &str, stderr: &str) -> Result<Value, DtError> {
+    let line = stdout.lines().rev().find(|line| !line.trim().is_empty()).unwrap_or_default();
+    let Ok(value) = serde_json::from_str::<Value>(line) else {
+        let said = stderr.lines().rev().find(|line| !line.trim().is_empty());
+        return Err(DtError::new("bad_reply", said.unwrap_or("dt gave no answer")));
+    };
+    if value["ok"].as_bool() == Some(true) {
+        return Ok(value);
+    }
+    let error = &value["error"];
+    Err(DtError::new(
+        error["code"].as_str().unwrap_or("failed"),
+        error["message"].as_str().unwrap_or("dt could not do that"),
+    ))
+}
+
+fn drain(pipe: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<String> {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let _ = pipe.read_to_end(&mut bytes);
+        }
+        String::from_utf8_lossy(&bytes).into_owned()
+    })
+}
+
+impl Dt for Cli {
+    fn call(&self, args: &[&str], stdin: Option<&str>) -> Result<Value, DtError> {
+        let mut command = Command::new(&self.program);
+        command.arg("--json").args(args);
+        command.stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() });
+        command.stdout(Stdio::piped()).stderr(Stdio::piped());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
+        let mut child = command
+            .spawn()
+            .map_err(|e| DtError::new("no_dt", format!("cannot run {}: {e}", self.program.display())))?;
+        let out = drain(child.stdout.take());
+        let err = drain(child.stderr.take());
+        if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
+            // A command that failed early closes the pipe; its JSON says why.
+            let _ = pipe.write_all(text.as_bytes());
+        }
+        let started = Instant::now();
+        while child.try_wait().map_err(|e| DtError::new("no_dt", e.to_string()))?.is_none() {
+            if started.elapsed() > TIMEOUT {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(DtError::new("timeout", "dt did not answer"));
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        parse(&out.join().unwrap_or_default(), &err.join().unwrap_or_default())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replies_are_read_from_the_last_line() {
+        let ok = parse("noise\n{\"ok\": true, \"n\": 1}\n", "").expect("a reply");
+        assert_eq!(ok["n"], 1);
+        let failed = parse(r#"{"ok": false, "error": {"code": "locked", "message": "busy"}}"#, "");
+        assert_eq!(failed, Err(DtError::new("locked", "busy")));
+        assert_eq!(parse("", "Traceback\nboom\n"), Err(DtError::new("bad_reply", "boom")));
+    }
+
+    #[test]
+    fn a_missing_program_is_reported() {
+        let error = Cli::new("/no/such/dt".into()).call(&["status"], None).expect_err("no program");
+        assert_eq!(error.code, "no_dt");
+    }
+}

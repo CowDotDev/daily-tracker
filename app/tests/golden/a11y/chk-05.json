@@ -30,26 +30,33 @@
             {
               "children": [
                 {
-                  "actions": [
-                    "click"
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection"
+                      ],
+                      "key": "input",
+                      "name": "Entry",
+                      "placeholder": "Type here…",
+                      "role": "text-input",
+                      "selection": [
+                        1,
+                        31,
+                        1,
+                        31
+                      ],
+                      "value": "Finish DEMO-142; review PR #412"
+                    }
                   ],
-                  "key": "input",
-                  "name": "Entry",
-                  "placeholder": "Type here…",
-                  "role": "text-input",
-                  "selection": [
-                    1,
-                    31,
-                    1,
-                    31
-                  ],
-                  "states": [
-                    "read-only"
-                  ],
-                  "value": "Finish DEMO-142; review PR #412"
+                  "key": "value",
+                  "role": "group"
                 }
               ],
-              "key": "value",
+              "key": "checkin-entry",
               "role": "group"
             },
             {
@@ -66,6 +73,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Skip",
@@ -73,6 +81,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Save",

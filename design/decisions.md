@@ -2,6 +2,39 @@
 
 Newest first. "Proposed" means drawn but not yet approved.
 
+## 2026-12-21 · Capture panel: keys and motion (tried on the desktop, approved)
+
+Behaviour the screens cannot show, settled while the owner used the panel.
+
+- Arrow keys move along the type tabs and stay there. A click on a tab goes to the text field.
+- Enter saves from the text fields, the tabs and the Due and Language lists. Space opens a
+  list.
+- A click on empty space leaves the cursor in the field.
+- On a tab change the new fields are there at once and the panel eases to its new height,
+  at 0.65 of the library's usual speed. Opening a list moves nothing.
+- On Wayland the panel's surface keeps one size, so the compositor has no resize to animate.
+
+## 2026-12-21 · Phase 4: where the app differs from the screens (accepted for now)
+
+The screens are unchanged. These are places where the running app cannot yet do what a
+frame or wireframe shows, or does something they do not cover. The owner decided on
+2026-12-21 that all of them can wait; they stay open until built. The render check does not
+catch A1 to A3: the gallery switches on states that the running app never does.
+
+| # | In the app | Why |
+|---|---|---|
+| A1 | The wrap-up card has **Save**, not **Save and wrap up**, and no ⋯ menu. | The wrap-up flow it leads to is Phase 9. |
+| A2 | The plan card shows no briefing progress. | The briefing is Phase 7. |
+| A3 | CAP-08 (vault read-only) has no **Queue**, **Update now** or queued count, and says to save after updating. | Queueing (§16.8) is not built. |
+| A4 | The snippet language is a list to pick from, "plain text" by default. | The design says a box you can also type in. |
+| A5 | **Save** looks enabled on an empty panel, and on a snippet with an empty clipboard. The wireframe says disabled. | It matches the render; pressing it does nothing. |
+| A6 | Menu and page items for later phases are disabled. | They have nothing to open yet. |
+| A7 | A snippet typed into a check-in card is saved as a log line. | A card has one line and no clipboard. |
+| A8 | An open check-in card follows a theme change only because the app passes it on. Nothing looks different. | Rune does not redraw a visible overlay. |
+| A9 | `#tags` are plain text in quick capture, with no completion (CAP-02). | Not built. |
+| A10 | There is no "Long entry" hint past 5 lines (CAP-02). | Not built. |
+| A11 | The meeting hint does not say where the note will open when that is Obsidian or nowhere (CAP-10). | Not built. |
+
 ## 2026-12-21 · Screens approved: design-v1
 
 The owner approved the screen renders ("Approve screens"). See [APPROVED.md](APPROVED.md).

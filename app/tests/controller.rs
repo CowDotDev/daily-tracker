@@ -1,0 +1,610 @@
+//! The app's behaviour with no windows and no `dt`: a mock of each. Nothing here
+//! touches a vault or the real state folder.
+
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use daily_tracker_app::capture::{Capture, Phase};
+use daily_tracker_app::checkin::{CheckIn, Question};
+use daily_tracker_app::controller::{Controller, Job, Msg, Shell};
+use daily_tracker_app::draft::Drafts;
+use daily_tracker_app::dt::{Dt, DtError, Value};
+use daily_tracker_app::fallback::Fallback;
+use daily_tracker_app::icon::IconState;
+use daily_tracker_app::menu::TrayModel;
+use rune::TextEdit;
+use serde_json::json;
+
+type Call = (String, Option<String>);
+
+#[derive(Default)]
+struct MockDt {
+    calls: Mutex<Vec<Call>>,
+    /// `(command prefix, reply)`; the latest match wins.
+    replies: Mutex<Vec<(String, Result<Value, DtError>)>>,
+    /// Input that fails whatever the command.
+    bad_input: Mutex<Option<(String, DtError)>>,
+}
+
+impl MockDt {
+    fn reply(&self, command: &str, value: Value) {
+        self.replies.lock().unwrap().push((command.into(), Ok(value)));
+    }
+
+    fn fail(&self, command: &str, code: &str, message: &str) {
+        self.replies.lock().unwrap().push((command.into(), Err(DtError::new(code, message))));
+    }
+
+    fn fail_stdin(&self, input: &str, code: &str, message: &str) {
+        *self.bad_input.lock().unwrap() = Some((input.into(), DtError::new(code, message)));
+    }
+
+    /// The commands run so far that start with `prefix`, clearing nothing.
+    fn ran(&self, prefix: &str) -> Vec<Call> {
+        self.calls.lock().unwrap().iter().filter(|(c, _)| c.starts_with(prefix)).cloned().collect()
+    }
+}
+
+impl Dt for MockDt {
+    fn call(&self, args: &[&str], stdin: Option<&str>) -> Result<Value, DtError> {
+        let command = args.join(" ");
+        self.calls.lock().unwrap().push((command.clone(), stdin.map(str::to_owned)));
+        let bad = self.bad_input.lock().unwrap().clone();
+        if let Some((_, error)) = bad.filter(|(input, _)| stdin == Some(input.as_str())) {
+            return Err(error);
+        }
+        let replies = self.replies.lock().unwrap();
+        let found = replies.iter().rev().find(|(prefix, _)| command.starts_with(prefix.as_str()));
+        found.map_or_else(|| Ok(json!({})), |(_, reply)| reply.clone())
+    }
+}
+
+#[derive(Default)]
+struct MockShell {
+    capture: RefCell<Capture>,
+    card: RefCell<CheckIn>,
+    capture_shown: RefCell<bool>,
+    card_shown: RefCell<bool>,
+    no_overlay: bool,
+    log: RefCell<Vec<String>>,
+    tray: RefCell<Option<(TrayModel, IconState)>>,
+    fallback: RefCell<Option<Fallback>>,
+}
+
+impl MockShell {
+    fn note(&self, what: impl Into<String>) {
+        self.log.borrow_mut().push(what.into());
+    }
+}
+
+impl Shell for MockShell {
+    fn capture(&self, change: Box<dyn FnOnce(&mut Capture) + Send>) {
+        change(&mut self.capture.borrow_mut());
+    }
+    fn show_capture(&self) {
+        *self.capture_shown.borrow_mut() = true;
+    }
+    fn hide_capture(&self) {
+        *self.capture_shown.borrow_mut() = false;
+    }
+    fn check_in(&self, change: Box<dyn FnOnce(&mut CheckIn) + Send>) {
+        change(&mut self.card.borrow_mut());
+    }
+    fn show_check_in(&self) -> bool {
+        *self.card_shown.borrow_mut() = !self.no_overlay;
+        !self.no_overlay
+    }
+    fn hide_check_in(&self) {
+        *self.card_shown.borrow_mut() = false;
+    }
+    fn focus_check_in(&self) {
+        self.note("focus card");
+    }
+    fn tray(&self, model: TrayModel, icon: IconState) {
+        *self.tray.borrow_mut() = Some((model, icon));
+    }
+    fn fallback(&self, fallback: Fallback) {
+        *self.fallback.borrow_mut() = Some(fallback);
+    }
+    fn notify(&self, title: &str, body: &str) {
+        self.note(format!("notify: {title} / {body}"));
+    }
+    fn relaunch(&self) {
+        self.note("relaunch");
+    }
+    fn quit(&self) {
+        self.note("quit");
+    }
+}
+
+struct App {
+    /// Jobs waiting while `held`, to act while `dt` is still working.
+    jobs: Arc<Mutex<Vec<Job>>>,
+    held: Arc<std::sync::atomic::AtomicBool>,
+    dt: Arc<MockDt>,
+    c: Controller<MockShell>,
+    rx: Receiver<Msg>,
+    now: Instant,
+    state: PathBuf,
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.state);
+    }
+}
+
+fn status() -> Value {
+    json!({"api_version": 1, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
+           "entries_today": 7, "paused_until": null, "plan_done": false, "wrapup_done": false})
+}
+
+fn mock_dt() -> Arc<MockDt> {
+    let dt = Arc::new(MockDt::default());
+    dt.reply("vault show", json!({"name": "Sample", "vault_id": "v1", "read_only": false}));
+    dt.reply("settings get", json!({"values": {"appearance": "auto"}}));
+    dt.reply("status", status());
+    dt.reply(
+        "todo list",
+        json!({"todos": [
+        {"id": "a1", "text": "Review PR #412 📅 2026-03-09", "due": "2026-03-09"}]}),
+    );
+    dt.reply("due", json!({"due": []}));
+    dt.reply("log", json!({"kind": "log", "section": "Log", "time": "14:05"}));
+    dt.reply("todo --stdin", json!({"kind": "todo", "section": "Todos", "time": "14:05"}));
+    dt
+}
+
+impl App {
+    fn new(dt: Arc<MockDt>) -> Self {
+        App::with(dt, MockShell::default())
+    }
+
+    fn with(dt: Arc<MockDt>, mut shell: MockShell) -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        let state = std::env::temp_dir().join(format!("dt-app-test-{}-{n}", std::process::id()));
+        let (tx, rx) = mpsc::channel();
+        shell.capture = RefCell::new(Capture::connected(tx.clone()));
+        shell.card = RefCell::new(CheckIn::connected(tx.clone()));
+        let now = Instant::now();
+        // Work runs inline, so every answer is in the channel when the call returns.
+        let jobs: Arc<Mutex<Vec<Job>>> = Arc::default();
+        let held: Arc<std::sync::atomic::AtomicBool> = Arc::default();
+        let (queue, hold) = (jobs.clone(), held.clone());
+        let spawn: Box<dyn Fn(Job) + Send> = Box::new(move |job| {
+            if hold.load(Ordering::Relaxed) {
+                queue.lock().unwrap().push(job);
+            } else {
+                job();
+            }
+        });
+        let c = Controller::new(dt.clone(), shell, tx, spawn, Box::new(|| Some(3.0)), Drafts::new(state.clone()), now);
+        let mut app = App { jobs, held, dt, c, rx, now, state };
+        app.wait(0.0);
+        app
+    }
+
+    fn hold(&mut self) {
+        self.held.store(true, Ordering::Relaxed);
+    }
+
+    fn release(&mut self) {
+        self.held.store(false, Ordering::Relaxed);
+        let jobs = std::mem::take(&mut *self.jobs.lock().unwrap());
+        for job in jobs {
+            job();
+        }
+        self.pump();
+    }
+
+    fn pump(&mut self) {
+        while let Ok(msg) = self.rx.try_recv() {
+            self.c.handle(msg);
+        }
+    }
+
+    fn send(&mut self, msg: Msg) {
+        self.c.handle(msg);
+        self.pump();
+    }
+
+    /// Lets time pass in the app's own steps.
+    fn wait(&mut self, seconds: f64) {
+        let end = self.now + Duration::from_secs_f64(seconds);
+        loop {
+            self.c.tick(self.now);
+            self.pump();
+            if self.now >= end {
+                break;
+            }
+            self.now = (self.now + Duration::from_millis(100)).min(end);
+        }
+    }
+
+    fn type_capture(&mut self, text: &str) {
+        {
+            let mut s = self.c.shell.capture.borrow_mut();
+            s.text = TextEdit::new(text);
+            s.edited();
+        }
+        self.pump();
+    }
+
+    fn save_capture(&mut self, keep_open: bool) {
+        self.c.shell.capture.borrow_mut().save(keep_open);
+        self.pump();
+    }
+
+    fn type_card(&mut self, text: &str) {
+        {
+            let mut s = self.c.shell.card.borrow_mut();
+            s.text = TextEdit::new(text);
+            s.edited();
+        }
+        self.pump();
+    }
+
+    fn save_card(&mut self) {
+        self.c.shell.card.borrow_mut().save();
+        self.pump();
+    }
+
+    fn capture_shown(&self) -> bool {
+        *self.c.shell.capture_shown.borrow()
+    }
+
+    fn card_shown(&self) -> bool {
+        *self.c.shell.card_shown.borrow()
+    }
+
+    fn acks(&self) -> Vec<String> {
+        self.dt.ran("ack").iter().filter_map(|(c, _)| c.rsplit(' ').next().map(str::to_owned)).collect()
+    }
+}
+
+fn due(kind: &str) -> Value {
+    json!({"due": [{"kind": kind, "date": "2026-03-09", "slot": "15:00", "auto_dismiss_seconds": 120}]})
+}
+
+fn prompted(kind: &str) -> App {
+    let dt = mock_dt();
+    dt.reply("due", due(kind));
+    App::new(dt)
+}
+
+#[test]
+fn the_tray_shows_what_dt_says() {
+    let app = App::new(mock_dt());
+    let (model, icon) = app.c.shell.tray.borrow().clone().expect("a tray update");
+    assert_eq!(model.vault, "Sample");
+    assert_eq!(model.entries, 7);
+    assert_eq!((model.todos[0].text.as_str(), model.todos[0].note.as_str()), ("Review PR #412", "due today"));
+    assert_eq!(icon, IconState::Normal);
+    assert_eq!(app.dt.ran("due"), [("due --idle-seconds 3".to_owned(), None)]);
+    assert!(!app.card_shown());
+}
+
+#[test]
+fn dt_is_polled_once_a_minute() {
+    let mut app = App::new(mock_dt());
+    app.wait(59.0);
+    assert_eq!(app.dt.ran("due").len(), 1);
+    app.wait(2.0);
+    assert_eq!(app.dt.ran("due").len(), 2);
+}
+
+#[test]
+fn an_answered_check_in_is_saved_and_recorded() {
+    let mut app = prompted("checkin");
+    assert!(app.card_shown());
+    assert_eq!(app.dt.ran("ack"), [("ack --slot 15:00 --date 2026-03-09 --result shown".to_owned(), None)]);
+
+    app.type_card("Reviewing PR #412");
+    app.wait(200.0);
+    assert!(app.card_shown(), "typing stops the countdown for good");
+
+    app.save_card();
+    assert_eq!(app.dt.ran("log"), [("log --stdin --via prompt".to_owned(), Some("Reviewing PR #412".to_owned()))]);
+    assert_eq!(app.acks(), ["shown", "saved"]);
+    assert_eq!(app.c.shell.card.borrow().saved.as_deref(), Some("Saved to Log · 14:05"));
+    app.wait(1.9);
+    assert!(app.card_shown());
+    app.wait(0.2);
+    assert!(!app.card_shown());
+}
+
+#[test]
+fn an_unanswered_check_in_times_out() {
+    let mut app = prompted("checkin");
+    app.wait(60.0);
+    assert_eq!(app.c.shell.card.borrow().seconds, 60);
+    app.send(Msg::CheckIn(daily_tracker_app::checkin::Event::Hover(true)));
+    app.wait(100.0);
+    assert!(app.card_shown(), "the pointer over the card holds the countdown");
+    app.send(Msg::CheckIn(daily_tracker_app::checkin::Event::Hover(false)));
+    app.dt.reply("due", json!({"due": []}));
+    app.wait(61.0);
+    assert!(!app.card_shown());
+    assert_eq!(app.acks(), ["shown", "ignored"]);
+    assert!(app.dt.ran("log").is_empty());
+}
+
+#[test]
+fn skipping_keeps_typed_words_for_quick_capture() {
+    let mut app = prompted("checkin");
+    app.type_card("half a thought");
+    app.c.shell.card.borrow_mut().skip();
+    app.pump();
+    assert!(!app.card_shown());
+    assert_eq!(app.acks(), ["shown", "ignored"]);
+
+    app.send(Msg::Hotkey);
+    let s = app.c.shell.capture.borrow();
+    assert_eq!(s.text.text, "half a thought");
+    assert_eq!(s.draft_from.as_deref(), Some("14:05"));
+}
+
+#[test]
+fn a_failed_answer_stays_in_the_card() {
+    let mut app = prompted("checkin");
+    app.dt.fail("log", "vault_locked", "the vault is locked by another dt process");
+    app.type_card("Reviewing PR #412");
+    app.save_card();
+    let s = app.c.shell.card.borrow();
+    assert_eq!(s.error.as_deref(), Some("The vault is locked by another dt process"));
+    assert_eq!(s.text.text, "Reviewing PR #412");
+    drop(s);
+    assert!(app.card_shown());
+    assert_eq!(app.acks(), ["shown"], "it is not answered until it is saved");
+}
+
+#[test]
+fn the_plan_becomes_todos() {
+    let mut app = prompted("plan");
+    assert_eq!(app.c.shell.card.borrow().question, Question::Plan);
+    assert_eq!(app.c.shell.card.borrow().day, "Mon 9 Mar");
+    app.type_card("Finish DEMO-142; review PR #412; ");
+    app.save_card();
+    let texts: Vec<_> = app.dt.ran("todo --stdin").into_iter().filter_map(|(_, stdin)| stdin).collect();
+    assert_eq!(texts, ["Finish DEMO-142", "review PR #412"]);
+    assert_eq!(app.c.shell.card.borrow().saved.as_deref(), Some("Saved 2 todos · 14:05"));
+}
+
+#[test]
+fn a_prefix_in_an_answer_is_honoured() {
+    let mut app = prompted("checkin");
+    app.type_card("t: write rollback notes");
+    app.save_card();
+    assert_eq!(
+        app.dt.ran("todo --stdin"),
+        [("todo --stdin --via prompt".to_owned(), Some("write rollback notes".to_owned()))]
+    );
+}
+
+#[test]
+fn no_overlay_means_a_notification() {
+    let dt = mock_dt();
+    dt.reply("due", due("checkin"));
+    let app = App::with(dt, MockShell { no_overlay: true, ..MockShell::default() });
+    assert!(!app.card_shown());
+    let log = app.c.shell.log.borrow();
+    assert!(log.contains(&"notify: What have you been working on? / Open to answer.".to_owned()));
+}
+
+#[test]
+fn the_hotkey_answers_a_waiting_card_first() {
+    let mut app = prompted("checkin");
+    app.send(Msg::Hotkey);
+    // What `dt capture` sends, which is what a compositor bind runs.
+    app.send(Msg::OpenCapture(None));
+    // A click on the card's field.
+    app.send(Msg::CheckIn(daily_tracker_app::checkin::Event::Clicked));
+    assert!(!app.capture_shown());
+    assert_eq!(*app.c.shell.log.borrow(), ["focus card", "focus card", "focus card"]);
+
+    app.send(Msg::OpenCapture(Some("todo".into())));
+    assert!(app.capture_shown(), "asking for a tab still opens quick capture");
+}
+
+#[test]
+fn a_capture_is_saved_and_the_panel_closes() {
+    let mut app = App::new(mock_dt());
+    app.send(Msg::Hotkey);
+    assert!(app.capture_shown());
+    assert_eq!(app.c.shell.capture.borrow().stamp, "Mon 9 Mar · 14:05");
+
+    app.type_capture("t: buy milk");
+    assert_eq!(app.c.shell.capture.borrow().tab, 1);
+    app.save_capture(false);
+    assert_eq!(app.dt.ran("todo --stdin"), [("todo --stdin --via app".to_owned(), Some("buy milk".to_owned()))]);
+    assert!(matches!(app.c.shell.capture.borrow().phase, Phase::Saved(_)));
+    app.wait(0.7);
+    assert!(!app.capture_shown());
+
+    app.send(Msg::Hotkey);
+    assert_eq!(app.c.shell.capture.borrow().text.text, "", "a saved entry leaves no draft");
+}
+
+#[test]
+fn keeping_open_empties_the_panel_and_confirms() {
+    let mut app = App::new(mock_dt());
+    app.send(Msg::Hotkey);
+    app.type_capture("first");
+    app.save_capture(true);
+    let s = app.c.shell.capture.borrow();
+    assert_eq!((s.text.text.as_str(), s.toast.as_deref()), ("", Some("Saved to Log · 14:05")));
+    drop(s);
+    app.wait(5.0);
+    assert!(app.capture_shown());
+    assert_eq!(app.c.shell.capture.borrow().toast, None);
+}
+
+#[test]
+fn nothing_is_lost_when_a_save_fails_or_the_panel_is_closed() {
+    let dt = mock_dt();
+    dt.fail("log", "vault_locked", "the vault is locked");
+    let mut app = App::new(dt);
+    app.send(Msg::Hotkey);
+    app.type_capture("kept");
+    app.save_capture(false);
+    assert!(matches!(&app.c.shell.capture.borrow().phase, Phase::Error(reason) if reason == "The vault is locked"));
+    assert_eq!(app.c.shell.capture.borrow().text.text, "kept");
+
+    app.send(Msg::Capture(daily_tracker_app::capture::Event::Close));
+    assert!(!app.capture_shown());
+    app.send(Msg::Hotkey);
+    assert_eq!(app.c.shell.capture.borrow().text.text, "kept");
+}
+
+#[test]
+fn a_redacted_secret_is_said_and_stays_on_screen() {
+    let dt = mock_dt();
+    dt.reply("log", json!({"section": "Log", "time": "14:05", "redactions": [{"rule": "token", "count": 1}]}));
+    let mut app = App::new(dt);
+    app.send(Msg::Hotkey);
+    app.type_capture("the token is abc");
+    app.save_capture(false);
+    app.wait(10.0);
+    assert!(app.capture_shown());
+    let s = app.c.shell.capture.borrow();
+    let Phase::Saved(done) = &s.phase else { panic!("saved") };
+    assert_eq!((done.line.as_str(), &done.quote), ("Saved to Log · 14:05 · 1 secret redacted", &None));
+}
+
+#[test]
+fn a_read_only_vault_saves_nothing() {
+    let dt = mock_dt();
+    dt.reply("vault show", json!({"name": "Sample", "vault_id": "v1", "read_only": true}));
+    let mut app = App::new(dt);
+    app.send(Msg::Hotkey);
+    app.type_capture("not now");
+    app.save_capture(false);
+    assert!(app.dt.ran("log").is_empty());
+}
+
+#[test]
+fn tray_items_run_dt() {
+    let mut app = App::new(mock_dt());
+    for (id, command) in [
+        ("edit", "edit today"),
+        ("obsidian", "edit today --open obsidian"),
+        ("todo:a1", "todo done a1"),
+        ("pause:1h", "pause --for 1h"),
+        ("pause:today", "pause --today"),
+        ("resume", "pause --off"),
+    ] {
+        app.send(Msg::Tray(id.into()));
+        assert!(app.dt.ran(command).iter().any(|(c, _)| c == command), "{id} should run {command}");
+    }
+    assert!(app.c.shell.log.borrow().contains(&"notify: daily-tracker / Done: Review PR #412".to_owned()));
+    app.send(Msg::Tray("capture:note".into()));
+    assert_eq!(app.c.shell.capture.borrow().kind().name, "note");
+    app.send(Msg::Tray("quit".into()));
+    assert!(app.c.shell.log.borrow().contains(&"quit".to_owned()));
+}
+
+#[test]
+fn a_pause_dims_the_icon_and_names_the_end() {
+    let dt = mock_dt();
+    let mut paused = status();
+    paused["paused_until"] = json!("2026-03-09T15:10:00+00:00");
+    dt.reply("status", paused);
+    let app = App::new(dt);
+    let (model, icon) = app.c.shell.tray.borrow().clone().expect("a tray update");
+    assert_eq!(model.paused.as_deref(), Some("Check-ins paused until 15:10"));
+    assert_eq!(icon, IconState::Paused);
+}
+
+#[test]
+fn without_a_tray_there_is_a_window() {
+    let mut app = App::new(mock_dt());
+    app.send(Msg::NoTray);
+    assert_eq!(*app.c.shell.fallback.borrow(), Some(Fallback { todos: 1, entries: 7, paused: false }));
+}
+
+#[test]
+fn a_mismatched_dt_is_reported_and_no_prompt_shows() {
+    let dt = mock_dt();
+    let mut other = status();
+    other["api_version"] = json!(2);
+    dt.reply("status", other);
+    dt.reply("due", due("checkin"));
+    let app = App::new(dt);
+    assert!(!app.card_shown());
+    let (model, _) = app.c.shell.tray.borrow().clone().expect("a tray update");
+    assert_eq!(model.problem.as_deref(), Some("The app and dt are different versions. Update both."));
+}
+
+#[test]
+fn the_appearance_setting_wins_over_the_system() {
+    let mut app = prompted("checkin");
+    assert_eq!(app.c.shell.card.borrow().dark, None, "nothing known: Rune decides, Light at worst");
+    app.send(Msg::SystemTheme(Some(true)));
+    assert_eq!(app.c.shell.card.borrow().dark, Some(true), "a card on screen follows");
+    assert_eq!(app.c.shell.capture.borrow().dark, Some(true));
+
+    app.dt.reply("settings get", json!({"values": {"appearance": "light"}}));
+    app.send(Msg::Reload);
+    assert_eq!(app.c.shell.card.borrow().dark, Some(false));
+    app.send(Msg::SystemTheme(Some(true)));
+    assert_eq!(app.c.shell.card.borrow().dark, Some(false));
+}
+
+#[test]
+fn a_panel_reopened_during_a_save_does_not_offer_the_text_again() {
+    let mut app = App::new(mock_dt());
+    app.send(Msg::Hotkey);
+    app.type_capture("only once");
+    app.hold();
+    app.save_capture(false);
+    app.send(Msg::Capture(daily_tracker_app::capture::Event::Close));
+    app.send(Msg::Hotkey);
+    assert!(matches!(app.c.shell.capture.borrow().phase, Phase::Saving { .. }));
+    app.save_capture(false);
+    app.release();
+    assert_eq!(app.dt.ran("log").len(), 1);
+    assert!(matches!(app.c.shell.capture.borrow().phase, Phase::Saved(_)));
+}
+
+#[test]
+fn words_from_a_skipped_card_do_not_replace_a_draft() {
+    let mut app = prompted("checkin");
+    app.send(Msg::OpenCapture(Some("todo".into())));
+    app.type_capture("first words");
+    app.send(Msg::Capture(daily_tracker_app::capture::Event::Close));
+    app.type_card("second words");
+    app.c.shell.card.borrow_mut().skip();
+    app.pump();
+    app.send(Msg::Hotkey);
+    let s = app.c.shell.capture.borrow();
+    assert_eq!((s.kind().name.as_str(), s.text.text.as_str()), ("todo", "first words\nsecond words"));
+}
+
+#[test]
+fn a_plan_that_fails_half_way_keeps_only_the_rest() {
+    let mut app = prompted("plan");
+    app.dt.fail_stdin("two", "vault_locked", "the vault is locked");
+    app.type_card("one; two; three");
+    app.save_card();
+    let s = app.c.shell.card.borrow();
+    assert_eq!(s.text.text, "two; three", "saving again must not repeat the first");
+    assert_eq!(s.error.as_deref(), Some("The vault is locked"));
+}
+
+#[test]
+fn starting_something_new_right_after_a_save_keeps_the_panel_open() {
+    let mut app = App::new(mock_dt());
+    app.send(Msg::Hotkey);
+    app.type_capture("first");
+    app.save_capture(false);
+    app.c.shell.capture.borrow_mut().set_tab(1);
+    app.pump();
+    app.wait(1.0);
+    assert!(app.capture_shown());
+    assert_eq!(app.c.shell.capture.borrow().text.text, "");
+}

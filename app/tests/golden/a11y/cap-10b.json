@@ -16,6 +16,7 @@
               "children": [
                 {
                   "actions": [
+                    "click",
                     "focus"
                   ],
                   "key": "segment0",
@@ -28,6 +29,7 @@
                 },
                 {
                   "actions": [
+                    "click",
                     "focus"
                   ],
                   "key": "segment1",
@@ -40,6 +42,7 @@
                 },
                 {
                   "actions": [
+                    "click",
                     "focus"
                   ],
                   "key": "segment2",
@@ -52,6 +55,7 @@
                 },
                 {
                   "actions": [
+                    "click",
                     "focus"
                   ],
                   "key": "segment3",
@@ -64,6 +68,7 @@
                 },
                 {
                   "actions": [
+                    "click",
                     "focus"
                   ],
                   "key": "segment4",
@@ -76,6 +81,7 @@
                 },
                 {
                   "actions": [
+                    "click",
                     "focus"
                   ],
                   "key": "segment5",
@@ -94,26 +100,33 @@
             {
               "children": [
                 {
-                  "actions": [
-                    "click"
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection"
+                      ],
+                      "key": "input",
+                      "name": "Note title",
+                      "placeholder": "Note title",
+                      "role": "text-input",
+                      "selection": [
+                        1,
+                        23,
+                        1,
+                        23
+                      ],
+                      "value": "Caching design thoughts"
+                    }
                   ],
-                  "key": "input",
-                  "name": "Note title",
-                  "placeholder": "Note title",
-                  "role": "text-input",
-                  "selection": [
-                    1,
-                    23,
-                    1,
-                    23
-                  ],
-                  "states": [
-                    "read-only"
-                  ],
-                  "value": "Caching design thoughts"
+                  "key": "value",
+                  "role": "group"
                 }
               ],
-              "key": "value",
+              "key": "capture-entry",
               "role": "group"
             },
             {
@@ -126,6 +139,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Write…",
