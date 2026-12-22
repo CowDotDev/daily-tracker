@@ -174,7 +174,8 @@ fn table(ui: &Ui, s: &Settings) -> El {
                     // A plugin that is off has not been read, so there is nowhere to point it.
                     _ if agent.plugin && !agent.enabled && !agent.found => Cell::text(""),
                     _ => {
-                        let mut buttons = row().gap(space::XS);
+                        // To the end of the cell, so Set path lines up with or without Test.
+                        let mut buttons = row().w_full().gap(space::XS).justify_end();
                         if agent.found {
                             let id = agent.id.clone();
                             buttons = buttons.child(
