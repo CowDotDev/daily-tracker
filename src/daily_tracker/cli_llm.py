@@ -378,11 +378,11 @@ def register(app: typer.Typer, responding) -> None:
 
     @app.command("eval")
     def evaluate(
-        flow: Annotated[str, typer.Argument(help="plan, chat_summary, wrapup or weekly.")] = "plan",
+        flow: Annotated[str, typer.Argument(help="plan, chat_summary, wrapup, weekly or ask.")] = "plan",
         case: Annotated[Optional[str], typer.Option("--case", help="Only this one.")] = None,
         as_json: Json = False,
     ) -> None:
-        """Check the summaries on made-up notes, with real calls. Costs a little."""
+        """Check the summaries and answers on made-up notes, with real calls. Costs a little."""
         from . import device_config, evals
 
         with responding(as_json) as response:

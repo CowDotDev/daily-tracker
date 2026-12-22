@@ -50,5 +50,8 @@
 - `dt tags list|accept|alias|rebuild`, the `tags.aliases` setting, and tag rules (`tags.patterns`, `tags.keywords`, `tags.repos`) that need no model. A tag is what Obsidian reads as one, so no dots.
 - `dt week [--week YYYY-Www|this|last|latest] [--date D] [--refresh]` writes `Weekly/YYYY/YYYY-Www.md`. If no wrap-up ran, the schedule writes it after the grace period. `flows.weekly_rollup` turns it off. `dt week --dismiss --week W` drops the alert for a missed week, and `dt status --json` adds `missed_weeks`.
 - `dt eval plan|chat_summary|wrapup|weekly` checks a prompt over made-up data, with real, small calls.
+- `dt ask "…"` answers a question from your notes, with links to them, in one small Claude Haiku 5.5 call (two if it first has to work out where to look). It understands dates such as "yesterday" (your last working day), "last week" or "since March", and your tags. When there is too much to send, the notes that best match your words are kept, and small typos are forgiven. `--deep` reads much more. Check it with `dt eval ask`.
+- `dt context "…"` prints the notes that bear on a question, secrets redacted, for a coding agent to answer from. It calls no model. The files in [`integrations/`](integrations/README.md) now tell an agent to use it.
+- `dt doctor` no longer asks for ripgrep: nothing uses it.
 - New dependency: `sigstore`, to check attestations without `gh`.
 - The app and `dt` now speak `api_version` 8, so update both together.

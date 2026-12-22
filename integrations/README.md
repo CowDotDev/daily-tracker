@@ -1,7 +1,8 @@
 # Agent helpers
 
-Optional files that let a coding agent **write into your notes** when you ask it to.
-They are separate from the Agent Chat Summary, which only reads each agent's logs: you
+Optional files that let a coding agent **write into your notes** when you ask it to, and
+**answer questions from them** (`dt context` hands the agent the notes; `dt` makes no
+model call of its own for that). They are separate from the Agent Chat Summary, which only reads each agent's logs: you
 do not need any of these for the summary. `dt` must be installed and set up.
 
 Copy what you use. `dt` never installs them and never edits an agent's files.
@@ -10,6 +11,7 @@ Copy what you use. `dt` never installs them and never edits an agent's files.
 |---|---|---|
 | Claude Code | `claude-code/dt-note/SKILL.md` | `~/.claude/skills/dt-note/SKILL.md` |
 | OpenCode | `opencode/note.md` | `~/.config/opencode/commands/note.md` |
+| OpenCode | `opencode/recall.md` | `~/.config/opencode/commands/recall.md` |
 | GitHub Copilot CLI | `copilot-cli/daily-tracker.agent.md` | `~/.copilot/agents/daily-tracker.agent.md` |
 | Codex | the text of `notes.md` | add to `~/.codex/AGENTS.md` |
 | Gemini CLI | the text of `notes.md` | add to `~/.gemini/GEMINI.md` |

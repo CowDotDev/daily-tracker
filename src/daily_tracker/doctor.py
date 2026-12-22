@@ -21,7 +21,6 @@ from .platform import clipboard, hotkey, scheduler
 _TOOLS = (
     ("uv", "installs and updates dt"),
     ("git", "local backups"),
-    ("rg", "searching notes"),
 )
 
 

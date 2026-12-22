@@ -305,11 +305,11 @@ class Helpers(Base):
 
     def test_every_example_runs(self):
         files = sorted(p for p in self.FOLDER.rglob("*.md") if p.name != "README.md")
-        self.assertEqual(len(files), 4)
+        self.assertEqual(len(files), 5)
         for path in files:
             blocks = re.findall(r"(?ms)^```sh\n(.*?)^```", path.read_text(encoding="utf-8"))
             commands = [line for block in blocks for line in block.splitlines()]
-            self.assertEqual(len(commands), 4, path.name)
+            self.assertEqual(len(commands), 1 if path.name == "recall.md" else 5, path.name)
             for command in commands:
                 words = shlex.split(command.split(" < ")[0].replace("<agent>", "codex"))
                 self.assertEqual(words[0], "dt")

@@ -63,6 +63,8 @@ dt todo "send the notes" --due friday   # then: dt todo list, dt todo done 1
 dt plan                                 # the morning briefing; then: dt standup
 dt wrap                                 # the evening wrap-up and tags
 dt week                                 # the weekly rollup; also: dt week --week last
+dt ask "what did I do yesterday?"       # an answer from your notes, with links
+dt context "when did I work on #auth?"  # only the notes, for a coding agent to answer from
 dt meeting "Sprint planning"
 dt snip "retry wrapper" --file retry.py # or --clip, or pipe the code in
 dt edit                                 # today's note

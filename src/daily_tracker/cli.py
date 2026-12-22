@@ -19,7 +19,7 @@ import typer
 from typer.core import TyperGroup
 
 from . import device_config, discovery, markdown, settings, vault, yamlio
-from . import cli_harness, cli_llm, cli_tags, cli_updates
+from . import cli_ask, cli_harness, cli_llm, cli_tags, cli_updates
 from .ctx import Ctx, configured_vaults, open_ctx
 from .errors import DtError
 
@@ -833,6 +833,10 @@ def _command_names() -> list[str]:
     return visible + [group.name for group in app.registered_groups]
 
 
+# Everyday words that are close to a command ("ask", "context").
+_WORDS = frozenset({"task", "tasks", "content", "contest"})
+
+
 def _mistyped(word: str) -> str | None:
     """The command a first word was probably meant to be.
 
@@ -843,7 +847,7 @@ def _mistyped(word: str) -> str | None:
         return None
     word = word.lower()
     names = [n for n in _command_names() if n not in ("ack", "due")]
-    if any(word in (n + "d", n + "ed", n + "s") for n in names):
+    if word in _WORDS or any(word in (n + "d", n + "ed", n + "s") for n in names):
         return None
     close = difflib.get_close_matches(word, names, 1, 0.81)
     return close[0] if close else None
@@ -1101,6 +1105,7 @@ def schedule_status(as_json: Json = False) -> None:
 
 cli_updates.register(app, _responding)
 cli_llm.register(app, _responding)
+cli_ask.register(app, _responding)
 cli_harness.register(app, _responding)
 cli_tags.register(app, _responding, _change_vault)
 
