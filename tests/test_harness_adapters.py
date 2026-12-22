@@ -48,6 +48,14 @@ class CopilotApp(Contract, Sandbox):
     builder_class, surface_name = fixtures.Copilot, "desktop"
 
 
+class CopilotVsCode(Contract, Sandbox):
+    builder_class, surface_name = fixtures.Copilot, "ide"
+
+
+class OpenCodeSessionParts(Contract, Sandbox):
+    builder_class = fixtures.OpenCodeSessionParts
+
+
 class OpenCodeDatabase(Contract, Sandbox):
     builder_class = fixtures.OpenCode
 

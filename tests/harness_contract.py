@@ -78,12 +78,11 @@ class Contract:
         self.assertIn("The test passes now", said)
         for noise in ("SECRET TOOL OUTPUT", "not for the summary", "environment_context"):
             self.assertNotIn(noise, said)
-        if self.ident != "antigravity":  # it keeps only what was asked and written up
-            self.assertEqual(session.cwd, "/home/dev/code/payments-api")
-            self.assertEqual(session.commands, ["pytest -k retry"])
-            self.assertEqual(session.files, ["/home/dev/code/payments-api/tests/test_retry.py"])
-            self.assertEqual(session.models, ["model-a"])
-            self.assertEqual((session.started.hour, session.ended.minute), (10, 20))  # Berlin
+        self.assertEqual(session.cwd, "/home/dev/code/payments-api")
+        self.assertEqual(session.commands, ["pytest -k retry"])
+        self.assertEqual(session.files, ["/home/dev/code/payments-api/tests/test_retry.py"])
+        self.assertEqual(session.models, ["model-a"])
+        self.assertEqual((session.started.hour, session.ended.minute), (10, 20))  # Berlin
         self.assertEqual(session.repo, "payments-api")
 
     def test_usage_is_counted_once(self):

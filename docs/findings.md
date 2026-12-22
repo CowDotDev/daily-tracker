@@ -144,12 +144,15 @@ Formats are in [formats.md](formats.md). Two rules matter for cost reports:
 
 | Agent | Status |
 |---|---|
-| Codex, Claude Code, OpenCode, Copilot CLI | format read from real local data |
+| Codex, Claude Code, OpenCode, Copilot CLI | format read from real local data; adapter run on it (counts only) |
 | Gemini CLI | adapter built from its source; no real log read |
-| Antigravity | adapter built from third-party descriptions; no real log read |
-| Desktop apps and IDE surfaces | Claude Code's desktop marker seen; the others not checked |
+| Antigravity CLI | format read from real local data; adapter run on it (counts only) |
+| Antigravity desktop app and IDE | assumed to write what the CLI does; not seen |
+| Desktop apps and IDE surfaces | Claude Code desktop and Copilot in VS Code seen; the others not checked |
 
-The adapters are tested on synthetic logs only (Phase 8). A 1 GB Codex log was read with
+Running the adapters on real logs found three that missed replies, commands or edits
+that their synthetic tests had not shown (Antigravity, OpenCode 2.6, Copilot patches).
+The tests use synthetic logs in the shapes seen. A 1 GB Codex log was read with
 about 70 MB of peak memory for the whole Python process (Linux, 2026-12-22).
 
 ## Licences

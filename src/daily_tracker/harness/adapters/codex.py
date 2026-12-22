@@ -14,10 +14,9 @@ from pathlib import Path
 
 from .. import files
 from ..adapter import FormatError, Place, Session, Usage, Window, env_path, home, parse_time
-from .base import Base, first_records, mapping, number, text_of
+from .base import Base, first_records, mapping, number, patched, text_of
 
 _ID = re.compile(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$", re.IGNORECASE)
-_PATCHED = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.MULTILINE)
 # What Codex adds to the conversation in your name.
 _INJECTED = re.compile(r"^\s*(?:<[a-z_ -]+>|# AGENTS\.md instructions)", re.IGNORECASE)
 _SHELL_TOOLS = ("shell", "shell_command", "exec_command", "local_shell")
@@ -190,8 +189,8 @@ def _titles(place: Place) -> dict[str, str]:
 def _tool(session: Session, payload: dict) -> None:
     kind, name = payload.get("type"), str(payload.get("name") or "")
     if kind == "custom_tool_call":
-        for path in _PATCHED.findall(str(payload.get("input") or "")):
-            session.edited(path.strip())
+        for path in patched(payload.get("input")):
+            session.edited(path)
     elif kind == "function_call":
         try:
             arguments = json.loads(payload.get("arguments") or "{}")
@@ -200,8 +199,8 @@ def _tool(session: Session, payload: dict) -> None:
         arguments = mapping(arguments)
         command = arguments.get("command") or arguments.get("cmd")
         if name == "apply_patch":
-            for path in _PATCHED.findall(str(arguments.get("input") or arguments.get("patch"))):
-                session.edited(path.strip())
+            for path in patched(arguments.get("input") or arguments.get("patch")):
+                session.edited(path)
         elif name in _SHELL_TOOLS and command:
             session.ran(command)
 

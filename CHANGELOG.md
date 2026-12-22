@@ -96,8 +96,8 @@
 - Agent sources, which the wrap-up's **Agent Chat Summary** will be written from (the
   wrap-up itself is not built yet):
   - `dt` reads the session logs of Claude Code, Codex, GitHub Copilot, OpenCode, Gemini
-    CLI and Antigravity, read-only. Gemini CLI, Antigravity and most desktop apps and IDE
-    extensions have not been tried against real logs.
+    CLI and Antigravity, read-only. Gemini CLI, the Antigravity desktop app and IDE, and
+    most other desktop apps and IDE extensions have not been tried against real logs.
   - Sessions marked `#private` or `nolog`, `dt`'s own model calls and the folders you
     exclude are left out. Subagents count as part of their session.
   - `dt harness list|detect|test|add-spec`. Another agent that logs JSON can be described

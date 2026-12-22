@@ -1,4 +1,4 @@
-"""GitHub Copilot: the CLI and the Copilot app.
+"""GitHub Copilot: the CLI, the Copilot app and the agent in VS Code.
 
 `~/.copilot/session-state/<id>/` holds `workspace.yaml` and `events.jsonl`, one
 event per line with `type`, `timestamp` and `data`. dt's own calls run in a
@@ -15,7 +15,7 @@ from ...costs import USD_PER_NANO_AIU
 from ...errors import DtError
 from .. import files
 from ..adapter import FormatError, Place, Session, Usage, Window, env_path, home, parse_time
-from .base import Base, first_records, mapping, number, text_of
+from .base import Base, first_records, mapping, number, patched, text_of
 
 _SHELLS = ("bash", "shell", "powershell")
 _EDITS = ("edit", "create", "write", "str_replace_editor", "apply_patch")
@@ -26,7 +26,7 @@ _KINDS = {"input": "input", "cache_read": "cached", "cache_write": "cache_write"
 class Copilot(Base):
     id = "copilot"
     name = "Copilot"
-    surfaces = frozenset({"cli", "desktop"})
+    surfaces = frozenset({"cli", "desktop", "ide"})
 
     def default_paths(self, os_name: str) -> list[Path]:
         return [env_path("COPILOT_HOME", home() / ".copilot")]
@@ -122,6 +122,8 @@ def _workspace(events: Path) -> dict:
 
 def _surface(client) -> str | None:
     said = str(client or "").lower()
+    if any(word in said for word in ("vscode", "jetbrains", "xcode")):
+        return "ide"
     if "cli" in said:
         return "cli"
     if any(word in said for word in ("app", "desktop", "autopilot")):
@@ -131,11 +133,15 @@ def _surface(client) -> str | None:
 
 def _tool(session: Session, data: dict) -> None:
     name = str(data.get("toolName") or "").lower()
-    given = mapping(data.get("arguments"))
+    raw = data.get("arguments")
+    given = mapping(raw)
     if name in _SHELLS:
         session.ran(given.get("command"))
     elif name in _EDITS:
-        session.edited(given.get("path") or given.get("file_path"))
+        # apply_patch is given the patch itself, not a path.
+        patch = raw if isinstance(raw, str) else given.get("input") or given.get("patch")
+        for path in patched(patch) or [given.get("path") or given.get("file_path")]:
+            session.edited(path)
 
 
 def _usage(raw: dict) -> Usage:

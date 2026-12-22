@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from ..adapter import Detection, FormatError, Place, Session, Window, parse_time
 
 _PROBE_LINES = 50
 _RECENT = 8
+_PATCHED = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.MULTILINE)
 
 
 class Base:
@@ -107,6 +109,11 @@ def text_of(content, *kinds: str) -> str:
             if not kinds or str(block.get("type", "text")).lower() in kinds:
                 parts.append(block["text"])
     return "\n".join(parts)
+
+
+def patched(text) -> list[str]:
+    """The files a patch, or a script holding one, says it changes."""
+    return [path.strip() for path in _PATCHED.findall(str(text or ""))]
 
 
 def number(value) -> int:

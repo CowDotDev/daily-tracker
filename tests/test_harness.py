@@ -340,6 +340,41 @@ class CodexDetails(Base):
         self.assertEqual((used.input, used.cached, used.output), (200, 600, 60))
 
 
+class AntigravityDetails(Base):
+    def test_a_conversation_with_no_transcript_is_still_read(self):
+        builder = self.agent(fixtures.AntigravityNoTranscript)
+        builder.write(self.usual())
+        [session] = self.gather().sessions
+        self.assertEqual([t.text for t in session.turns], ["one: make the retry test stable"])
+        self.assertIn("The test passes now", session.artifacts_md[0])
+        self.assertIsNone(session.usage_by_model)
+
+    def test_the_shortened_log_is_read_when_there_is_no_full_one(self):
+        builder = self.agent(fixtures.Antigravity)
+        builder.write(self.usual().edit("21 09:10", "/home/dev/code/payments-api/retry.py"))
+        for path in builder.path().rglob("*"):
+            if path.is_file() and "transcript_full" in path.as_posix():
+                path.unlink()
+        [session] = self.gather().sessions
+        self.assertEqual(session.commands, ["pytest -k retry"])
+        self.assertEqual(session.files, ["/home/dev/code/payments-api/retry.py"])
+        self.assertEqual([t.role for t in session.turns], ["user", "assistant"])
+
+
+class CopilotDetails(Base):
+    def test_an_edit_that_names_a_path_is_counted_too(self):
+        builder = self.agent(fixtures.Copilot)
+        builder.write(self.usual())
+        [path] = builder.written
+        edit = {"timestamp": iso(at("21 09:10")), "type": "tool.execution_start",
+                "data": {"toolName": "edit", "arguments": {"path": "/home/dev/code/app/a.py"}}}
+        with path.open("ab") as handle:
+            handle.write(json.dumps(edit).encode() + b"\n")
+        os.utime(path, (at("21 12:00").timestamp(),) * 2)
+        [session] = self.gather().sessions
+        self.assertEqual(session.files, ["/home/dev/code/app/a.py"])
+
+
 class Big(Base):
     """A log far larger than what is kept in memory (plan §10.4).
 
@@ -444,7 +479,7 @@ class Usage_(Base):
         self.assertEqual(len(self.lines()), 1)
 
     def test_no_recorded_usage_is_a_session_count(self):
-        builder = self.agent(fixtures.Antigravity)
+        builder = self.agent(fixtures.AntigravityNoTranscript)
         builder.write(self.usual())
         usage.record(self.ctx(), self.gather())
         [line] = self.lines()

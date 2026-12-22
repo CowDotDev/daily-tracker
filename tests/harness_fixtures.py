@@ -92,6 +92,10 @@ def _last(fake: Fake) -> dt.datetime:
     return max(event[0] for event in fake.events)
 
 
+def _patch(path: str) -> str:
+    return f"*** Begin Patch\n*** Update File: {path}\n@@\n-a\n+b\n*** End Patch"
+
+
 class Builder:
     """Writes sessions the way one agent does, under `root` (its data folder)."""
 
@@ -237,7 +241,8 @@ class Copilot(Builder):
     adapter = "copilot"
     surface = "cli"
     subagents = False  # they are events of the same session
-    CLIENTS = {"cli": "github/cli", "desktop": "github/copilot-app"}
+    CLIENTS = {"cli": "github/cli", "desktop": "github/copilot-app",
+               "ide": "vscode-agent-host"}
 
     def one(self, fake, others):
         folder = self.root / "session-state" / ident(fake.name)
@@ -265,9 +270,10 @@ class Copilot(Builder):
                     "content": text, "model": fake.model,
                     "outputTokens": tokens.output if tokens else 0}))
             else:
-                name, key = ("edit", "path") if kind == "edit" else ("bash", "command")
+                name, given = (("apply_patch", _patch(text)) if kind == "edit"
+                               else ("bash", {"command": text}))
                 records.append(event(when, "tool.execution_start", {
-                    "toolName": name, "arguments": {key: text}}))
+                    "toolName": name, "arguments": given}))
             if tokens:
                 records.append(event(when, "session.usage_record", {"usage": {
                     "model": fake.model,
@@ -335,6 +341,38 @@ class OpenCode(Builder):
         with db:
             db.execute("ALTER TABLE session_message RENAME TO session_event")
         db.close()
+
+
+class OpenCodeSessionParts(OpenCode):
+    """The database from 2.6: an answer's text and tool calls are rows of `session_part`."""
+
+    def assistant(self, kind, text, tokens, model):
+        data = super().assistant(kind, text, tokens, model)
+        if kind != "assistant":
+            name, given = (("patch", {"patchText": _patch(text)}) if kind == "edit"
+                           else ("shell", {"command": text}))
+            data["content"] = [{"type": "tool", "name": name, "state": {"input": given}}]
+        return data
+
+    def one(self, fake, others):
+        path = super().one(fake, others)
+        db = self.database()
+        with db:
+            db.execute("CREATE TABLE IF NOT EXISTS session_part (message_id TEXT, "
+                       "session_id TEXT, ordinal INTEGER, type TEXT, data TEXT)")
+            rows = db.execute("SELECT id, data FROM session_message WHERE session_id = ? "
+                              "AND type = 'assistant'", (ident(fake.name),)).fetchall()
+            for message, data in rows:
+                data = json.loads(data)
+                for ordinal, part in enumerate(data["content"]):
+                    db.execute("INSERT INTO session_part VALUES (?, ?, ?, ?, ?)",
+                               (message, ident(fake.name), ordinal, part["type"],
+                                json.dumps(part)))
+                data["content"] = []
+                db.execute("UPDATE session_message SET data = ? WHERE id = ?",
+                           (json.dumps(data), message))
+        db.close()
+        return path
 
 
 class OpenCodeParts(OpenCode):
@@ -496,32 +534,64 @@ class GeminiCliLegacy(GeminiCli):
 
 
 class Antigravity(Builder):
+    """The transcript under `brain/`, in pieces and whole, and the history beside it."""
+
     adapter = "antigravity"
     surface = "desktop"
     subagents = False
-    usage = False
-    dated_answers = False  # the write-up is one document, rewritten as work goes on
+    cache_write = False
+    transcript = True
     FOLDERS = {"desktop": "antigravity", "ide": "antigravity-ide", "cli": "antigravity-cli"}
 
     def path(self):
         return self.root / self.FOLDERS[self.surface]
 
+    def records(self, fake, *, short: bool = False) -> list:
+        def encoded(value):  # the shortened log stores each argument as JSON text
+            return json.dumps(value) if short else value
+
+        found = []
+
+        def step(when, source, kind, **more):
+            record = {"step_index": len(found), "source": source, "type": kind,
+                      "status": "DONE", "created_at": iso(when)} | more
+            found.append(record | self.extra if self.unknown else record)
+
+        for when, kind, text, tokens in fake.events:
+            if kind == "user":
+                step(when, "USER_EXPLICIT", "USER_INPUT", content=(
+                    f"<USER_REQUEST>\n{text}\n</USER_REQUEST>\n"
+                    "<ADDITIONAL_METADATA>\nnot for the summary\n</ADDITIONAL_METADATA>"))
+                continue
+            more = {"model": fake.model}
+            if kind == "assistant":
+                more["content"] = text
+            else:
+                name, key = (("write_file", "Path") if kind == "edit"
+                             else ("run_command", "CommandLine"))
+                more["tool_calls"] = [{"name": name, "args": {key: encoded(text)}}]
+            if tokens:
+                more |= {"input_tokens": tokens.input, "cache_read_tokens": tokens.cached,
+                         "output_tokens": tokens.output}
+            step(when, "MODEL", "PLANNER_RESPONSE", **more)
+            if kind != "assistant":
+                step(when, "MODEL", "GENERIC", content="SECRET TOOL OUTPUT", exit_code=0)
+            if self.unknown:
+                step(when, "SYSTEM", "A_NEW_KIND", payload={"a": 1})
+        return found
+
     def one(self, fake, others):
         base, session = self.path(), ident(fake.name)
         history = base / "history.jsonl"
         base.mkdir(parents=True, exist_ok=True)
-        records = []
-        answers = []
-        for when, kind, text, _ in fake.events:
-            if kind == "user":
-                record = {"display": text, "timestamp": ms(when), "workspace": fake.cwd,
-                          "conversationId": session}
-                records.append(record | self.extra if self.unknown else record)
-            else:
-                answers.append((when, text))
+        asked = [{"display": "/model", "timestamp": ms(fake.events[0][0]), "type": "slash_command",
+                  "workspace": fake.cwd, "conversationId": session}]
+        asked += [{"display": text, "timestamp": ms(when), "workspace": fake.cwd,
+                   "conversationId": session}
+                  for when, kind, text, _ in fake.events if kind == "user"]
         latest = _last(fake)
         with history.open("ab") as handle:
-            handle.write(b"".join(json.dumps(r).encode() + b"\n" for r in records))
+            handle.write(b"".join(json.dumps(r).encode() + b"\n" for r in asked))
         _stamp(history, latest)
         if fake.title:
             note = base / "annotations" / f"{session}.pbtxt"
@@ -529,17 +599,28 @@ class Antigravity(Builder):
             quoted = fake.title.replace("\\", "\\\\").replace('"', '\\"')
             note.write_text(f'title: "{quoted}"\nlast_user_view_time {{ seconds: 1 }}\n',
                             encoding="utf-8")
-        if answers:
+        if not self.transcript:  # only what was asked, and the agent's own write-up
             walkthrough = base / "brain" / session / "walkthrough.md"
             walkthrough.parent.mkdir(parents=True, exist_ok=True)
-            walkthrough.write_text("# Walkthrough\n" + "\n".join(t for _, t in answers),
-                                   encoding="utf-8")
-            _stamp(walkthrough, answers[-1][0])
-        return history
+            walkthrough.write_text("# Walkthrough\n" + "\n".join(
+                text for _, kind, text, _ in fake.events if kind == "assistant"), encoding="utf-8")
+            _stamp(walkthrough, latest)
+            return history
+        logs = base / "brain" / session / ".system_generated" / "logs"
+        records = self.records(fake)
+        _lines(logs / "chunks" / "transcript_full" / "00000000.jsonl", records, when=latest)
+        _lines(logs / "transcript.jsonl", self.records(fake, short=True), when=latest)
+        return _lines(logs / "transcript_full.jsonl", records, when=latest)
 
     def break_format(self):
-        _lines(self.path() / "history.jsonl", [{"kind": "v99"}] * 3,
-               when=dt.datetime(2026, 12, 21, 12, tzinfo=dt.timezone.utc))
+        for path in self.path().rglob("*.jsonl"):
+            when = dt.datetime.fromtimestamp(path.stat().st_mtime, dt.timezone.utc)
+            _lines(path, [{"kind": "v99"}] * 3, when=when)
+
+
+class AntigravityNoTranscript(Antigravity):
+    transcript = False
+    usage = False
 
 
 class Declarative(Builder):

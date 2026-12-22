@@ -1,7 +1,8 @@
 """OpenCode: the TUI, the CLI, the desktop app and the web are clients of one service.
 
 Its store is `opencode.db` (SQLite, opened read-only) under its data folder; older
-versions kept JSON files under `storage/`. Both are read.
+versions kept JSON files under `storage/`. Both are read. From 2.6 the parts of an
+answer (its text and tool calls) are rows of `session_part`, not inside the message.
 """
 
 from __future__ import annotations
@@ -16,11 +17,12 @@ from pathlib import Path
 from .. import files
 from ..adapter import (Detection, FormatError, Place, Session, Usage, Window, env_path, home,
                        parse_time)
-from .base import Base, mapping, number, text_of
+from .base import Base, mapping, number, patched, text_of
 
 DB = "opencode.db"
 _SHELLS = ("bash", "shell")
 _EDITS = ("edit", "write", "patch", "apply_patch", "multiedit")
+_SESSION_PARTS = "SELECT data FROM session_part WHERE message_id = ? ORDER BY ordinal"
 
 
 class OpenCode(Base):
@@ -189,7 +191,9 @@ def _message(session: Session, role: str, record: dict, parts: list, when, windo
         if name in _SHELLS:
             session.ran(given.get("command"))
         elif name in _EDITS:
-            session.edited(given.get("filePath") or given.get("path") or given.get("file_path"))
+            for path in patched(given.get("patchText")) or [
+                    given.get("filePath") or given.get("path") or given.get("file_path")]:
+                session.edited(path)
     tokens = mapping(record.get("tokens"))
     cache = mapping(tokens.get("cache"))
     cost = record.get("cost")
@@ -205,9 +209,11 @@ def _message(session: Session, role: str, record: dict, parts: list, when, windo
 class _Layout:
     """The queries for one version of the schema."""
 
-    def __init__(self, sessions: str, messages: str, kind: str, *, separate_parts: bool):
+    def __init__(self, sessions: str, messages: str, kind: str, *, separate_parts: bool,
+                 session_parts: bool):
         self.sessions = sessions
         self.separate_parts = separate_parts
+        self.session_parts = session_parts
         self.select = f"SELECT id, parent_id, directory, title FROM {sessions}"
         self.latest = (f"SELECT time_updated, version FROM {sessions} "
                        "ORDER BY time_updated DESC LIMIT 1")
@@ -220,11 +226,14 @@ class _Layout:
                       f"WHERE session_id = ? AND {user} ORDER BY time_created, id LIMIT 1")
 
     def parts(self, db, message_id: str, record: dict) -> list:
-        if not self.separate_parts:
+        if self.separate_parts:
+            query = "SELECT data FROM part WHERE message_id = ? ORDER BY id"
+        elif self.session_parts and not record.get("content"):
+            query = _SESSION_PARTS
+        else:
             return []
         found = []
-        for (data,) in db.execute("SELECT data FROM part WHERE message_id = ? ORDER BY id",
-                                  (message_id,)):
+        for (data,) in db.execute(query, (message_id,)):
             with contextlib.suppress(ValueError, TypeError):
                 found.append(json.loads(data))
         return found
@@ -247,11 +256,14 @@ def _layout(db: sqlite3.Connection) -> _Layout:
             (("session", "message", "NULL", True), {"session", "message", "part"})):
         if needed <= tables:
             name, messages, kind, separate = layout
-            found = _Layout(name, messages, kind, separate_parts=separate)
+            found = _Layout(name, messages, kind, separate_parts=separate,
+                            session_parts=not separate and "session_part" in tables)
             try:  # the columns we rely on must still be there
                 db.execute(f"{found.select} LIMIT 0")
                 db.execute(found.messages, ("", 0, 0))
                 db.execute(found.latest)
+                if found.session_parts:
+                    db.execute(_SESSION_PARTS, ("",))
             except sqlite3.Error as error:
                 raise FormatError(f"{DB}: {error}") from None
             return found
