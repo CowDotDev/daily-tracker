@@ -150,14 +150,13 @@ def forget(ctx: Ctx, day: dt.date, steps: tuple[str, ...] = ()) -> None:
 
 
 def run(ctx: Ctx, step: Step, *, day: dt.date, model: str | None = None,
-        attempt: str = "first", issue_id: str | None = None,
-        default: bool = False) -> Answer:
+        attempt: str = "first", issue_id: str | None = None) -> Answer:
     """Run one step, or raise `StepFailed`. A kept result is returned as it is."""
     saved = kept(ctx, step, day)
     if saved is not None:
         return saved
     values = ctx.settings()
-    approved = values["llm.model"] if default else model_for(values, step.name)
+    approved = model_for(values, step.name)
     spent, calls, size = 0.0, 0, costs.tokens(step.prompt)
 
     def ask(chosen: str, prompt: str, label: str):

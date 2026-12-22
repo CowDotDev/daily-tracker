@@ -16,7 +16,7 @@ the app differs:
 | W3 | A wrap-up that finishes with no card up says "Wrap-up saved · N sessions · M entries" in a notification. | Not drawn. |
 | W4 | Each issue is notified once, however it failed; clicking opens the Issue panel. This replaces M2's "Briefing needs attention: Open today's note". | Two notices for one failure. |
 | W5 | **Regenerate** has Briefing and Standup (both write the morning plan again), Agent Chat Summary, Wrap-Up and a greyed Weekly. | One call writes briefing and standup. Weekly is Phase 10. |
-| W6 | **Always use …** saves the model and does not retry by itself. Afterwards a line says so in the button's place, and **Retry** and **Retry with Sonnet 5.5** both stay. | Choosing a model should not spend anything. **Retry** is always the default model (the owner, 2026-12-22); **Always use …** is for the summaries that follow. |
+| W6 | **Always use …** saves the model and does not retry by itself. After it the panel has **Retry** alone, on that model, and a line saying so: no **Retry with Sonnet 5.5** (the owner, 2026-12-22). | Choosing a model should not spend anything. |
 | W7 | With details open the panel's footer holds only the retry buttons, as ISS-02 is drawn. | |
 | W8 | The no-tray window's **Regenerate** is a small menu, and its **Needs attention** row opens the first issue. | Not drawn. |
 | W9 | Settings › Tags: **Alias…** turns the row into "means [your tags] Cancel". **Rebuild tag indexes** says how many days changed. With nothing suggested it says so. | Not drawn. |

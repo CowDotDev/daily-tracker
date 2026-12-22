@@ -1645,6 +1645,23 @@ fn not_now_on_a_card_from_the_menu_leaves_the_evening_as_it_was() {
 }
 
 #[test]
+fn after_always_use_a_retry_names_the_model_it_runs_on() {
+    let (dt, mut app) = attention();
+    let mut reply = shown("quality");
+    reply["always"] = json!(true);
+    reply["estimates"] = json!({"retry": {"model": "claude-sonnet-5.5", "label": "Sonnet 5.5", "usd": 0.03},
+                                "escalate": null});
+    dt.reply("issues show", reply);
+    app.send(Msg::Tray(format!("issue:{ISSUE}")));
+    app.hold();
+    app.send(Msg::Issue(issue::Event::Retry));
+    assert!(matches!(view(&app), IssueView::Retrying { model: Some(model), .. } if model == "Sonnet 5.5"));
+    app.release();
+    // No `--model`: the setting already says which.
+    assert_eq!(app.commands("issues retry"), [format!("issues retry {ISSUE}")]);
+}
+
+#[test]
 fn attempts_are_named_for_the_model_that_ran_them() {
     let mut reply = shown("quality");
     // **Always use …** has since changed what a retry runs on.

@@ -121,6 +121,11 @@ impl Open {
             _ => "wrap-up",
         }
     }
+
+    /// Why **Retry** is the only one, once **Always use …** is chosen.
+    fn set_to(&self) -> String {
+        format!("Every {} now runs on {}. Change it in Settings › AI.", self.thing(), self.retry.label)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -262,7 +267,12 @@ fn details_toggle(ui: &Ui, open: bool) -> El {
 /// The retry buttons, with what each costs where a pricier model may be offered.
 fn retries(ui: &Ui, s: &IssuePanel, found: &Open) -> El {
     let Some(more) = &found.escalate else {
-        return ui.split(rune::el(), primary(ui, s, "Retry", Press::Primary, Event::Retry));
+        let only = ui.split(rune::el(), primary(ui, s, "Retry", Press::Primary, Event::Retry));
+        return if found.always {
+            col().w_full().gap(space::SM).child(ui.muted(found.set_to())).child(only)
+        } else {
+            only
+        };
     };
     let cost = match (more.usd, found.retry.usd) {
         (Some(more_usd), Some(usual)) => {
@@ -383,15 +393,13 @@ fn open(ui: &Ui, s: &IssuePanel, found: &Open) -> (El, El, El) {
             if let Some(more) = &found.escalate {
                 let family = more.label.split_whitespace().next().unwrap_or(&more.label);
                 let always = format!("Always use {family} for {}…", found.thing());
-                let always = if found.always {
-                    let thing = found.thing();
-                    ui.muted(format!("Every {thing} now runs on {}. Change it in Settings › AI.", more.label))
-                } else {
-                    row().child(button(ui, &always, Press::Neutral, Event::Always))
-                };
+                let always = row().child(button(ui, &always, Press::Neutral, Event::Always));
                 body = body.child(ui.divider()).child(retries(ui, s, found)).child(always);
                 (head, body, footer_split(ui, vec![dismiss], vec![note]))
             } else {
+                if found.always {
+                    body = body.child(ui.muted(found.set_to()));
+                }
                 let right = vec![note, primary(ui, s, "Retry", Press::Primary, Event::Retry)];
                 (head, body, footer_split(ui, vec![dismiss], right))
             }

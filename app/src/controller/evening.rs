@@ -403,11 +403,13 @@ impl<S: Shell> Controller<S> {
         }
         panel.retrying = true;
         let id = panel.id.clone();
+        // Named whenever it is not the usual one.
+        let on = model.as_ref().or(found.always.then_some(&found.retry)).map(|m| m.label.clone());
         self.show_view(
             View::Retrying {
                 title: found.title(),
                 class: found.class.clone(),
-                model: model.as_ref().map(|m| m.label.clone()),
+                model: on,
                 reused: found.step == "wrapup",
             },
             None,

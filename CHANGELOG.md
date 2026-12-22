@@ -127,6 +127,5 @@
     choose; and Settings › **Tags** with the suggestions.
   - `dt eval wrapup` checks the prompt and the tagging over synthetic cases. It makes
     real, small calls.
-- `dt issues retry` runs on your default model unless told `--model`, even for a summary you
-  set to another. `--json` adds `usd`, what the retry cost.
+- `dt issues retry --json` adds `usd`, what the retry cost.
 - The app and `dt` now speak `api_version` 7, so update both together.
