@@ -75,8 +75,10 @@ class Common(Jobs):
                 self.assertEqual(scheduler.status(name)["installed"], False)
 
     def test_the_job_runs_this_dt(self):
-        self.assertEqual(scheduler.command(),
-                         [sys.executable, "-P", "-m", "daily_tracker", "due", "--headless"])
+        # Windows swaps in the windowless interpreter: the next test.
+        with mock.patch.object(sys, "platform", "linux"):
+            self.assertEqual(scheduler.command(),
+                             [sys.executable, "-P", "-m", "daily_tracker", "due", "--headless"])
 
     def test_pythonw_on_windows(self):
         python = self.root / "python.exe"
