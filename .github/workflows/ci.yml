@@ -35,14 +35,14 @@ jobs:
 
       - name: Denylist scan of files and history
         run: |
-          python3 scripts/denylist_scan.py --tree $ALLOW_MISSING
-          python3 scripts/denylist_scan.py --range HEAD $ALLOW_MISSING
+          python3 scripts/denylist_scan.py --tree ${ALLOW_MISSING:+"$ALLOW_MISSING"}
+          python3 scripts/denylist_scan.py --range HEAD ${ALLOW_MISSING:+"$ALLOW_MISSING"}
 
       - name: Denylist scan of the pull request text
         if: github.event_name == 'pull_request'
         env:
           PR_TEXT: "${{ github.event.pull_request.title }}\n${{ github.event.pull_request.body }}"
-        run: python3 scripts/denylist_scan.py --text-env PR_TEXT $ALLOW_MISSING
+        run: python3 scripts/denylist_scan.py --text-env PR_TEXT ${ALLOW_MISSING:+"$ALLOW_MISSING"}
 
       - name: One version everywhere, and fixtures say where they are from
         run: |
@@ -124,10 +124,24 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      CARGO_INCREMENTAL: "0" # of no use between runs, and it swells the cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Building the dependencies (Rune, optimised) is nearly all of this job. CI only:
+      # release.yml never builds from a cache.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: rust-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml') }}
+          restore-keys: rust-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml') }}-
 
       - name: Install the pinned toolchain
         run: rustup toolchain install # version and components from rust-toolchain.toml

@@ -65,7 +65,9 @@ class Updating(Sandbox):
         elif layout.mac():
             from daily_tracker.platform import app_install
 
-            self.patch(app_install.subprocess, "run", mock.Mock(return_value=mock.Mock(returncode=0)))
+            # Only app_install's: the developer-mode tests run a real git.
+            self.patch(app_install, "subprocess",
+                       mock.Mock(run=mock.Mock(return_value=mock.Mock(returncode=0))))
         self.moment = dt.datetime(2026, 12, 21, 12, 0).astimezone()
         self.patch(update_state, "now", lambda: self.moment)
 

@@ -59,5 +59,6 @@
     `read_only`, `upgraded_by` and `queued`.
   - The release workflow, `VERSION` with `scripts/sync_version.py`, licence notices for
     the app, and CI checks for workflows, licences and fixtures.
+- CI keeps the Rust build between runs.
 - The app and `dt` now speak `api_version` 3, so update both together.
 - New dependency: `sigstore` (and what it needs), to check attestations without `gh`.
