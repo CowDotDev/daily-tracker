@@ -42,6 +42,8 @@ pub struct Open {
     pub class: String,
     pub message: String,
     pub attempts: u64,
+    /// **Always use …** is already chosen for the failed step.
+    pub always: bool,
     /// The model those attempts ran on: `Haiku 5.5`.
     pub ran_on: String,
     pub cost: f64,
@@ -91,6 +93,7 @@ impl Open {
             message,
             attempts: issue["attempts"].as_u64().unwrap_or(0),
             ran_on: text(&reply["model_label"]),
+            always: reply["always"].as_bool().unwrap_or(false),
             cost: issue["cost"].as_f64().unwrap_or(0.0),
             path: text(&issue["path"]),
             device: text(&reply["device_name"]),
@@ -380,7 +383,12 @@ fn open(ui: &Ui, s: &IssuePanel, found: &Open) -> (El, El, El) {
             if let Some(more) = &found.escalate {
                 let family = more.label.split_whitespace().next().unwrap_or(&more.label);
                 let always = format!("Always use {family} for {}…", found.thing());
-                let always = row().child(button(ui, &always, Press::Neutral, Event::Always));
+                let always = if found.always {
+                    let thing = found.thing();
+                    ui.muted(format!("Every {thing} now runs on {}. Change it in Settings › AI.", more.label))
+                } else {
+                    row().child(button(ui, &always, Press::Neutral, Event::Always))
+                };
                 body = body.child(ui.divider()).child(retries(ui, s, found)).child(always);
                 (head, body, footer_split(ui, vec![dismiss], vec![note]))
             } else {

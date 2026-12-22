@@ -1649,6 +1649,8 @@ fn attempts_are_named_for_the_model_that_ran_them() {
     let mut reply = shown("quality");
     // **Always use …** has since changed what a retry runs on.
     reply["estimates"]["retry"]["label"] = json!("Sonnet 5.5");
+    reply["always"] = json!(true);
     let found = issue::Open::from(&reply, "Mon 9 Mar".into());
+    assert!(found.always);
     assert_eq!((found.ran_on.as_str(), found.retry.label.as_str()), ("Haiku 5.5", "Sonnet 5.5"));
 }

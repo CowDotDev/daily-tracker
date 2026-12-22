@@ -27,6 +27,7 @@ class Options:
     model: str | None = None  # a one-off model: asking for it is the approval
     issue_id: str | None = None  # a rerun of this issue
     step: str | None = None  # the step `model` is for; None: every step
+    default: bool = False  # that step runs on `llm.model`, whatever is set for its flow
     regenerate: bool = False
     fresh: bool = False
     if_not_done: bool = False  # leave a day alone that is written or has an issue
@@ -52,8 +53,9 @@ class Session:
             self.options.progress({"progress": step, **more})
 
     def step(self, step: guard.Step) -> guard.Answer:
-        model = self.options.model if self.options.step in (None, step.name) else None
-        return guard.run(self.ctx, step, day=self.day, model=model, attempt=self.attempt,
+        named = self.options.step in (None, step.name)
+        model = self.options.model if named else None
+        return guard.run(self.ctx, step, day=self.day, model=model, default=named and self.options.default, attempt=self.attempt,
                          issue_id=self.options.issue_id)
 
 

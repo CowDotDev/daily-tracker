@@ -237,10 +237,12 @@ class ForTheApp(WithDay):
         self.assertEqual(shown["estimates"]["retry"]["model"], HAIKU)
         self.set("llm.flow_models.wrapup", SONNET)
         after = self.dt_json("issues", "show", listed["id"])[1]
-        # The attempts keep their model; only the next retry changes.
-        self.assertEqual((after["model_label"], after["estimates"]["retry"]["model"]),
-                         ("Haiku 5.5", SONNET))
+        # The attempts keep their model, and both retries are still on offer.
+        self.assertEqual((after["model_label"], after["estimates"]["retry"]["model"],
+                          after["estimates"]["escalate"]["model"], after["always"]),
+                         ("Haiku 5.5", HAIKU, SONNET, True))
         self.assertEqual(shown["estimates"]["escalate"]["model"], SONNET)
+        self.assertIs(shown["always"], False)
         self.assertGreater(shown["estimates"]["escalate"]["usd"], 0)
 
 
@@ -292,14 +294,19 @@ class Failure(WithDay):
         self.assertIs(self.front()["wrapup_done"], True)
         self.assertEqual(issues.scan(self.ctx()), [])
 
-    def test_always_use_makes_it_the_wrap_ups_model(self):
+    def test_retry_stays_on_the_default_model_after_always_use(self):
         self.fail()
         self.set("llm.flow_models.wrapup", SONNET)
         self.fake.answer(wrap())
         [issue] = issues.scan(self.ctx())
         self.assertEqual(self.dt("issues", "retry", issue.id)[0], 0)
-        self.assertEqual(self.fake.calls()[-1]["model"], SONNET)
+        self.assertEqual(self.fake.calls()[-1]["model"], HAIKU)
         self.assertEqual(self.categories()[-1], ("wrapup", "retry"))
+        self.assertNotIn("escalated", self.section("Cost"))
+        # Always use is for the wrap-ups that follow.
+        self.fake.answer(wrap())
+        self.assertEqual(self.wrap("--refresh")[0], 0)
+        self.assertEqual(self.fake.calls()[-1]["model"], SONNET)
 
     def test_a_failed_summary_is_reported_in_its_own_section(self):
         self.day()

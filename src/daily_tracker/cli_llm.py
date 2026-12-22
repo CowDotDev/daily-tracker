@@ -113,7 +113,7 @@ def _estimates(issue, values) -> dict:
     """What a retry would cost, on the usual model and on the escalation model."""
     from . import costs, llm
 
-    normal = llm.model_for(values, issue.step)
+    normal = values["llm.model"]
     offer = issue.klass == "quality" and values["llm.escalation"] != "never"
     pricier = values["llm.escalation_model"]
     return {name: None if model is None else
@@ -397,6 +397,9 @@ def register(app: typer.Typer, responding) -> None:
             data = {"issue": issue.as_json(), "details": details,
                     # What the attempts ran on, which a changed setting does not rewrite.
                     "model_label": costs.label(issue.model),
+                    # **Always use …** is already chosen for this step.
+                    "always": ctx.settings()["llm.flow_models"].get(issue.step)
+                    == ctx.settings()["llm.escalation_model"],
                     "device_name": names.get(issue.device) or issue.device,
                     "estimates": estimates}
             lines = [_issue_line(issue), f"note: {issue.path}",
@@ -416,7 +419,7 @@ def register(app: typer.Typer, responding) -> None:
 
     @issues_app.command("retry")
     def retry(issue_id: str, model: Model = None, as_json: Json = False) -> None:
-        """Run the failed step and what follows it again."""
+        """Run the failed step again, on `llm.model` unless `--model` names another."""
         from . import costs, flows, issues
 
         with responding(as_json) as response:
@@ -425,7 +428,8 @@ def register(app: typer.Typer, responding) -> None:
             spent = costs.spent(ctx)["today"]
             result = flows.execute(
                 ctx, issue.flow, dt.date.fromisoformat(issue.date),
-                flows.Options(model=model, issue_id=issue.id, step=issue.step))
+                flows.Options(model=model, default=model is None,
+                              issue_id=issue.id, step=issue.step))
             if result["status"] != "ran":
                 raise DtError("still_failing", result["message"])
             result["usd"] = round(max(costs.spent(ctx)["today"] - spent, 0.0), 6)
