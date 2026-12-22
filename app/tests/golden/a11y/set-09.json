@@ -24,9 +24,11 @@
                       "children": [
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-0",
                           "name": "General",
                           "role": "list-item",
                           "states": [
@@ -35,9 +37,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-1",
                           "name": "Check-ins",
                           "role": "list-item",
                           "states": [
@@ -46,9 +50,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-2",
                           "name": "Calendar",
                           "role": "list-item",
                           "states": [
@@ -57,9 +63,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-3",
                           "name": "Flows",
                           "role": "list-item",
                           "states": [
@@ -68,9 +76,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-4",
                           "name": "AI",
                           "role": "list-item",
                           "states": [
@@ -79,9 +89,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-5",
                           "name": "Agents",
                           "role": "list-item",
                           "states": [
@@ -90,9 +102,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-6",
                           "name": "Tags",
                           "role": "list-item",
                           "states": [
@@ -101,9 +115,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-7",
                           "name": "Backup & Sync",
                           "role": "list-item",
                           "states": [
@@ -112,9 +128,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-8",
                           "name": "Updates",
                           "role": "list-item",
                           "states": [
@@ -143,145 +161,207 @@
               "role": "group"
             },
             {
-              "name": "Vocabulary",
-              "role": "label"
-            },
-            {
-              "key": "label",
-              "name": "synced",
-              "role": "label"
-            },
-            {
-              "name": "auth",
-              "role": "label"
-            },
-            {
-              "name": "×",
-              "role": "label"
-            },
-            {
-              "name": "flaky-tests",
-              "role": "label"
-            },
-            {
-              "name": "×",
-              "role": "label"
-            },
-            {
-              "name": "ci",
-              "role": "label"
-            },
-            {
-              "name": "×",
-              "role": "label"
-            },
-            {
-              "name": "release",
-              "role": "label"
-            },
-            {
-              "name": "×",
-              "role": "label"
-            },
-            {
-              "name": "performance",
-              "role": "label"
-            },
-            {
-              "name": "×",
-              "role": "label"
-            },
-            {
-              "name": "oncall",
-              "role": "label"
-            },
-            {
-              "name": "×",
-              "role": "label"
-            },
-            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
               "children": [
                 {
                   "actions": [
-                    "click"
+                    "scroll-into-view"
                   ],
-                  "key": "input",
-                  "name": "Add tag",
-                  "placeholder": "Add tag",
-                  "role": "text-input",
-                  "selection": [
-                    1,
-                    0,
-                    1,
-                    0
+                  "name": "Vocabulary",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
                   ],
-                  "states": [
-                    "read-only"
+                  "key": "label",
+                  "name": "synced",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
                   ],
-                  "value": ""
+                  "name": "Remove tag auth",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "name": "Remove tag flaky-tests",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "name": "Remove tag ci",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "name": "Remove tag release",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "name": "Remove tag performance",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "name": "Remove tag oncall",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "click",
+                            "focus",
+                            "set-value",
+                            "replace-selected-text",
+                            "set-text-selection",
+                            "scroll-into-view"
+                          ],
+                          "key": "input",
+                          "name": "Add tag",
+                          "placeholder": "Add tag",
+                          "role": "text-input",
+                          "selection": [
+                            1,
+                            0,
+                            1,
+                            0
+                          ],
+                          "value": ""
+                        }
+                      ],
+                      "key": "value",
+                      "role": "group"
+                    }
+                  ],
+                  "key": "settings-field-add:tags.vocabulary",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Suggested",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "caching",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "4 entries this week",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Accept",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Alias…",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "rollback",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "2 entries this week",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Accept",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Alias…",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Suggestions are never added until you accept them.",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Rebuild tag indexes",
+                  "role": "button"
                 }
               ],
-              "key": "value",
-              "role": "group"
-            },
-            {
-              "name": "Suggested",
-              "role": "label"
-            },
-            {
-              "name": "caching",
-              "role": "label"
-            },
-            {
-              "name": "4 entries this week",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
+              "key": "settings-content-6",
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
               ],
-              "name": "Accept",
-              "role": "button"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Alias…",
-              "role": "button"
-            },
-            {
-              "name": "rollback",
-              "role": "label"
-            },
-            {
-              "name": "2 entries this week",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Accept",
-              "role": "button"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Alias…",
-              "role": "button"
-            },
-            {
-              "name": "Suggestions are never added until you accept them.",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Rebuild tag indexes",
-              "role": "button"
+              "states": [
+                "clips"
+              ]
             }
           ],
           "key": "shot",

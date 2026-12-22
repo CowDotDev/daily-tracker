@@ -17,7 +17,7 @@ from pathlib import Path
 from ..errors import DtError
 from . import paths
 
-API_VERSION = 1
+API_VERSION = 2
 _MAX_REPLY = 64 * 1024
 
 

@@ -79,6 +79,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Settings",

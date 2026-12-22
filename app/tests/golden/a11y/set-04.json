@@ -24,9 +24,11 @@
                       "children": [
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-0",
                           "name": "General",
                           "role": "list-item",
                           "states": [
@@ -35,9 +37,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-1",
                           "name": "Check-ins",
                           "role": "list-item",
                           "states": [
@@ -46,9 +50,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-2",
                           "name": "Calendar",
                           "role": "list-item",
                           "states": [
@@ -57,9 +63,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-3",
                           "name": "Flows",
                           "role": "list-item",
                           "states": [
@@ -68,9 +76,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-4",
                           "name": "AI",
                           "role": "list-item",
                           "states": [
@@ -79,9 +89,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-5",
                           "name": "Agents",
                           "role": "list-item",
                           "states": [
@@ -90,9 +102,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-6",
                           "name": "Tags",
                           "role": "list-item",
                           "states": [
@@ -101,9 +115,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-7",
                           "name": "Backup & Sync",
                           "role": "list-item",
                           "states": [
@@ -112,9 +128,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-8",
                           "name": "Updates",
                           "role": "list-item",
                           "states": [
@@ -143,144 +161,240 @@
               "role": "group"
             },
             {
-              "name": "Automatic flows",
-              "role": "label"
-            },
-            {
-              "key": "label",
-              "name": "synced",
-              "role": "label"
-            },
-            {
-              "name": "Morning plan",
-              "role": "label"
-            },
-            {
               "actions": [
-                "focus"
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
               ],
-              "name": "Morning plan",
-              "role": "switch",
-              "states": [
-                "checked"
-              ]
-            },
-            {
-              "name": "Wrap-up",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Wrap-up",
-              "role": "switch",
-              "states": [
-                "checked"
-              ]
-            },
-            {
-              "name": "Weekly rollup",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Weekly rollup",
-              "role": "switch",
-              "states": [
-                "checked"
-              ]
-            },
-            {
-              "name": "Run first on",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "hasPopup": "listbox",
-              "key": "primary-trigger",
-              "name": "Run first on",
-              "role": "combo-box",
-              "states": [
-                "collapsed"
-              ],
-              "value": "Desktop A (this device)"
-            },
-            {
-              "name": "Others take over after",
-              "role": "label"
-            },
-            {
               "children": [
                 {
                   "actions": [
-                    "click"
+                    "scroll-into-view"
                   ],
-                  "key": "input",
-                  "name": "Minutes",
-                  "role": "text-input",
-                  "selection": [
-                    1,
-                    2,
-                    1,
-                    2
+                  "name": "Automatic flows",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
                   ],
+                  "key": "label",
+                  "name": "synced",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Morning plan",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Morning plan",
+                  "role": "switch",
                   "states": [
-                    "read-only"
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
                   ],
-                  "value": "45"
+                  "name": "Wrap-up",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Wrap-up",
+                  "role": "switch",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Weekly rollup",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Weekly rollup",
+                  "role": "switch",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Run first on",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "hasPopup": "listbox",
+                  "key": "primary-trigger",
+                  "name": "Run first on",
+                  "role": "combo-box",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "value": "Desktop A (this device)"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Others take over after",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "click",
+                            "focus",
+                            "set-value",
+                            "replace-selected-text",
+                            "set-text-selection",
+                            "scroll-into-view"
+                          ],
+                          "key": "input",
+                          "name": "Minutes",
+                          "role": "text-input",
+                          "selection": [
+                            1,
+                            2,
+                            1,
+                            2
+                          ],
+                          "value": "45"
+                        }
+                      ],
+                      "key": "value",
+                      "role": "group"
+                    }
+                  ],
+                  "key": "settings-field-flows.grace_minutes",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "minutes",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Devices",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Desktop A",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "linux",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "seen today",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Laptop B",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "macos",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "seen Fri 6 Mar",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Desktop C",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "windows",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "seen Sun 1 Mar",
+                  "role": "label"
                 }
               ],
-              "key": "value",
-              "role": "group"
-            },
-            {
-              "name": "minutes",
-              "role": "label"
-            },
-            {
-              "name": "Devices",
-              "role": "label"
-            },
-            {
-              "name": "Desktop A",
-              "role": "label"
-            },
-            {
-              "name": "linux",
-              "role": "label"
-            },
-            {
-              "name": "seen today",
-              "role": "label"
-            },
-            {
-              "name": "Laptop B",
-              "role": "label"
-            },
-            {
-              "name": "macos",
-              "role": "label"
-            },
-            {
-              "name": "seen Fri 6 Mar",
-              "role": "label"
-            },
-            {
-              "name": "Desktop C",
-              "role": "label"
-            },
-            {
-              "name": "windows",
-              "role": "label"
-            },
-            {
-              "name": "seen Sun 1 Mar",
-              "role": "label"
+              "key": "settings-content-3",
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "states": [
+                "clips"
+              ]
             }
           ],
           "key": "shot",

@@ -24,9 +24,11 @@
                       "children": [
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-0",
                           "name": "General",
                           "role": "list-item",
                           "states": [
@@ -35,9 +37,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-1",
                           "name": "Check-ins",
                           "role": "list-item",
                           "states": [
@@ -46,9 +50,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-2",
                           "name": "Calendar",
                           "role": "list-item",
                           "states": [
@@ -57,9 +63,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-3",
                           "name": "Flows",
                           "role": "list-item",
                           "states": [
@@ -68,9 +76,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-4",
                           "name": "AI",
                           "role": "list-item",
                           "states": [
@@ -79,9 +89,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-5",
                           "name": "Agents",
                           "role": "list-item",
                           "states": [
@@ -90,9 +102,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-6",
                           "name": "Tags",
                           "role": "list-item",
                           "states": [
@@ -101,9 +115,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-7",
                           "name": "Backup & Sync",
                           "role": "list-item",
                           "states": [
@@ -112,9 +128,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-8",
                           "name": "Updates",
                           "role": "list-item",
                           "states": [
@@ -143,158 +161,242 @@
               "role": "group"
             },
             {
-              "name": "Vault",
-              "role": "label"
-            },
-            {
-              "key": "label",
-              "name": "synced",
-              "role": "label"
-            },
-            {
-              "name": "Name",
-              "role": "label"
-            },
-            {
-              "name": "Sample",
-              "role": "label"
-            },
-            {
-              "name": "Path",
-              "role": "label"
-            },
-            {
-              "name": "~/Notes/Sample",
-              "role": "label"
-            },
-            {
-              "name": "App",
-              "role": "label"
-            },
-            {
-              "key": "label",
-              "name": "this device",
-              "role": "label"
-            },
-            {
-              "name": "Appearance",
-              "role": "label"
-            },
-            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
               "children": [
                 {
                   "actions": [
-                    "focus"
+                    "scroll-into-view"
                   ],
-                  "key": "segment0",
-                  "name": "Auto",
-                  "position": 1,
-                  "role": "radio-button",
+                  "name": "Vault",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "key": "label",
+                  "name": "synced",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Name",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Sample",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Path",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "~/Notes/Sample",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "App",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "key": "label",
+                  "name": "this device",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Appearance",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "key": "segment0",
+                      "name": "Auto",
+                      "position": 1,
+                      "role": "radio-button",
+                      "states": [
+                        "checked"
+                      ]
+                    },
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "key": "segment1",
+                      "name": "Light",
+                      "position": 2,
+                      "role": "radio-button",
+                      "states": [
+                        "unchecked"
+                      ]
+                    },
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "key": "segment2",
+                      "name": "Dark",
+                      "position": 3,
+                      "role": "radio-button",
+                      "states": [
+                        "unchecked"
+                      ]
+                    }
+                  ],
+                  "name": "Appearance",
+                  "role": "radio-group",
+                  "setSize": 3
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Follows your system. Changes at once.",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Hotkey",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "key": "hotkey",
+                      "name": "Hotkey",
+                      "role": "button",
+                      "value": "Ctrl Alt N"
+                    }
+                  ],
+                  "key": "hotkey-field",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Click the field, then press the new keys.",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Launch at login",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Launch at login",
+                  "role": "switch",
                   "states": [
                     "checked"
                   ]
                 },
                 {
                   "actions": [
-                    "focus"
+                    "scroll-into-view"
                   ],
-                  "key": "segment1",
-                  "name": "Light",
-                  "position": 2,
-                  "role": "radio-button",
+                  "name": "Notifications",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Notifications",
+                  "role": "switch",
                   "states": [
-                    "unchecked"
+                    "checked"
                   ]
                 },
                 {
                   "actions": [
-                    "focus"
+                    "scroll-into-view"
                   ],
-                  "key": "segment2",
-                  "name": "Dark",
-                  "position": 3,
-                  "role": "radio-button",
-                  "states": [
-                    "unchecked"
-                  ]
-                }
-              ],
-              "name": "Appearance",
-              "role": "radio-group",
-              "setSize": 3
-            },
-            {
-              "name": "Follows your system. Changes at once.",
-              "role": "label"
-            },
-            {
-              "name": "Hotkey",
-              "role": "label"
-            },
-            {
-              "children": [
+                  "name": "Meetings open in",
+                  "role": "label"
+                },
                 {
                   "actions": [
                     "click",
-                    "focus"
+                    "focus",
+                    "expand",
+                    "scroll-into-view"
                   ],
-                  "key": "hotkey",
-                  "name": "Hotkey",
-                  "role": "button",
-                  "value": "Ctrl Alt N"
+                  "hasPopup": "listbox",
+                  "key": "meeting.open_in-trigger",
+                  "name": "Meetings open in",
+                  "role": "combo-box",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "value": "This app"
                 }
               ],
-              "key": "hotkey-field",
-              "role": "group"
-            },
-            {
-              "name": "Click the field, then press the new keys.",
-              "role": "label"
-            },
-            {
-              "name": "Launch at login",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
+              "key": "settings-content-0",
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
               ],
-              "name": "Launch at login",
-              "role": "switch",
               "states": [
-                "checked"
+                "clips"
               ]
-            },
-            {
-              "name": "Notifications",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Notifications",
-              "role": "switch",
-              "states": [
-                "checked"
-              ]
-            },
-            {
-              "name": "Meetings open in",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "hasPopup": "listbox",
-              "key": "meetings-trigger",
-              "name": "Meetings open in",
-              "role": "combo-box",
-              "states": [
-                "collapsed"
-              ],
-              "value": "This app"
             }
           ],
           "key": "shot",

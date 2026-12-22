@@ -144,7 +144,10 @@ def vault_show(as_json: Json = False) -> None:
         marker = ctx.vault.marker()
         devices = discovery.list_devices(ctx.vault.root)
         names = {d["device_id"]: d.get("name") or d["device_id"] for d in devices}
-        primary = ctx.settings()["flows.primary_device"]
+        values = ctx.settings()
+        primary = values["flows.primary_device"]
+        from .platform import hotkey
+
         data = {
             "name": marker.name,
             "path": str(ctx.vault.root),
@@ -153,7 +156,12 @@ def vault_show(as_json: Json = False) -> None:
             "device": {"device_id": ctx.device.device_id, "name": ctx.device.name,
                        "os": ctx.device.os},
             "primary_device": primary,
-            "devices": [{"device_id": i, "name": n} for i, n in names.items()],
+            "devices": [{"device_id": d["device_id"], "name": names[d["device_id"]],
+                         "os": d.get("os"),
+                         "last_seen": str(d["last_seen"]) if d.get("last_seen") else None}
+                        for d in devices],
+            # What to add to the desktop so the capture key works, where it must be.
+            "hotkey_hint": hotkey.hint(values["hotkey"]),
         }
         response.send(data, [
             f"{marker.name}  {ctx.vault.root}",
@@ -219,7 +227,9 @@ def _check_scope(scope: str | None, required: bool = False) -> None:
 def settings_schema(as_json: Json = False) -> None:
     """Every setting, with its type, default and label."""
     with _responding(as_json) as response:
-        response.send({"schema": settings.schema()}, [
+        # Choices are long lists, so only a program that reads JSON gets them.
+        extra = {"choices": settings.choices()} if response.json else {}
+        response.send({"schema": settings.schema(), **extra}, [
             f"{key}  [{', '.join(rule['x-scopes'])}]  default {_shown(rule['default'])}"
             for key, rule in settings.definitions().items()])
 
@@ -243,6 +253,10 @@ def settings_get(
             values, problems = settings.scope_values(tree, scope)
             sources = dict.fromkeys(values, scope)
         data = {"base_hash": marker.sha, "problems": problems}
+        if scope is None:
+            # What each scope sets by itself, for a window that shows them apart.
+            data["vault_values"] = settings.scope_values(marker.settings, "vault")[0]
+            data["device_values"] = settings.scope_values(ctx.device.settings, "device")[0]
         if key is None:
             data |= {"values": values, "sources": sources}
             lines = [f"{k} = {_shown(v)}  ({sources[k]})" for k, v in values.items()]
@@ -275,13 +289,14 @@ def _change_vault(ctx: Ctx, change, base_hash: str | None) -> None:
 
 
 def _change_settings(response: _Response, scope: str | None, key: str, change,
-                     base_hash: str | None) -> list[str]:
+                     base_hash: str | None) -> tuple[Ctx, list[str]]:
+    """Make one change; returns the context and what to warn about."""
     _check_scope(scope, required=True)
     ctx = response.open()
     if scope == "vault":
         _change_vault(ctx, change, base_hash)
         if settings.lookup(ctx.device.settings, key, None) is not None:
-            return [f"this device overrides {key}, so the change does not apply here"]
+            return ctx, [f"this device overrides {key}, so the change does not apply here"]
     else:
         if base_hash:
             raise DtError("bad_scope", "--base-hash only applies to --scope vault")
@@ -297,7 +312,18 @@ def _change_settings(response: _Response, scope: str | None, key: str, change,
             from . import backup
 
             backup.publish_mode(response.open())
-    return []
+        if key == "launch_at_login":
+            return ctx, _apply_login(response.open())
+    return ctx, []
+
+
+def _apply_login(ctx: Ctx) -> list[str]:
+    """Add or remove the sign-in entry of an installed app at once."""
+    from .platform import app_install
+
+    if app_install.set_login(ctx.settings()["launch_at_login"]):
+        return []
+    return ["the app is not installed here yet; this applies when it is"]
 
 
 BaseHash = Annotated[Optional[str], typer.Option(
@@ -320,8 +346,10 @@ def settings_set(
             settings.change(tree, scope, key, parsed)
             return True
 
-        warnings = _change_settings(response, scope, key, change, base_hash)
-        response.send({"scope": scope, "key": key, "value": parsed, "warnings": warnings},
+        ctx, warnings = _change_settings(response, scope, key, change, base_hash)
+        response.send({"scope": scope, "key": key, "value": parsed, "warnings": warnings,
+                       # Lets the next change check against what this one wrote.
+                       "base_hash": ctx.vault.marker().sha},
                       [f"{key} = {_shown(parsed)}  ({scope})"]
                       + [f"warning: {w}" for w in warnings])
 
@@ -341,9 +369,10 @@ def settings_unset(
             removed[:] = [settings.unset(tree, scope, key)]
             return removed[0]
 
-        _change_settings(response, scope, key, change, base_hash)
+        ctx, warnings = _change_settings(response, scope, key, change, base_hash)
         was = bool(removed and removed[0])
-        response.send({"scope": scope, "key": key, "removed": was},
+        response.send({"scope": scope, "key": key, "removed": was, "warnings": warnings,
+                       "base_hash": ctx.vault.marker().sha},
                       [f"{key} removed from {scope}" if was else f"{key} was not set"])
 
 
@@ -754,13 +783,18 @@ def clipboard_text(as_json: Json = False) -> None:
 def app_install_command(
     binary: Annotated[Optional[Path], typer.Option(
         help="An app already built; default: build this checkout with cargo.")] = None,
-    login: Annotated[bool, typer.Option(help="Start the app when you sign in.")] = True,
+    login: Annotated[Optional[bool], typer.Option(
+        help="Start the app when you sign in; default: the launch_at_login setting.")] = None,
     as_json: Json = False,
 ) -> None:
     """Build and install the app for this user."""
     from .platform import app_install
 
     with _responding(as_json) as response:
+        if login is None:
+            config = device_config.load()
+            chosen = config and settings.lookup(config["settings"], "launch_at_login", None)
+            login = chosen is not False
         result = app_install.install(binary=binary, login=login)
         response.send(result, [f"Installed {result['version']} at {result['app']}"]
                       + [f"  {path}" for path in result["files"]]
@@ -916,6 +950,8 @@ def status(as_json: Json = False) -> None:
         data["api_version"] = ipc.API_VERSION
         data["backup"] = backup.state(ctx)
         data["fallback_ran"] = device_state.load(ctx, "headless").get("at")
+        holiday = ctx.calendar().next_holiday()
+        data["next_holiday"] = holiday and {"date": holiday[0].isoformat(), "name": holiday[1]}
         response.send(data, _status_lines(data))
 
 
@@ -939,6 +975,14 @@ def _status_lines(data: dict) -> list[str]:
     if saved["last_error"]:
         lines.append(f"backup problem: {saved['last_error']}")
     return lines + [f"warning: {w}" for w in data["warnings"]]
+
+
+@app.command("conflicts")
+def conflicts(as_json: Json = False) -> None:
+    """Copies that sync made of notes it could not merge. dt never touches them."""
+    with _responding(as_json) as response:
+        found = vault.conflict_files(response.open())
+        response.send({"conflicts": found}, found or ["No conflict copies."])
 
 
 @app.command("backup")

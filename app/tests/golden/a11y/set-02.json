@@ -24,9 +24,11 @@
                       "children": [
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-0",
                           "name": "General",
                           "role": "list-item",
                           "states": [
@@ -35,9 +37,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-1",
                           "name": "Check-ins",
                           "role": "list-item",
                           "states": [
@@ -46,9 +50,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-2",
                           "name": "Calendar",
                           "role": "list-item",
                           "states": [
@@ -57,9 +63,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-3",
                           "name": "Flows",
                           "role": "list-item",
                           "states": [
@@ -68,9 +76,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-4",
                           "name": "AI",
                           "role": "list-item",
                           "states": [
@@ -79,9 +89,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-5",
                           "name": "Agents",
                           "role": "list-item",
                           "states": [
@@ -90,9 +102,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-6",
                           "name": "Tags",
                           "role": "list-item",
                           "states": [
@@ -101,9 +115,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-7",
                           "name": "Backup & Sync",
                           "role": "list-item",
                           "states": [
@@ -112,9 +128,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-8",
                           "name": "Updates",
                           "role": "list-item",
                           "states": [
@@ -143,399 +161,604 @@
               "role": "group"
             },
             {
-              "name": "Schedule",
-              "role": "label"
-            },
-            {
-              "key": "label",
-              "name": "synced",
-              "role": "label"
-            },
-            {
-              "name": "Check-ins",
-              "role": "label"
-            },
-            {
               "actions": [
-                "focus"
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
               ],
-              "name": "Check-ins",
-              "role": "switch",
-              "states": [
-                "checked"
-              ]
-            },
-            {
-              "name": "On",
-              "role": "label"
-            },
-            {
-              "name": "Days",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Mo",
-              "role": "check-box",
-              "states": [
-                "checked"
-              ]
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Tu",
-              "role": "check-box",
-              "states": [
-                "checked"
-              ]
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "We",
-              "role": "check-box",
-              "states": [
-                "checked"
-              ]
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Th",
-              "role": "check-box",
-              "states": [
-                "checked"
-              ]
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Fr",
-              "role": "check-box",
-              "states": [
-                "checked"
-              ]
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Sa",
-              "role": "check-box",
-              "states": [
-                "unchecked"
-              ]
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Su",
-              "role": "check-box",
-              "states": [
-                "unchecked"
-              ]
-            },
-            {
-              "name": "Hours",
-              "role": "label"
-            },
-            {
               "children": [
                 {
                   "actions": [
-                    "click"
+                    "scroll-into-view"
                   ],
-                  "key": "input",
-                  "name": "From",
-                  "role": "text-input",
-                  "selection": [
-                    1,
-                    5,
-                    1,
-                    5
+                  "name": "Schedule",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
                   ],
+                  "key": "label",
+                  "name": "synced",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Check-ins",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Check-ins",
+                  "role": "switch",
                   "states": [
-                    "read-only"
-                  ],
-                  "value": "09:00"
-                }
-              ],
-              "key": "value",
-              "role": "group"
-            },
-            {
-              "name": "to",
-              "role": "label"
-            },
-            {
-              "children": [
+                    "checked"
+                  ]
+                },
                 {
                   "actions": [
-                    "click"
+                    "scroll-into-view"
                   ],
-                  "key": "input",
-                  "name": "To",
-                  "role": "text-input",
-                  "selection": [
-                    1,
-                    5,
-                    1,
-                    5
+                  "name": "On",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
                   ],
+                  "name": "Days",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Mo",
+                  "role": "check-box",
                   "states": [
-                    "read-only"
-                  ],
-                  "value": "17:00"
-                }
-              ],
-              "key": "value",
-              "role": "group"
-            },
-            {
-              "name": "Every",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "hasPopup": "listbox",
-              "key": "every-trigger",
-              "name": "Every",
-              "role": "combo-box",
-              "states": [
-                "collapsed"
-              ],
-              "value": "60 min"
-            },
-            {
-              "name": "Plan prompt",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Plan prompt",
-              "role": "switch",
-              "states": [
-                "checked"
-              ]
-            },
-            {
-              "name": "at",
-              "role": "label"
-            },
-            {
-              "children": [
+                    "checked"
+                  ]
+                },
                 {
                   "actions": [
-                    "click"
+                    "click",
+                    "focus",
+                    "scroll-into-view"
                   ],
-                  "key": "input",
+                  "name": "Tu",
+                  "role": "check-box",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "We",
+                  "role": "check-box",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Th",
+                  "role": "check-box",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Fr",
+                  "role": "check-box",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Sa",
+                  "role": "check-box",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Su",
+                  "role": "check-box",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Hours",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "click",
+                            "focus",
+                            "set-value",
+                            "replace-selected-text",
+                            "set-text-selection",
+                            "scroll-into-view"
+                          ],
+                          "key": "input",
+                          "name": "From",
+                          "role": "text-input",
+                          "selection": [
+                            1,
+                            5,
+                            1,
+                            5
+                          ],
+                          "value": "09:00"
+                        }
+                      ],
+                      "key": "value",
+                      "role": "group"
+                    }
+                  ],
+                  "key": "settings-field-checkins.start",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "to",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "click",
+                            "focus",
+                            "set-value",
+                            "replace-selected-text",
+                            "set-text-selection",
+                            "scroll-into-view"
+                          ],
+                          "key": "input",
+                          "name": "To",
+                          "role": "text-input",
+                          "selection": [
+                            1,
+                            5,
+                            1,
+                            5
+                          ],
+                          "value": "17:00"
+                        }
+                      ],
+                      "key": "value",
+                      "role": "group"
+                    }
+                  ],
+                  "key": "settings-field-checkins.end",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Every",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "hasPopup": "listbox",
+                  "key": "every-trigger",
+                  "name": "Every",
+                  "role": "combo-box",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "value": "60 min"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
                   "name": "Plan prompt",
-                  "role": "text-input",
-                  "selection": [
-                    1,
-                    5,
-                    1,
-                    5
-                  ],
-                  "states": [
-                    "read-only"
-                  ],
-                  "value": "09:00"
-                }
-              ],
-              "key": "value",
-              "role": "group"
-            },
-            {
-              "name": "Wrap-up prompt",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Wrap-up prompt",
-              "role": "switch",
-              "states": [
-                "checked"
-              ]
-            },
-            {
-              "name": "at",
-              "role": "label"
-            },
-            {
-              "children": [
+                  "role": "label"
+                },
                 {
                   "actions": [
-                    "click"
+                    "click",
+                    "focus",
+                    "scroll-into-view"
                   ],
-                  "key": "input",
+                  "name": "Plan prompt",
+                  "role": "switch",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "at",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "click",
+                            "focus",
+                            "set-value",
+                            "replace-selected-text",
+                            "set-text-selection",
+                            "scroll-into-view"
+                          ],
+                          "key": "input",
+                          "name": "Plan prompt",
+                          "role": "text-input",
+                          "selection": [
+                            1,
+                            5,
+                            1,
+                            5
+                          ],
+                          "value": "09:00"
+                        }
+                      ],
+                      "key": "value",
+                      "role": "group"
+                    }
+                  ],
+                  "key": "settings-field-checkins.plan_prompt.at",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
                   "name": "Wrap-up prompt",
-                  "role": "text-input",
-                  "selection": [
-                    1,
-                    5,
-                    1,
-                    5
-                  ],
-                  "states": [
-                    "read-only"
-                  ],
-                  "value": "17:00"
-                }
-              ],
-              "key": "value",
-              "role": "group"
-            },
-            {
-              "name": "Skip if logged",
-              "role": "label"
-            },
-            {
-              "children": [
+                  "role": "label"
+                },
                 {
                   "actions": [
-                    "click"
+                    "click",
+                    "focus",
+                    "scroll-into-view"
                   ],
-                  "key": "input",
+                  "name": "Wrap-up prompt",
+                  "role": "switch",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "at",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "click",
+                            "focus",
+                            "set-value",
+                            "replace-selected-text",
+                            "set-text-selection",
+                            "scroll-into-view"
+                          ],
+                          "key": "input",
+                          "name": "Wrap-up prompt",
+                          "role": "text-input",
+                          "selection": [
+                            1,
+                            5,
+                            1,
+                            5
+                          ],
+                          "value": "17:00"
+                        }
+                      ],
+                      "key": "value",
+                      "role": "group"
+                    }
+                  ],
+                  "key": "settings-field-checkins.wrapup_prompt.at",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
                   "name": "Skip if logged",
-                  "role": "text-input",
-                  "selection": [
-                    1,
-                    2,
-                    1,
-                    2
-                  ],
-                  "states": [
-                    "read-only"
-                  ],
-                  "value": "30"
-                }
-              ],
-              "key": "value",
-              "role": "group"
-            },
-            {
-              "name": "min ago or less",
-              "role": "label"
-            },
-            {
-              "name": "Stop after wrap-up",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Stop after wrap-up",
-              "role": "switch",
-              "states": [
-                "checked"
-              ]
-            },
-            {
-              "name": "Close prompt after",
-              "role": "label"
-            },
-            {
-              "children": [
+                  "role": "label"
+                },
                 {
                   "actions": [
-                    "click"
+                    "scroll-into-view"
                   ],
-                  "key": "input",
-                  "name": "Close prompt after",
-                  "role": "text-input",
-                  "selection": [
-                    1,
-                    3,
-                    1,
-                    3
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "click",
+                            "focus",
+                            "set-value",
+                            "replace-selected-text",
+                            "set-text-selection",
+                            "scroll-into-view"
+                          ],
+                          "key": "input",
+                          "name": "Skip if logged",
+                          "role": "text-input",
+                          "selection": [
+                            1,
+                            2,
+                            1,
+                            2
+                          ],
+                          "value": "30"
+                        }
+                      ],
+                      "key": "value",
+                      "role": "group"
+                    }
                   ],
+                  "key": "settings-field-checkins.skip_if_logged_within_minutes",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "min ago or less",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Stop after wrap-up",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Stop after wrap-up",
+                  "role": "switch",
                   "states": [
-                    "read-only"
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
                   ],
-                  "value": "120"
+                  "name": "Close prompt after",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "click",
+                            "focus",
+                            "set-value",
+                            "replace-selected-text",
+                            "set-text-selection",
+                            "scroll-into-view"
+                          ],
+                          "key": "input",
+                          "name": "Close prompt after",
+                          "role": "text-input",
+                          "selection": [
+                            1,
+                            3,
+                            1,
+                            3
+                          ],
+                          "value": "120"
+                        }
+                      ],
+                      "key": "value",
+                      "role": "group"
+                    }
+                  ],
+                  "key": "settings-field-checkins.auto_dismiss_seconds",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "s",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "On this device",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "key": "label",
+                  "name": "this device",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Check-ins here",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Check-ins here",
+                  "role": "switch",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Skip when idle",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Skip when idle",
+                  "role": "switch",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "more than 10 min",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Pause",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "1 hour",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Today",
+                  "role": "button"
                 }
               ],
-              "key": "value",
-              "role": "group"
-            },
-            {
-              "name": "s",
-              "role": "label"
-            },
-            {
-              "name": "On this device",
-              "role": "label"
-            },
-            {
-              "key": "label",
-              "name": "this device",
-              "role": "label"
-            },
-            {
-              "name": "Check-ins here",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
+              "key": "settings-content-1",
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
               ],
-              "name": "Check-ins here",
-              "role": "switch",
               "states": [
-                "checked"
+                "clips"
               ]
-            },
-            {
-              "name": "Skip when idle",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Skip when idle",
-              "role": "switch",
-              "states": [
-                "checked"
-              ]
-            },
-            {
-              "name": "more than 10 min",
-              "role": "label"
-            },
-            {
-              "name": "Pause",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "1 hour",
-              "role": "button"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Today",
-              "role": "button"
             }
           ],
           "key": "shot",

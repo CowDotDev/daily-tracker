@@ -130,11 +130,13 @@ def _prepare(root: Path) -> None:
                       "check out a branch, then back up again")
 
 
-def _commit(ctx: Ctx) -> bool:
+def _commit(ctx: Ctx) -> int:
+    """How many files went into the commit; 0 if there was nothing to commit."""
     root = ctx.vault.root
     _git(root, "add", "--all")
-    if _git(root, "diff", "--cached", "--quiet", check=False).returncode == 0:
-        return False
+    staged = _git(root, "diff", "--cached", "--name-only", "-z").stdout
+    if not staged:
+        return 0
     options = ["-c", "commit.gpgsign=false"]  # signing may ask for a passphrase
     for key, fallback in (("user.name", "daily-tracker"),
                           ("user.email", "daily-tracker@localhost")):
@@ -142,7 +144,7 @@ def _commit(ctx: Ctx) -> bool:
             options += ["-c", f"{key}={fallback}"]
     stamp = ctx.calendar().now().strftime("%Y-%m-%d %H:%M")
     _git(root, *options, "commit", "--quiet", "-m", f"backup {stamp} ({ctx.device.device_id})")
-    return True
+    return staged.count("\0")
 
 
 def _push(root: Path) -> None:
@@ -182,8 +184,11 @@ def last_success(ctx: Ctx) -> dt.datetime | None:
 
 def state(ctx: Ctx) -> dict:
     found = device_state.load(ctx, "backup")
+    other = pusher_ahead_of_us(ctx)
     return {"mode": ctx.settings()["backup.mode"], "last_success": found.get("succeeded"),
-            "last_error": found.get("error")}
+            "last_error": found.get("error"), "files": found.get("files"),
+            # Set when git-remote is not open to this device, and why.
+            "other_pusher": other and (other.get("name") or other["device_id"])}
 
 
 def _remember(ctx: Ctx, **values) -> None:
@@ -213,7 +218,8 @@ def run(ctx: Ctx) -> dict:
             # No dt write may land in the middle of the snapshot.
             with fs.locked(ctx.state_dir / "vault.lock"):
                 _prepare(root)
-                result["committed"] = _commit(ctx)
+                files = _commit(ctx)
+                result["committed"] = bool(files)
             if mode == "git-remote":
                 refuse_second_pusher(ctx)
                 _push(root)
@@ -221,5 +227,5 @@ def run(ctx: Ctx) -> dict:
     except DtError as error:
         _remember(ctx, error=error.message)
         raise
-    _remember(ctx, succeeded=ctx.calendar().now().isoformat(timespec="seconds"))
+    _remember(ctx, succeeded=ctx.calendar().now().isoformat(timespec="seconds"), files=files)
     return result

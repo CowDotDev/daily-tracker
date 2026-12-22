@@ -179,6 +179,8 @@ pub enum Event {
     ClearDraft,
     ReadClipboard,
     OpenNote(String),
+    /// `Mod+,`.
+    Settings,
 }
 
 pub struct Capture {
@@ -447,6 +449,10 @@ impl Capture {
             Key::Escape if self.list_open() => false,
             Key::Escape => {
                 self.ask(Event::Close);
+                true
+            }
+            _ if mods.cmd && !mods.shift && event.is_command(',') => {
+                self.ask(Event::Settings);
                 true
             }
             Key::Enter if mods.cmd => {

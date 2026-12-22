@@ -24,9 +24,11 @@
                       "children": [
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-0",
                           "name": "General",
                           "role": "list-item",
                           "states": [
@@ -35,9 +37,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-1",
                           "name": "Check-ins",
                           "role": "list-item",
                           "states": [
@@ -46,9 +50,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-2",
                           "name": "Calendar",
                           "role": "list-item",
                           "states": [
@@ -57,9 +63,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-3",
                           "name": "Flows",
                           "role": "list-item",
                           "states": [
@@ -68,9 +76,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-4",
                           "name": "AI",
                           "role": "list-item",
                           "states": [
@@ -79,9 +89,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-5",
                           "name": "Agents",
                           "role": "list-item",
                           "states": [
@@ -90,9 +102,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-6",
                           "name": "Tags",
                           "role": "list-item",
                           "states": [
@@ -101,9 +115,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-7",
                           "name": "Backup & Sync",
                           "role": "list-item",
                           "states": [
@@ -112,9 +128,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-8",
                           "name": "Updates",
                           "role": "list-item",
                           "states": [
@@ -143,114 +161,188 @@
               "role": "group"
             },
             {
-              "name": "Calendar",
-              "role": "label"
-            },
-            {
-              "key": "label",
-              "name": "synced",
-              "role": "label"
-            },
-            {
-              "name": "Time zone",
-              "role": "label"
-            },
-            {
               "actions": [
-                "focus"
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
               ],
-              "hasPopup": "listbox",
-              "key": "zone-trigger",
-              "name": "Time zone",
-              "role": "combo-box",
+              "children": [
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Calendar",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "key": "label",
+                  "name": "synced",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Time zone",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "hasPopup": "listbox",
+                  "key": "timezone-trigger",
+                  "name": "Time zone",
+                  "role": "combo-box",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "value": "Europe/London"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Holidays",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "hasPopup": "listbox",
+                  "key": "calendar.holidays-trigger",
+                  "name": "Holidays",
+                  "role": "combo-box",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "value": "GB"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "or none",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Saturday holidays",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Observe Saturday holidays on Friday",
+                  "role": "switch",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Observe on Friday",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Extra holidays",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "2026-03-20",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Company day",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Remove 2026-03-20",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "key": "settings-add-calendar.extra_holidays",
+                  "name": "Add date",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Work anyway",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "None.",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "key": "settings-add-calendar.work_anyway",
+                  "name": "Add date",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Next holiday: Fri 3 Apr (Good Friday)",
+                  "role": "label"
+                }
+              ],
+              "key": "settings-content-2",
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
+              ],
               "states": [
-                "collapsed"
-              ],
-              "value": "Europe/London"
-            },
-            {
-              "name": "Holidays",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "hasPopup": "listbox",
-              "key": "holidays-trigger",
-              "name": "Holidays",
-              "role": "combo-box",
-              "states": [
-                "collapsed"
-              ],
-              "value": "GB"
-            },
-            {
-              "name": "or none",
-              "role": "label"
-            },
-            {
-              "name": "Saturday holidays",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Observe Saturday holidays on Friday",
-              "role": "switch",
-              "states": [
-                "unchecked"
+                "clips"
               ]
-            },
-            {
-              "name": "Observe on Friday",
-              "role": "label"
-            },
-            {
-              "name": "Extra holidays",
-              "role": "label"
-            },
-            {
-              "name": "2026-03-20",
-              "role": "label"
-            },
-            {
-              "name": "Company day",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Remove 2026-03-20",
-              "role": "button"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Add date",
-              "role": "button"
-            },
-            {
-              "name": "Work anyway",
-              "role": "label"
-            },
-            {
-              "name": "None.",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Add date",
-              "role": "button"
-            },
-            {
-              "name": "Next holiday: Fri 3 Apr (Good Friday)",
-              "role": "label"
             }
           ],
           "key": "shot",

@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::controller::Msg;
 
-pub const API_VERSION: u64 = 1;
+pub const API_VERSION: u64 = 2;
 const MAX_LINE: u64 = 64 * 1024;
 
 /// Must match `platform/ipc.py`.
@@ -106,13 +106,13 @@ mod tests {
 
     #[test]
     fn requests_are_checked_before_anything_happens() {
-        let (answer, msg) = handle(r#"{"cmd": "open_capture", "api_version": 1, "kind": "todo"}"#);
+        let (answer, msg) = handle(r#"{"cmd": "open_capture", "api_version": 2, "kind": "todo"}"#);
         assert_eq!(answer["ok"], true);
         assert!(matches!(msg, Some(Msg::OpenCapture(Some(kind))) if kind == "todo"));
         for (line, error) in [
-            (r#"{"cmd": "open_capture", "api_version": 2}"#, "api_version"),
-            (r#"{"cmd": "format_disk", "api_version": 1}"#, "unknown_cmd"),
-            (r#"{"cmd": "open_editor", "api_version": 1}"#, "unsupported"),
+            (r#"{"cmd": "open_capture", "api_version": 3}"#, "api_version"),
+            (r#"{"cmd": "format_disk", "api_version": 2}"#, "unknown_cmd"),
+            (r#"{"cmd": "open_editor", "api_version": 2}"#, "unsupported"),
             ("not json", "bad_message"),
         ] {
             let (answer, msg) = handle(line);

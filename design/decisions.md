@@ -2,6 +2,31 @@
 
 Newest first. "Proposed" means drawn but not yet approved.
 
+## 2026-12-21 · Phase 5: where the settings window differs from the screens (approved)
+
+The owner approved S1 to S14 on 2026-12-21, then tried the window on their desktop
+the same day: "feels good". The screens are unchanged, and SET-01 to 04, 09 to 11 and 13 are now drawn by the window's
+own code. The gallery switches on the parts that are not built (holiday names, tag
+suggestions, the update check and rollback), so the render check does not catch S1 to S6.
+AI, Agents and checkout mode (SET-05 to 08, 12) are still drawn by the gallery alone.
+
+| # | In the app | Why |
+|---|---|---|
+| S1 | Updates shows the version, "Updates are not built yet." and a disabled **Check now**. Channel and Tell me / Install automatically are saved, but nothing reads them yet (the owner chose on 2026-12-21 to keep them editable). No rollback. | The updater (§16) is not built. |
+| S2 | No checkout mode (SET-12). | Same. |
+| S3 | AI and Agents say "Not configured". | Phases 6 and 8. |
+| S4 | Flows says the briefings and wrap-ups are not built yet; the switches are saved. | Phases 7 and 9. |
+| S5 | Tags has no suggestions, and **Rebuild tag indexes** is disabled. | Neither is built. |
+| S6 | Extra holidays are dates only, with no name (SET-03 shows "Company day"). | The setting is a list of dates. |
+| S7 | **Show setup** shows the compositor line under the field, with **Copy**. | RUN-05 is part of first run, which is not built. |
+| S8 | **Check-ins here** off stores off for this device; on removes that, so the device follows the vault again. It cannot turn check-ins on here when the vault has them off. | The wireframe does not say. |
+| S9 | While paused, the Pause row shows until when, and **Resume**. | Not drawn. |
+| S10 | An end at or before the start is refused, so moving both later means setting the end first. | Such a window had no slots at all. |
+| S11 | Picking **custom** stores nothing until a time is added. | An empty list means "every N minutes". |
+| S12 | No control for `me.handles`, `capture.*`, `tags.repos`, `tags.patterns`, `tags.keywords`, `llm.*`, `copilot.path`, `harness.*`, `updates.source`, `updates.repo` or `updates.require_attestation`. Use `dt settings`. | No frame draws them; several belong to later phases. |
+| S13 | Enter presses buttons and opens lists, as Space does. In quick capture Enter saves. | A window with nothing to save. |
+| S14 | The window asks a tiling desktop to float it, and its rows narrow if it is tiled. | Not said. |
+
 ## 2026-12-21 · Capture panel: keys and motion (tried on the desktop, approved)
 
 Behaviour the screens cannot show, settled while the owner used the panel.

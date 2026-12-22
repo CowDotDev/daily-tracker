@@ -5,9 +5,11 @@ use std::sync::mpsc::{self, Receiver};
 use daily_tracker_app::capture::{self, Capture};
 use daily_tracker_app::checkin::{self, CheckIn};
 use daily_tracker_app::controller::Msg;
+use daily_tracker_app::settings::{self, Change, Data, Scope, Settings};
 use daily_tracker_app::ui::Ui;
 use daily_tracker_theme::kit;
 use rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime};
+use serde_json::{Value, json};
 
 fn ui() -> Ui {
     Ui { k: kit(false), mac: false, layer: Vec::new(), compact: true }
@@ -239,4 +241,245 @@ fn a_saved_entry_is_not_saved_again() {
     assert_eq!((rt.state.kind().name.as_str(), rt.state.text.text.as_str()), ("todo", ""));
     press(&mut rt, Key::Enter, Mods::default());
     assert_eq!(saves(&rx), []);
+}
+
+fn settings_view(s: &Settings, cx: &mut Cx<Settings>) -> El {
+    let mut ui = ui();
+    ui.compact = false;
+    let content = settings::body(&mut ui, s, cx);
+    rune_kit::root(content, ui.layer)
+}
+
+/// The settings window on `tab` of a fresh vault, with the focus in the sidebar.
+fn settings_on(tab: usize) -> (Runtime<Settings>, Receiver<Msg>) {
+    let (tx, rx) = mpsc::channel();
+    let schema: Value =
+        serde_json::from_str(include_str!("../../src/daily_tracker/settings/schema.json")).expect("the schema");
+    let mut state = Settings::connected(tx);
+    state.load(Data {
+        schema: schema["properties"].clone(),
+        vault: json!({}),
+        device: json!({}),
+        info: json!({"name": "Sample"}),
+        ..Data::default()
+    });
+    state.tab = tab;
+    let mut rt = Runtime::new(state, settings_view, daily_tracker_theme::window::SETTINGS, Env::new(false, 1.0));
+    draw(&mut rt);
+    focus(&mut rt, &settings::tab_key(tab));
+    (rt, rx)
+}
+
+fn focus<S: 'static>(rt: &mut Runtime<S>, key: &str) {
+    let key = key.to_owned();
+    rt.update(move |_, tx| tx.focus(key, true));
+    draw(rt);
+}
+
+fn asked(rx: &Receiver<Msg>) -> Vec<settings::Event> {
+    rx.try_iter()
+        .filter_map(|msg| match msg {
+            Msg::Settings(event) => Some(event),
+            _ => None,
+        })
+        .collect()
+}
+
+fn vault(key: &str, value: Value) -> settings::Event {
+    settings::Event::Change(Change { scope: Scope::Vault, key: key.into(), value: Some(value) })
+}
+
+/// Replaces what the focused field holds.
+fn retype(rt: &mut Runtime<Settings>, text: &str) {
+    press(rt, Key::Command('a'), Mods { cmd: true, ..Mods::default() });
+    type_text(rt, text);
+}
+
+#[test]
+fn arrows_move_between_settings_tabs_and_escape_closes() {
+    let (mut rt, rx) = settings_on(0);
+    press(&mut rt, Key::Down, Mods::default());
+    assert_eq!(rt.state.tab, 1);
+    press(&mut rt, Key::Down, Mods::default());
+    assert_eq!(rt.state.tab, 2);
+    press(&mut rt, Key::Up, Mods::default());
+    assert_eq!(rt.state.tab, 1);
+    assert_eq!(asked(&rx), []);
+    press(&mut rt, Key::Escape, Mods::default());
+    assert_eq!(asked(&rx), [settings::Event::Close]);
+}
+
+#[test]
+fn tab_reaches_the_first_control_and_space_uses_it() {
+    let (mut rt, rx) = settings_on(1);
+    press(&mut rt, Key::Tab, Mods::default());
+    press(&mut rt, Key::Text(" ".into()), Mods::default());
+    assert_eq!(asked(&rx), [vault("checkins.enabled", json!(true))]);
+}
+
+#[test]
+fn a_field_is_sent_by_enter_and_by_leaving_it() {
+    let (mut rt, rx) = settings_on(1);
+    focus(&mut rt, "settings-field-checkins.start");
+    retype(&mut rt, "10:00");
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [vault("checkins.start", json!("10:00"))]);
+
+    focus(&mut rt, "settings-field-checkins.end");
+    retype(&mut rt, "18:30");
+    press(&mut rt, Key::Tab, Mods::default());
+    assert_eq!(asked(&rx), [vault("checkins.end", json!("18:30"))]);
+
+    focus(&mut rt, "settings-field-checkins.auto_dismiss_seconds");
+    retype(&mut rt, "90");
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [vault("checkins.auto_dismiss_seconds", json!(90))]);
+}
+
+#[test]
+fn escape_puts_a_field_back_before_it_closes() {
+    let (mut rt, rx) = settings_on(1);
+    focus(&mut rt, "settings-field-checkins.start");
+    retype(&mut rt, "11");
+    press(&mut rt, Key::Escape, Mods::default());
+    assert_eq!(asked(&rx), []);
+    assert_eq!(rt.state.edits["checkins.start"].text, "09:00");
+    press(&mut rt, Key::Escape, Mods::default());
+    assert_eq!(asked(&rx), [settings::Event::Close]);
+}
+
+#[test]
+fn a_date_is_added_from_the_keyboard() {
+    let (mut rt, rx) = settings_on(2);
+    rt.state.adding = Some("calendar.extra_holidays".into());
+    rt.update(|_, _| {});
+    draw(&mut rt);
+    focus(&mut rt, "settings-field-add:calendar.extra_holidays");
+    type_text(&mut rt, "2026-03-20");
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [vault("calendar.extra_holidays", json!(["2026-03-20"]))]);
+}
+
+#[test]
+fn a_focused_field_takes_what_another_device_wrote() {
+    let (mut rt, rx) = settings_on(1);
+    focus(&mut rt, "settings-field-checkins.start");
+    let mut data = rt.state.data.clone().expect("loaded");
+    data.vault = json!({"checkins.start": "08:15"});
+    rt.update(move |s, _| s.load(data));
+    draw(&mut rt);
+    // Leaving it must not send the old time back.
+    press(&mut rt, Key::Tab, Mods::default());
+    assert_eq!(asked(&rx), []);
+    assert_eq!(rt.state.value(Scope::Vault, "checkins.start"), json!("08:15"));
+}
+
+#[test]
+fn escape_clears_a_typed_tag_before_it_closes() {
+    let (mut rt, rx) = settings_on(6);
+    focus(&mut rt, "settings-field-add:tags.vocabulary");
+    type_text(&mut rt, "ci");
+    press(&mut rt, Key::Escape, Mods::default());
+    assert_eq!(asked(&rx), []);
+    press(&mut rt, Key::Escape, Mods::default());
+    assert_eq!(asked(&rx), [settings::Event::Close]);
+}
+
+#[test]
+fn a_field_keeps_the_keyboard_after_enter_and_after_a_reload() {
+    let (mut rt, rx) = settings_on(1);
+    focus(&mut rt, "settings-field-checkins.start");
+    retype(&mut rt, "10:00");
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [vault("checkins.start", json!("10:00"))]);
+
+    let mut data = rt.state.data.clone().expect("loaded");
+    data.vault = json!({"checkins.start": "10:00"});
+    rt.update(move |s, _| s.load(data));
+    draw(&mut rt);
+    retype(&mut rt, "11:00");
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [vault("checkins.start", json!("11:00"))]);
+}
+
+#[test]
+fn several_tags_are_added_one_after_another() {
+    let (mut rt, rx) = settings_on(6);
+    focus(&mut rt, "settings-field-add:tags.vocabulary");
+    type_text(&mut rt, "ci");
+    press(&mut rt, Key::Enter, Mods::default());
+    type_text(&mut rt, "release");
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(
+        asked(&rx),
+        [vault("tags.vocabulary", json!(["ci"])), vault("tags.vocabulary", json!(["ci", "release"]))]
+    );
+}
+
+#[test]
+fn a_list_is_picked_from_the_keyboard() {
+    for open in [Key::Enter, Key::Down, Key::Text(" ".into())] {
+        let (mut rt, rx) = settings_on(1);
+        // The sidebar, then the switch, seven days, From and To come first.
+        for _ in 0..11 {
+            press(&mut rt, Key::Tab, Mods::default());
+        }
+        press(&mut rt, open, Mods::default());
+        press(&mut rt, Key::Up, Mods::default());
+        press(&mut rt, Key::Enter, Mods::default());
+        assert_eq!(asked(&rx), [vault("checkins.every_minutes", json!(30))]);
+    }
+}
+
+#[test]
+fn the_add_button_opens_its_field_from_the_keyboard() {
+    for press_it in [Key::Enter, Key::Text(" ".into())] {
+        let (mut rt, rx) = settings_on(2);
+        // The sidebar, then the time zone, the holidays and the Saturday switch.
+        for _ in 0..4 {
+            press(&mut rt, Key::Tab, Mods::default());
+        }
+        press(&mut rt, press_it.clone(), Mods::default());
+        assert_eq!(rt.state.adding.as_deref(), Some("calendar.extra_holidays"), "{press_it:?}");
+        type_text(&mut rt, "2026-12-24");
+        press(&mut rt, Key::Enter, Mods::default());
+        assert_eq!(asked(&rx), [vault("calendar.extra_holidays", json!(["2026-12-24"]))], "{press_it:?}");
+        press(&mut rt, Key::Escape, Mods::default());
+        assert_eq!(rt.state.adding, None);
+        press(&mut rt, press_it, Mods::default());
+        assert_eq!(rt.state.adding.as_deref(), Some("calendar.extra_holidays"), "Esc went back to the button");
+    }
+}
+
+#[test]
+fn a_backup_in_progress_keeps_the_keyboard_and_is_not_started_twice() {
+    let (mut rt, rx) = settings_on(7);
+    press(&mut rt, Key::Tab, Mods::default());
+    press(&mut rt, Key::Tab, Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [settings::Event::BackupNow]);
+    rt.update(|s, _| s.backing_up = false);
+    draw(&mut rt);
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [settings::Event::BackupNow]);
+}
+
+#[test]
+fn custom_times_are_added_from_the_keyboard() {
+    let (mut rt, rx) = settings_on(1);
+    for _ in 0..11 {
+        press(&mut rt, Key::Tab, Mods::default());
+    }
+    // "custom" is the last in the list.
+    press(&mut rt, Key::Enter, Mods::default());
+    press(&mut rt, Key::End, Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    assert!(rt.state.custom);
+    assert_eq!(asked(&rx), [], "nothing is stored until a time is added");
+    press(&mut rt, Key::Tab, Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    type_text(&mut rt, "13:30");
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [vault("checkins.times", json!(["13:30"]))]);
 }

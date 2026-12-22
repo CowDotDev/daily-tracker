@@ -24,9 +24,11 @@
                       "children": [
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-0",
                           "name": "General",
                           "role": "list-item",
                           "states": [
@@ -35,9 +37,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-1",
                           "name": "Check-ins",
                           "role": "list-item",
                           "states": [
@@ -46,9 +50,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-2",
                           "name": "Calendar",
                           "role": "list-item",
                           "states": [
@@ -57,9 +63,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-3",
                           "name": "Flows",
                           "role": "list-item",
                           "states": [
@@ -68,9 +76,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-4",
                           "name": "AI",
                           "role": "list-item",
                           "states": [
@@ -79,9 +89,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-5",
                           "name": "Agents",
                           "role": "list-item",
                           "states": [
@@ -90,9 +102,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-6",
                           "name": "Tags",
                           "role": "list-item",
                           "states": [
@@ -101,9 +115,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-7",
                           "name": "Backup & Sync",
                           "role": "list-item",
                           "states": [
@@ -112,9 +128,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-8",
                           "name": "Updates",
                           "role": "list-item",
                           "states": [
@@ -143,71 +161,120 @@
               "role": "group"
             },
             {
-              "name": "Version",
-              "role": "label"
-            },
-            {
-              "key": "label",
-              "name": "this device",
-              "role": "label"
-            },
-            {
-              "name": "0.4.2 · from checkout ~/code/daily-tracker",
-              "role": "label"
-            },
-            {
-              "name": "3 new commits on main",
-              "role": "label"
-            },
-            {
               "actions": [
-                "focus"
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
               ],
-              "name": "Check now",
-              "role": "button"
-            },
-            {
-              "name": "Update",
-              "role": "button",
-              "states": [
-                "disabled"
-              ]
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "View log",
-              "role": "button"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Reload from checkout",
-              "role": "button"
-            },
-            {
               "children": [
                 {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Version",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "key": "label",
+                  "name": "this device",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "0.4.2 · from checkout ~/code/daily-tracker",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "3 new commits on main",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Check now",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Update",
+                  "role": "button",
+                  "states": [
+                    "disabled"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "View log",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Reload from checkout",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
                   "children": [
                     {
-                      "key": "title",
-                      "name": "Uncommitted changes",
-                      "role": "label"
-                    },
-                    {
-                      "key": "description",
-                      "name": "Update is off until the tree is clean.",
-                      "role": "label"
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "key": "title",
+                          "name": "Uncommitted changes",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "key": "description",
+                          "name": "Update is off until the tree is clean.",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "body",
+                      "role": "group"
                     }
                   ],
-                  "key": "body",
-                  "role": "group"
+                  "name": "Uncommitted changes",
+                  "role": "note"
                 }
               ],
-              "name": "Uncommitted changes",
-              "role": "note"
+              "key": "settings-content-8",
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "states": [
+                "clips"
+              ]
             }
           ],
           "key": "shot",

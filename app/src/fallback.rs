@@ -58,7 +58,7 @@ pub fn page(ui: &mut Ui, s: &Fallback, live: bool) -> El {
             1 => "1 entry".into(),
             n => format!("{n} entries"),
         }),
-        later(ui, "Settings", Press::Neutral),
+        action(ui, "Settings", Press::Neutral, Some("settings")),
     );
     ui.page(Some(ui.muted("No system tray found, so here is a window.")), body, Some(footer))
 }

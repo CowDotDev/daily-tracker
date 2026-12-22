@@ -99,10 +99,48 @@ def validate(key: str, value) -> None:
     error = next(iter(validator.iter_errors(value)), None)
     if error:
         where = "".join(f"[{part!r}]" for part in error.absolute_path)
-        expected = definitions()[key]["description"]
-        if error.validator == "enum":
-            expected += f" Allowed: {', '.join(map(str, error.validator_value))}."
-        raise DtError("bad_value", f"{key}{where}: invalid value. {expected}")
+        rule = definitions()[key]
+        raise DtError("bad_value", f"{key}{where}: invalid value. {_expected(rule, error)}")
+
+
+def _expected(rule: dict, error) -> str:
+    """What to say about a refused value. The app shows this under the field."""
+    if error.validator == "pattern" and rule.get("x-widget") in ("time", "list") \
+            and "[0-5][0-9]" in str(error.validator_value):
+        return "Use a time such as 09:00."
+    if error.validator == "format" and error.validator_value == "iso-date":
+        return "Use a date such as 2026-03-20."
+    if error.validator == "type" and error.validator_value in ("integer", "number"):
+        return "Use a whole number." if error.validator_value == "integer" else "Use a number."
+    if error.validator in ("minimum", "maximum"):
+        low, high = error.schema.get("minimum"), error.schema.get("maximum")
+        return f"Use a number from {low} to {high}." if high is not None \
+            else f"Use {low} or more."
+    expected = rule["description"]
+    if error.validator == "enum":
+        expected += f" Allowed: {', '.join(map(str, error.validator_value))}."
+    return expected
+
+
+def choices() -> dict:
+    """What can be picked where the schema only names a format."""
+    import holidays
+    from zoneinfo import available_timezones
+
+    zones = sorted(z for z in available_timezones() if "/" in z or z == "UTC")
+    return {"timezone": zones,
+            "calendar.holidays": ["none", *sorted(holidays.list_supported_countries())]}
+
+
+def _check_window(tree, key: str, value) -> None:
+    """The check-in window has to run forwards within a day."""
+    if key not in ("checkins.start", "checkins.end"):
+        return
+    other = "checkins.end" if key == "checkins.start" else "checkins.start"
+    held = lookup(tree, other, definitions()[other]["default"])
+    start, end = (value, held) if key == "checkins.start" else (held, value)
+    if isinstance(held, str) and end <= start:
+        raise DtError("bad_value", f"{key}: invalid value. End must be after start.")
 
 
 def parse_value(key: str, text: str):
@@ -220,6 +258,8 @@ def change(tree, scope: str, key: str, value) -> None:
         validate(base, whole)
     else:
         validate(base, value)
+    if scope == "vault":
+        _check_window(tree, base, value)
     put(tree, key.split("."), value)
 
 

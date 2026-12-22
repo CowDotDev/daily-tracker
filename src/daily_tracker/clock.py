@@ -106,6 +106,21 @@ class VaultCalendar:
             return True
         return day.weekday() in self.days and not self.is_holiday(day)
 
+    def next_holiday(self) -> tuple[dt.date, str | None] | None:
+        """The next working day after today lost to a holiday, and what it is called."""
+        for ahead in range(1, 371):
+            day = self.today() + dt.timedelta(days=ahead)
+            if day.weekday() not in self.days or day in self.work_anyway \
+                    or not self.is_holiday(day):
+                continue
+            name = None
+            if day not in self.extra_holidays:
+                observed, actual = self._holiday_tables()
+                saturday = day + dt.timedelta(days=1)
+                name = observed.get(day) or actual.get(day) or actual.get(saturday)
+            return day, name
+        return None
+
     def last_workday(self, before: dt.date | None = None) -> dt.date | None:
         day = before or self.today()
         for _ in range(_LOOKBACK_DAYS):

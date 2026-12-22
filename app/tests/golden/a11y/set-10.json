@@ -24,9 +24,11 @@
                       "children": [
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-0",
                           "name": "General",
                           "role": "list-item",
                           "states": [
@@ -35,9 +37,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-1",
                           "name": "Check-ins",
                           "role": "list-item",
                           "states": [
@@ -46,9 +50,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-2",
                           "name": "Calendar",
                           "role": "list-item",
                           "states": [
@@ -57,9 +63,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-3",
                           "name": "Flows",
                           "role": "list-item",
                           "states": [
@@ -68,9 +76,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-4",
                           "name": "AI",
                           "role": "list-item",
                           "states": [
@@ -79,9 +89,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-5",
                           "name": "Agents",
                           "role": "list-item",
                           "states": [
@@ -90,9 +102,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-6",
                           "name": "Tags",
                           "role": "list-item",
                           "states": [
@@ -101,9 +115,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-7",
                           "name": "Backup & Sync",
                           "role": "list-item",
                           "states": [
@@ -112,9 +128,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-8",
                           "name": "Updates",
                           "role": "list-item",
                           "states": [
@@ -143,71 +161,123 @@
               "role": "group"
             },
             {
-              "name": "Backup",
-              "role": "label"
-            },
-            {
-              "key": "label",
-              "name": "this device",
-              "role": "label"
-            },
-            {
-              "name": "Mode",
-              "role": "label"
-            },
-            {
               "actions": [
-                "focus"
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
               ],
-              "hasPopup": "listbox",
-              "key": "backup-trigger",
-              "name": "Mode",
-              "role": "combo-box",
+              "children": [
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Backup",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "key": "label",
+                  "name": "this device",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Mode",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "hasPopup": "listbox",
+                  "key": "backup-trigger",
+                  "name": "Mode",
+                  "role": "combo-box",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "value": "Local git"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Last backup today 09:02 · 2 files",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Back up now",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "2 conflict copies",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Daily/2026/2026-03-06 (Conflicted copy).md",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Open Daily/2026/2026-03-06 (Conflicted copy).md",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Notes/2026/2026-03-02 Ideas (Conflicted…).md",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Open Notes/2026/2026-03-02 Ideas (Conflicted…).md",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Merge them in Obsidian, then delete the copy. daily-tracker never merges or deletes them.",
+                  "role": "label"
+                }
+              ],
+              "key": "settings-content-7",
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
+              ],
               "states": [
-                "collapsed"
-              ],
-              "value": "Local git"
-            },
-            {
-              "name": "Last backup today 09:02 · 2 files",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Back up now",
-              "role": "button"
-            },
-            {
-              "name": "2 conflict copies",
-              "role": "label"
-            },
-            {
-              "name": "Daily/2026/2026-03-06 (Conflicted copy).md",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Open",
-              "role": "button"
-            },
-            {
-              "name": "Notes/2026/2026-03-02 Ideas (Conflicted…).md",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Open",
-              "role": "button"
-            },
-            {
-              "name": "Merge them in Obsidian, then delete the copy. daily-tracker never merges or deletes them.",
-              "role": "label"
+                "clips"
+              ]
             }
           ],
           "key": "shot",

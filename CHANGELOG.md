@@ -31,3 +31,15 @@
 - `dt status --json` adds `now`, `entries_today` and `api_version`; `dt registry --json`
   adds each note type's `headings`.
 - `dt doctor` prints the Hyprland bind for the hotkey.
+- A settings window (tray **Settings…**, `Ctrl+,` or `⌘,` from quick capture, or
+  `daily-tracker-app --open settings`), drawn from `dt settings schema`. Changes apply at
+  once; AI, Agents and the updater are not built yet and say so.
+- The app and `dt` now speak `api_version` 2, so update both together. New for it:
+  `dt conflicts`; `choices` in `dt settings schema --json`; `vault_values` and
+  `device_values` in `dt settings get --json`; `base_hash` and `warnings` from
+  `settings set` and `unset`; devices and the hotkey bind in `dt vault show`;
+  `next_holiday` in `dt status`.
+- Changing `launch_at_login` adds or removes an installed app's sign-in entry at once, and
+  `dt app install` follows the setting unless told `--login` or `--no-login`.
+- `dt settings set` refuses a check-in end at or before the start, and says what a bad
+  value should look like.

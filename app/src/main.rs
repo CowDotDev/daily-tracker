@@ -1,7 +1,7 @@
 //! The running app: real windows, tray, hotkey and notifications around the
 //! [`controller`](daily_tracker_app::controller).
 //!
-//! `daily-tracker-app [--dt <path>] [--open capture]`. It starts with no window.
+//! `daily-tracker-app [--dt <path>] [--open capture|settings]`. It starts with no window.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -20,12 +20,14 @@ use daily_tracker_app::fallback::{self, Fallback};
 use daily_tracker_app::icon::{IconState, tray_icon};
 use daily_tracker_app::idle::Idle;
 use daily_tracker_app::menu::{TrayModel, menu};
+use daily_tracker_app::settings::{self, Settings, default_accelerator};
 use daily_tracker_app::ui::{Ui, keeps_keys};
 use daily_tracker_app::{APP_ID, ipc};
 use daily_tracker_theme::{FAMILIES, FONTS, kit, space, window};
 use rune::{
     Align, App, AppHandle, AppSpec, CloseResponse, Cx, El, KeyEvent, KeyPolicy, LaunchArgs, MessageButton,
-    MessageDialog, OverlayHandle, OverlayInput, OverlayOptions, OverlaySpec, ScreenEdge, Tray, TrayEvent, TraySpec, Tx,
+    MessageDialog, OverlayHandle, OverlayInput, OverlayOptions, OverlaySpec, ScreenEdge, Shortcut, ShortcutError,
+    ShortcutId, Tray, TrayEvent, TraySpec, Tx, WindowSpec,
 };
 
 const NAME: &str = "daily-tracker";
@@ -37,6 +39,7 @@ const CAPTURE_WINDOW: (f32, f32) = (window::CAPTURE.0 + 2.0 * space::XL, 470.0);
 /// takes the pointer, so the empty part below it clicks through.
 const CAPTURE_SURFACE: (f32, f32) = (CAPTURE_WINDOW.0, 640.0);
 const CHECK_IN_SURFACE: (f32, f32) = (window::CHECK_IN_WIDTH + 2.0 * space::XL, 330.0);
+const SETTINGS_SMALLEST: (f32, f32) = (640.0, 420.0);
 
 /// Rune's hooks are plain functions, so they reach the controller through this.
 static SENDER: OnceLock<Mutex<Sender<Msg>>> = OnceLock::new();
@@ -82,11 +85,48 @@ fn check_in_view(s: &CheckIn, cx: &mut Cx<CheckIn>) -> El {
     rune_kit::root(content, ui.layer)
 }
 
+fn settings_view(s: &Settings, cx: &mut Cx<Settings>) -> El {
+    let mut ui = ui(cx, s.dark, s.mac);
+    ui.compact = false;
+    let content = settings::body(&mut ui, s, cx);
+    rune_kit::root(content, ui.layer)
+}
+
+/// The global shortcut, where the app holds it itself and so can change it.
+type Held = Mutex<Option<(ShortcutId, Shortcut)>>;
+
+/// Takes `keys` in place of what is held; on failure the old keys stay.
+fn take_hotkey(app: &AppHandle<Capture>, held: &Held, keys: Shortcut) -> Result<(), ShortcutError> {
+    let register = |keys: Shortcut| {
+        app.register_shortcut_named(keys, "capture", "Quick capture", |_: &mut Capture, _: &mut Tx| send(Msg::Hotkey))
+    };
+    let mut held = held.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let before = held.take();
+    if let Some((id, _)) = &before {
+        let _ = app.unregister_shortcut(*id);
+    }
+    match register(keys.clone()) {
+        Ok(id) => {
+            *held = Some((id, keys));
+            Ok(())
+        }
+        Err(error) => {
+            if let Some((_, old)) = before
+                && let Ok(id) = register(old.clone())
+            {
+                *held = Some((id, old));
+            }
+            Err(error)
+        }
+    }
+}
+
 struct Surfaces {
     app: AppHandle<Capture>,
     /// Layer-shell panel; elsewhere quick capture is the main window.
     panel: Option<OverlayHandle<Capture>>,
     card: OverlayHandle<CheckIn>,
+    settings: AppHandle<Settings>,
     tray: Arc<Mutex<Option<Tray>>>,
     /// The taskbar's appearance, where the system reports it.
     taskbar_dark: Arc<Mutex<bool>>,
@@ -149,6 +189,26 @@ impl Shell for Surfaces {
     fn focus_check_in(&self) {
         self.card.request_keys();
         self.card.update(|_, tx| tx.focus(checkin::ENTRY, true));
+    }
+
+    fn settings(&self, change: Box<dyn FnOnce(&mut Settings) + Send>) {
+        self.settings.update(move |s, tx| {
+            change(s);
+            if let Some(name) = s.data.as_ref().and_then(|d| d.info["name"].as_str()) {
+                tx.set_title(format!("Settings — {name}"));
+            }
+        });
+    }
+
+    fn show_settings(&self) {
+        self.settings.open();
+        self.settings.focus();
+        // The keyboard starts in the sidebar, where the arrows change tab.
+        self.settings.update(|s, tx| tx.focus(settings::tab_key(s.tab), true));
+    }
+
+    fn hide_settings(&self) {
+        self.settings.close();
     }
 
     fn tray(&self, model: TrayModel, icon: IconState) {
@@ -242,20 +302,25 @@ fn main() {
     let wayland = cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_some();
     let size = if wayland { FALLBACK } else { CAPTURE_WINDOW };
     let spec = AppSpec { fonts: FONTS, families: FAMILIES, ..AppSpec::new(NAME, size, Capture::default, main_view) };
-    let accelerator = hotkey
-        .clone()
-        .unwrap_or_else(|| if cfg!(target_os = "macos") { "cmd+alt+n".into() } else { "ctrl+alt+n".into() });
-    let mut app = App::new(spec)
-        .with_state(Capture::connected(tx.clone()))
-        .windowless()
-        .global_shortcut_named(&accelerator, "capture", "Quick capture", |_: &mut Capture, _: &mut Tx| {
+    let mac = cfg!(target_os = "macos");
+    let accelerator = hotkey.clone().unwrap_or_else(|| default_accelerator(mac).into());
+    let mut app = App::new(spec).with_state(Capture::connected(tx.clone())).windowless();
+    // On Wayland the portal takes it once, and the compositor decides the keys.
+    if wayland {
+        app = app.global_shortcut_named(&accelerator, "capture", "Quick capture", |_: &mut Capture, _: &mut Tx| {
             send(Msg::Hotkey)
-        })
+        });
+    }
+    let mut app = app
         .on_open_args(|_: &mut Capture, launch: LaunchArgs, _: &mut Tx| {
             let mut given = launch.args.iter();
             while let Some(arg) = given.next() {
-                if arg == "--open" && given.next().is_some_and(|v| v == "capture") {
-                    send(Msg::OpenCapture(None));
+                if arg == "--open" {
+                    match given.next().and_then(|v| v.to_str()) {
+                        Some("capture") => send(Msg::OpenCapture(None)),
+                        Some("settings") => send(Msg::OpenSettings),
+                        _ => {}
+                    }
                 }
             }
         })
@@ -296,6 +361,33 @@ fn main() {
     overlay.inset = 0.0;
     overlay.on_key = Some(|s: &mut CheckIn, event: &KeyEvent, _: &mut Tx| s.key(event));
     let card = app.overlay(overlay, CheckIn::connected(tx.clone()));
+
+    let spec = AppSpec {
+        fonts: FONTS,
+        families: FAMILIES,
+        min_size: Some(SETTINGS_SMALLEST),
+        ..AppSpec::new("Settings", window::SETTINGS, Settings::default, settings_view)
+    };
+    let mut state = Settings::connected(tx.clone());
+    state.wayland = wayland;
+    let held = Arc::new(Held::default());
+    if !wayland {
+        let (app, held) = (app.handle(), held.clone());
+        state.binder = Some(Arc::new(move |keys: Option<&Shortcut>| {
+            let keys = match keys {
+                Some(keys) => keys.clone(),
+                None => default_accelerator(mac).parse().map_err(|_| ShortcutError::NotRunning)?,
+            };
+            take_hotkey(&app, &held, keys)
+        }));
+    }
+    let page = App::new(spec).with_state(state).windowless().float_on_open().on_close_request(
+        |_: &mut Settings, _: &mut Tx| {
+            send(Msg::Settings(settings::Event::Closed));
+            CloseResponse::Close
+        },
+    );
+    let (preferences, _) = app.window(WindowSpec::from_app("settings", page));
 
     let identity = rune_notify::Identity::new(APP_ID, NAME);
     if let Err(error) = rune_notify::register(&identity) {
@@ -358,6 +450,7 @@ fn main() {
         app: handle.clone(),
         panel,
         card,
+        settings: preferences.clone(),
         tray,
         taskbar_dark,
         last_icon: Mutex::new(None),
@@ -383,6 +476,17 @@ fn main() {
     let waiting = Mutex::new(Some((controller, rx)));
     let errors = handle.clone();
     handle.update(move |_, _| {
+        // Elsewhere it is registered here, keeping the id so Settings can change it.
+        if !wayland {
+            match accelerator.parse() {
+                Ok(keys) => {
+                    if let Err(error) = take_hotkey(&errors, &held, keys) {
+                        eprintln!("hotkey: {error}");
+                    }
+                }
+                Err(_) => eprintln!("hotkey: {accelerator} is not a shortcut"),
+            }
+        }
         for error in errors.take_shortcut_errors() {
             eprintln!("hotkey: {error:?}");
         }
@@ -390,8 +494,10 @@ fn main() {
             std::thread::spawn(move || run_controller(controller, rx));
         }
     });
-    if args.open.as_deref() == Some("capture") {
-        send(Msg::OpenCapture(None));
+    match args.open.as_deref() {
+        Some("capture") => send(Msg::OpenCapture(None)),
+        Some("settings") => send(Msg::OpenSettings),
+        _ => {}
     }
     app.run();
 }

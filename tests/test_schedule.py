@@ -79,8 +79,10 @@ class Slots(Scheduled):
         self.assertIn(("09:15", "plan"), self.day())  # plan wins a tie
 
     def test_end_before_start_gives_no_grid(self):
-        self.set("checkins.start", "17:00")
-        self.set("checkins.end", "09:00")
+        # `dt settings set` refuses this; a file edited by hand can still say it.
+        marker = self.read("daily-tracker/vault.md")
+        marker = marker.replace('start: "09:00"', 'start: "17:00"')
+        self.write("daily-tracker/vault.md", marker.replace('end: "17:00"', 'end: "09:00"'))
         self.assertEqual(self.day(), [("09:00", "wrapup"), ("17:00", "plan")])
 
 

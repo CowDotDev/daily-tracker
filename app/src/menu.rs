@@ -95,7 +95,7 @@ pub fn menu(model: &TrayModel) -> Vec<TrayItem> {
     items.extend([
         TrayItem::Separator,
         off(format!("Today: {} {}", model.entries, if model.entries == 1 { "entry" } else { "entries" })),
-        off("Settings…"),
+        item("settings", "Settings…"),
         item("quit", "Quit"),
     ]);
     items
@@ -146,7 +146,7 @@ mod tests {
                 "Pause check-ins >",
                 "-",
                 "(Today: 7 entries)",
-                "(Settings…)",
+                "Settings…",
                 "Quit",
             ]
         );

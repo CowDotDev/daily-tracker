@@ -24,9 +24,11 @@
                       "children": [
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-0",
                           "name": "General",
                           "role": "list-item",
                           "states": [
@@ -35,9 +37,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-1",
                           "name": "Check-ins",
                           "role": "list-item",
                           "states": [
@@ -46,9 +50,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-2",
                           "name": "Calendar",
                           "role": "list-item",
                           "states": [
@@ -57,9 +63,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-3",
                           "name": "Flows",
                           "role": "list-item",
                           "states": [
@@ -68,9 +76,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-4",
                           "name": "AI",
                           "role": "list-item",
                           "states": [
@@ -79,9 +89,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-5",
                           "name": "Agents",
                           "role": "list-item",
                           "states": [
@@ -90,9 +102,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-6",
                           "name": "Tags",
                           "role": "list-item",
                           "states": [
@@ -101,9 +115,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-7",
                           "name": "Backup & Sync",
                           "role": "list-item",
                           "states": [
@@ -112,9 +128,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-8",
                           "name": "Updates",
                           "role": "list-item",
                           "states": [
@@ -143,156 +161,31 @@
               "role": "group"
             },
             {
-              "name": "Agents found on this device",
-              "role": "label"
-            },
-            {
-              "key": "label",
-              "name": "this device",
-              "role": "label"
-            },
-            {
               "actions": [
-                "focus"
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
               ],
               "children": [
                 {
-                  "children": [
-                    {
-                      "children": [
-                        {
-                          "actions": [
-                            "increment",
-                            "decrement",
-                            "set-value"
-                          ],
-                          "key": "resize",
-                          "name": "Resize Agent",
-                          "orientation": "vertical",
-                          "range": [
-                            120.0,
-                            48.0,
-                            128.0,
-                            16.0
-                          ],
-                          "role": "splitter"
-                        }
-                      ],
-                      "columnIndex": 1,
-                      "key": "agent",
-                      "name": "Agent",
-                      "role": "column-header"
-                    },
-                    {
-                      "children": [
-                        {
-                          "actions": [
-                            "increment",
-                            "decrement",
-                            "set-value"
-                          ],
-                          "key": "resize",
-                          "name": "Resize On",
-                          "orientation": "vertical",
-                          "range": [
-                            56.0,
-                            48.0,
-                            118.0,
-                            16.0
-                          ],
-                          "role": "splitter"
-                        }
-                      ],
-                      "columnIndex": 2,
-                      "key": "on",
-                      "name": "On",
-                      "role": "column-header"
-                    },
-                    {
-                      "children": [
-                        {
-                          "actions": [
-                            "increment",
-                            "decrement",
-                            "set-value"
-                          ],
-                          "key": "resize",
-                          "name": "Resize Last session",
-                          "orientation": "vertical",
-                          "range": [
-                            110.0,
-                            48.0,
-                            267.0,
-                            16.0
-                          ],
-                          "role": "splitter"
-                        }
-                      ],
-                      "columnIndex": 3,
-                      "key": "last",
-                      "name": "Last session",
-                      "role": "column-header"
-                    },
-                    {
-                      "children": [
-                        {
-                          "actions": [
-                            "increment",
-                            "decrement",
-                            "set-value"
-                          ],
-                          "key": "resize",
-                          "name": "Resize Path",
-                          "orientation": "vertical",
-                          "range": [
-                            205.0,
-                            48.0,
-                            253.0,
-                            16.0
-                          ],
-                          "role": "splitter"
-                        }
-                      ],
-                      "columnIndex": 4,
-                      "key": "path",
-                      "name": "Path",
-                      "role": "column-header"
-                    },
-                    {
-                      "children": [
-                        {
-                          "actions": [
-                            "increment",
-                            "decrement"
-                          ],
-                          "key": "resize",
-                          "name": "Resize ",
-                          "orientation": "vertical",
-                          "range": [
-                            96.0,
-                            48.0,
-                            null,
-                            16.0
-                          ],
-                          "role": "splitter"
-                        }
-                      ],
-                      "columnIndex": 5,
-                      "key": "act",
-                      "name": "Resize",
-                      "role": "column-header"
-                    }
+                  "actions": [
+                    "scroll-into-view"
                   ],
-                  "key": "header",
-                  "name": "Agent On Last session Path Resize",
-                  "role": "row",
-                  "rowIndex": 1
+                  "name": "Agents found on this device",
+                  "role": "label"
                 },
                 {
                   "actions": [
-                    "scroll-up",
-                    "scroll-down",
-                    "set-scroll-offset"
+                    "scroll-into-view"
+                  ],
+                  "key": "label",
+                  "name": "this device",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "focus",
+                    "scroll-into-view"
                   ],
                   "children": [
                     {
@@ -302,732 +195,948 @@
                       "children": [
                         {
                           "actions": [
-                            "click",
                             "scroll-into-view"
                           ],
                           "children": [
                             {
                               "actions": [
+                                "increment",
+                                "decrement",
+                                "set-value",
                                 "scroll-into-view"
                               ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "Claude Code",
-                                  "role": "label"
-                                }
+                              "key": "resize",
+                              "name": "Resize Agent",
+                              "orientation": "vertical",
+                              "range": [
+                                120.0,
+                                48.0,
+                                128.0,
+                                16.0
                               ],
-                              "columnIndex": 1,
-                              "key": "agent",
-                              "name": "Claude Code",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "focus",
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "Claude Code",
-                                  "role": "switch",
-                                  "states": [
-                                    "checked"
-                                  ]
-                                }
-                              ],
-                              "columnIndex": 2,
-                              "key": "on",
-                              "name": "Claude Code",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "today 13:40",
-                                  "role": "label"
-                                }
-                              ],
-                              "columnIndex": 3,
-                              "key": "last",
-                              "name": "today 13:40",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "default",
-                                  "role": "label"
-                                }
-                              ],
-                              "columnIndex": 4,
-                              "key": "path",
-                              "name": "default",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "focus",
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "Test",
-                                  "role": "button"
-                                }
-                              ],
-                              "columnIndex": 5,
-                              "key": "act",
-                              "name": "Test",
-                              "role": "grid-cell"
+                              "role": "splitter"
                             }
                           ],
-                          "key": "Claude Code",
-                          "name": "Claude Code Claude Code today 13:40 default Test",
-                          "position": 1,
-                          "role": "row",
-                          "rowIndex": 2
+                          "columnIndex": 1,
+                          "key": "agent",
+                          "name": "Agent",
+                          "role": "column-header"
                         },
                         {
                           "actions": [
-                            "click",
                             "scroll-into-view"
                           ],
                           "children": [
                             {
                               "actions": [
+                                "increment",
+                                "decrement",
+                                "set-value",
                                 "scroll-into-view"
                               ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "Codex",
-                                  "role": "label"
-                                }
+                              "key": "resize",
+                              "name": "Resize On",
+                              "orientation": "vertical",
+                              "range": [
+                                56.0,
+                                48.0,
+                                118.0,
+                                16.0
                               ],
-                              "columnIndex": 1,
-                              "key": "agent",
-                              "name": "Codex",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "focus",
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "Codex",
-                                  "role": "switch",
-                                  "states": [
-                                    "checked"
-                                  ]
-                                }
-                              ],
-                              "columnIndex": 2,
-                              "key": "on",
-                              "name": "Codex",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "Fri 6 Mar",
-                                  "role": "label"
-                                }
-                              ],
-                              "columnIndex": 3,
-                              "key": "last",
-                              "name": "Fri 6 Mar",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "default",
-                                  "role": "label"
-                                }
-                              ],
-                              "columnIndex": 4,
-                              "key": "path",
-                              "name": "default",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "focus",
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "Test",
-                                  "role": "button"
-                                }
-                              ],
-                              "columnIndex": 5,
-                              "key": "act",
-                              "name": "Test",
-                              "role": "grid-cell"
+                              "role": "splitter"
                             }
                           ],
-                          "key": "Codex",
-                          "name": "Codex Codex Fri 6 Mar default Test",
-                          "position": 2,
-                          "role": "row",
-                          "rowIndex": 3
+                          "columnIndex": 2,
+                          "key": "on",
+                          "name": "On",
+                          "role": "column-header"
                         },
                         {
                           "actions": [
-                            "click",
                             "scroll-into-view"
                           ],
                           "children": [
                             {
                               "actions": [
+                                "increment",
+                                "decrement",
+                                "set-value",
                                 "scroll-into-view"
                               ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "Copilot",
-                                  "role": "label"
-                                }
+                              "key": "resize",
+                              "name": "Resize Last session",
+                              "orientation": "vertical",
+                              "range": [
+                                110.0,
+                                48.0,
+                                267.0,
+                                16.0
                               ],
-                              "columnIndex": 1,
-                              "key": "agent",
-                              "name": "Copilot",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "focus",
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "Copilot",
-                                  "role": "switch",
-                                  "states": [
-                                    "checked"
-                                  ]
-                                }
-                              ],
-                              "columnIndex": 2,
-                              "key": "on",
-                              "name": "Copilot",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "today 11:05",
-                                  "role": "label"
-                                }
-                              ],
-                              "columnIndex": 3,
-                              "key": "last",
-                              "name": "today 11:05",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "default",
-                                  "role": "label"
-                                }
-                              ],
-                              "columnIndex": 4,
-                              "key": "path",
-                              "name": "default",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "focus",
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "Test",
-                                  "role": "button"
-                                }
-                              ],
-                              "columnIndex": 5,
-                              "key": "act",
-                              "name": "Test",
-                              "role": "grid-cell"
+                              "role": "splitter"
                             }
                           ],
-                          "key": "Copilot",
-                          "name": "Copilot Copilot today 11:05 default Test",
-                          "position": 3,
-                          "role": "row",
-                          "rowIndex": 4
+                          "columnIndex": 3,
+                          "key": "last",
+                          "name": "Last session",
+                          "role": "column-header"
                         },
                         {
                           "actions": [
-                            "click",
                             "scroll-into-view"
                           ],
                           "children": [
                             {
                               "actions": [
+                                "increment",
+                                "decrement",
+                                "set-value",
                                 "scroll-into-view"
                               ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "OpenCode",
-                                  "role": "label"
-                                }
+                              "key": "resize",
+                              "name": "Resize Path",
+                              "orientation": "vertical",
+                              "range": [
+                                205.0,
+                                48.0,
+                                253.0,
+                                16.0
                               ],
-                              "columnIndex": 1,
-                              "key": "agent",
-                              "name": "OpenCode",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "focus",
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "OpenCode",
-                                  "role": "switch",
-                                  "states": [
-                                    "unchecked"
-                                  ]
-                                }
-                              ],
-                              "columnIndex": 2,
-                              "key": "on",
-                              "name": "OpenCode",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "today 09:12",
-                                  "role": "label"
-                                }
-                              ],
-                              "columnIndex": 3,
-                              "key": "last",
-                              "name": "today 09:12",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "~/oc-data",
-                                  "role": "label"
-                                }
-                              ],
-                              "columnIndex": 4,
-                              "key": "path",
-                              "name": "~/oc-data",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "focus",
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "Test",
-                                  "role": "button"
-                                }
-                              ],
-                              "columnIndex": 5,
-                              "key": "act",
-                              "name": "Test",
-                              "role": "grid-cell"
+                              "role": "splitter"
                             }
                           ],
-                          "key": "OpenCode",
-                          "name": "OpenCode OpenCode today 09:12 ~/oc-data Test",
-                          "position": 4,
-                          "role": "row",
-                          "rowIndex": 5
+                          "columnIndex": 4,
+                          "key": "path",
+                          "name": "Path",
+                          "role": "column-header"
                         },
                         {
                           "actions": [
-                            "click",
                             "scroll-into-view"
                           ],
                           "children": [
                             {
                               "actions": [
+                                "increment",
+                                "decrement",
                                 "scroll-into-view"
                               ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "Gemini CLI",
-                                  "role": "label"
-                                }
+                              "key": "resize",
+                              "name": "Resize ",
+                              "orientation": "vertical",
+                              "range": [
+                                96.0,
+                                48.0,
+                                null,
+                                16.0
                               ],
-                              "columnIndex": 1,
-                              "key": "agent",
-                              "name": "Gemini CLI",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "–",
-                                  "role": "label"
-                                }
-                              ],
-                              "columnIndex": 2,
-                              "key": "on",
-                              "name": "–",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "not found",
-                                  "role": "label"
-                                }
-                              ],
-                              "columnIndex": 3,
-                              "key": "last",
-                              "name": "not found",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "",
-                                  "role": "label"
-                                }
-                              ],
-                              "columnIndex": 4,
-                              "key": "path",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "focus",
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "Set path",
-                                  "role": "button"
-                                }
-                              ],
-                              "columnIndex": 5,
-                              "key": "act",
-                              "name": "Set path",
-                              "role": "grid-cell"
+                              "role": "splitter"
                             }
                           ],
-                          "key": "Gemini CLI",
-                          "name": "Gemini CLI – not found Set path",
-                          "position": 5,
-                          "role": "row",
-                          "rowIndex": 6
-                        },
-                        {
-                          "actions": [
-                            "click",
-                            "scroll-into-view"
-                          ],
-                          "children": [
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "Antigravity",
-                                  "role": "label"
-                                }
-                              ],
-                              "columnIndex": 1,
-                              "key": "agent",
-                              "name": "Antigravity",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "–",
-                                  "role": "label"
-                                }
-                              ],
-                              "columnIndex": 2,
-                              "key": "on",
-                              "name": "–",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "not found",
-                                  "role": "label"
-                                }
-                              ],
-                              "columnIndex": 3,
-                              "key": "last",
-                              "name": "not found",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "",
-                                  "role": "label"
-                                }
-                              ],
-                              "columnIndex": 4,
-                              "key": "path",
-                              "role": "grid-cell"
-                            },
-                            {
-                              "actions": [
-                                "scroll-into-view"
-                              ],
-                              "children": [
-                                {
-                                  "actions": [
-                                    "focus",
-                                    "scroll-into-view"
-                                  ],
-                                  "name": "Set path",
-                                  "role": "button"
-                                }
-                              ],
-                              "columnIndex": 5,
-                              "key": "act",
-                              "name": "Set path",
-                              "role": "grid-cell"
-                            }
-                          ],
-                          "key": "Antigravity",
-                          "name": "Antigravity – not found Set path",
-                          "position": 6,
-                          "role": "row",
-                          "rowIndex": 7
+                          "columnIndex": 5,
+                          "key": "act",
+                          "name": "Resize",
+                          "role": "column-header"
                         }
                       ],
-                      "key": "rows",
-                      "role": "group",
-                      "setSize": 6
+                      "key": "header",
+                      "name": "Agent On Last session Path Resize",
+                      "role": "row",
+                      "rowIndex": 1
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view",
+                        "scroll-up",
+                        "scroll-down",
+                        "set-scroll-offset"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "children": [
+                            {
+                              "actions": [
+                                "click",
+                                "scroll-into-view"
+                              ],
+                              "children": [
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "Claude Code",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 1,
+                                  "key": "agent",
+                                  "name": "Claude Code",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "focus",
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "Claude Code",
+                                      "role": "switch",
+                                      "states": [
+                                        "checked"
+                                      ]
+                                    }
+                                  ],
+                                  "columnIndex": 2,
+                                  "key": "on",
+                                  "name": "Claude Code",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "today 13:40",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 3,
+                                  "key": "last",
+                                  "name": "today 13:40",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "default",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 4,
+                                  "key": "path",
+                                  "name": "default",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "focus",
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "Test",
+                                      "role": "button"
+                                    }
+                                  ],
+                                  "columnIndex": 5,
+                                  "key": "act",
+                                  "name": "Test",
+                                  "role": "grid-cell"
+                                }
+                              ],
+                              "key": "Claude Code",
+                              "name": "Claude Code Claude Code today 13:40 default Test",
+                              "position": 1,
+                              "role": "row",
+                              "rowIndex": 2
+                            },
+                            {
+                              "actions": [
+                                "click",
+                                "scroll-into-view"
+                              ],
+                              "children": [
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "Codex",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 1,
+                                  "key": "agent",
+                                  "name": "Codex",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "focus",
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "Codex",
+                                      "role": "switch",
+                                      "states": [
+                                        "checked"
+                                      ]
+                                    }
+                                  ],
+                                  "columnIndex": 2,
+                                  "key": "on",
+                                  "name": "Codex",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "Fri 6 Mar",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 3,
+                                  "key": "last",
+                                  "name": "Fri 6 Mar",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "default",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 4,
+                                  "key": "path",
+                                  "name": "default",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "focus",
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "Test",
+                                      "role": "button"
+                                    }
+                                  ],
+                                  "columnIndex": 5,
+                                  "key": "act",
+                                  "name": "Test",
+                                  "role": "grid-cell"
+                                }
+                              ],
+                              "key": "Codex",
+                              "name": "Codex Codex Fri 6 Mar default Test",
+                              "position": 2,
+                              "role": "row",
+                              "rowIndex": 3
+                            },
+                            {
+                              "actions": [
+                                "click",
+                                "scroll-into-view"
+                              ],
+                              "children": [
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "Copilot",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 1,
+                                  "key": "agent",
+                                  "name": "Copilot",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "focus",
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "Copilot",
+                                      "role": "switch",
+                                      "states": [
+                                        "checked"
+                                      ]
+                                    }
+                                  ],
+                                  "columnIndex": 2,
+                                  "key": "on",
+                                  "name": "Copilot",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "today 11:05",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 3,
+                                  "key": "last",
+                                  "name": "today 11:05",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "default",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 4,
+                                  "key": "path",
+                                  "name": "default",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "focus",
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "Test",
+                                      "role": "button"
+                                    }
+                                  ],
+                                  "columnIndex": 5,
+                                  "key": "act",
+                                  "name": "Test",
+                                  "role": "grid-cell"
+                                }
+                              ],
+                              "key": "Copilot",
+                              "name": "Copilot Copilot today 11:05 default Test",
+                              "position": 3,
+                              "role": "row",
+                              "rowIndex": 4
+                            },
+                            {
+                              "actions": [
+                                "click",
+                                "scroll-into-view"
+                              ],
+                              "children": [
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "OpenCode",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 1,
+                                  "key": "agent",
+                                  "name": "OpenCode",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "focus",
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "OpenCode",
+                                      "role": "switch",
+                                      "states": [
+                                        "unchecked"
+                                      ]
+                                    }
+                                  ],
+                                  "columnIndex": 2,
+                                  "key": "on",
+                                  "name": "OpenCode",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "today 09:12",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 3,
+                                  "key": "last",
+                                  "name": "today 09:12",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "~/oc-data",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 4,
+                                  "key": "path",
+                                  "name": "~/oc-data",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "focus",
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "Test",
+                                      "role": "button"
+                                    }
+                                  ],
+                                  "columnIndex": 5,
+                                  "key": "act",
+                                  "name": "Test",
+                                  "role": "grid-cell"
+                                }
+                              ],
+                              "key": "OpenCode",
+                              "name": "OpenCode OpenCode today 09:12 ~/oc-data Test",
+                              "position": 4,
+                              "role": "row",
+                              "rowIndex": 5
+                            },
+                            {
+                              "actions": [
+                                "click",
+                                "scroll-into-view"
+                              ],
+                              "children": [
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "Gemini CLI",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 1,
+                                  "key": "agent",
+                                  "name": "Gemini CLI",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "–",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 2,
+                                  "key": "on",
+                                  "name": "–",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "not found",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 3,
+                                  "key": "last",
+                                  "name": "not found",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 4,
+                                  "key": "path",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "focus",
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "Set path",
+                                      "role": "button"
+                                    }
+                                  ],
+                                  "columnIndex": 5,
+                                  "key": "act",
+                                  "name": "Set path",
+                                  "role": "grid-cell"
+                                }
+                              ],
+                              "key": "Gemini CLI",
+                              "name": "Gemini CLI – not found Set path",
+                              "position": 5,
+                              "role": "row",
+                              "rowIndex": 6
+                            },
+                            {
+                              "actions": [
+                                "click",
+                                "scroll-into-view"
+                              ],
+                              "children": [
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "Antigravity",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 1,
+                                  "key": "agent",
+                                  "name": "Antigravity",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "–",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 2,
+                                  "key": "on",
+                                  "name": "–",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "not found",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 3,
+                                  "key": "last",
+                                  "name": "not found",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "",
+                                      "role": "label"
+                                    }
+                                  ],
+                                  "columnIndex": 4,
+                                  "key": "path",
+                                  "role": "grid-cell"
+                                },
+                                {
+                                  "actions": [
+                                    "scroll-into-view"
+                                  ],
+                                  "children": [
+                                    {
+                                      "actions": [
+                                        "focus",
+                                        "scroll-into-view"
+                                      ],
+                                      "name": "Set path",
+                                      "role": "button"
+                                    }
+                                  ],
+                                  "columnIndex": 5,
+                                  "key": "act",
+                                  "name": "Set path",
+                                  "role": "grid-cell"
+                                }
+                              ],
+                              "key": "Antigravity",
+                              "name": "Antigravity – not found Set path",
+                              "position": 6,
+                              "role": "row",
+                              "rowIndex": 7
+                            }
+                          ],
+                          "key": "rows",
+                          "role": "group",
+                          "setSize": 6
+                        }
+                      ],
+                      "key": "viewport",
+                      "role": "scroll-view",
+                      "scroll": [
+                        0.0,
+                        0.0,
+                        0.0
+                      ],
+                      "states": [
+                        "clips"
+                      ]
                     }
                   ],
-                  "key": "viewport",
-                  "role": "scroll-view",
-                  "scroll": [
-                    0.0,
-                    0.0,
-                    0.0
+                  "columnCount": 5,
+                  "key": "table",
+                  "name": "Agents on this device",
+                  "role": "grid",
+                  "rowCount": 7
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
                   ],
-                  "states": [
-                    "clips"
-                  ]
+                  "name": "Only count sessions under",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "key": "label",
+                  "name": "synced",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Include",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "all folders",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Add",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Exclude",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "~/code/private",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Remove",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Test · Claude Code: 3 sessions today, 42k tokens",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "13:40",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "payments-api",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Fix flaky retry test",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "10:15",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "web-shop",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Release notes draft",
+                  "role": "label"
                 }
               ],
-              "columnCount": 5,
-              "key": "table",
-              "name": "Agents on this device",
-              "role": "grid",
-              "rowCount": 7
-            },
-            {
-              "name": "Only count sessions under",
-              "role": "label"
-            },
-            {
-              "key": "label",
-              "name": "synced",
-              "role": "label"
-            },
-            {
-              "name": "Include",
-              "role": "label"
-            },
-            {
-              "name": "all folders",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
+              "key": "settings-content-5",
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
               ],
-              "name": "Add",
-              "role": "button"
-            },
-            {
-              "name": "Exclude",
-              "role": "label"
-            },
-            {
-              "name": "~/code/private",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
-              ],
-              "name": "Remove",
-              "role": "button"
-            },
-            {
-              "name": "Test · Claude Code: 3 sessions today, 42k tokens",
-              "role": "label"
-            },
-            {
-              "name": "13:40",
-              "role": "label"
-            },
-            {
-              "name": "payments-api",
-              "role": "label"
-            },
-            {
-              "name": "Fix flaky retry test",
-              "role": "label"
-            },
-            {
-              "name": "10:15",
-              "role": "label"
-            },
-            {
-              "name": "web-shop",
-              "role": "label"
-            },
-            {
-              "name": "Release notes draft",
-              "role": "label"
+              "states": [
+                "clips"
+              ]
             }
           ],
           "key": "shot",

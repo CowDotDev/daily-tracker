@@ -16,6 +16,7 @@ pub mod icon;
 pub mod idle;
 pub mod ipc;
 pub mod menu;
+pub mod settings;
 pub mod ui;
 
 /// The ID the desktop entry, the hotkey portal and notifications all use.

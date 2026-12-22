@@ -16,6 +16,7 @@ use daily_tracker_app::dt::{Dt, DtError, Value};
 use daily_tracker_app::fallback::Fallback;
 use daily_tracker_app::icon::IconState;
 use daily_tracker_app::menu::TrayModel;
+use daily_tracker_app::settings::{self, Change, Scope, Settings};
 use rune::TextEdit;
 use serde_json::json;
 
@@ -67,6 +68,8 @@ impl Dt for MockDt {
 struct MockShell {
     capture: RefCell<Capture>,
     card: RefCell<CheckIn>,
+    settings: RefCell<Settings>,
+    settings_shown: RefCell<bool>,
     capture_shown: RefCell<bool>,
     card_shown: RefCell<bool>,
     no_overlay: bool,
@@ -104,6 +107,15 @@ impl Shell for MockShell {
     fn focus_check_in(&self) {
         self.note("focus card");
     }
+    fn settings(&self, change: Box<dyn FnOnce(&mut Settings) + Send>) {
+        change(&mut self.settings.borrow_mut());
+    }
+    fn show_settings(&self) {
+        *self.settings_shown.borrow_mut() = true;
+    }
+    fn hide_settings(&self) {
+        *self.settings_shown.borrow_mut() = false;
+    }
     fn tray(&self, model: TrayModel, icon: IconState) {
         *self.tray.borrow_mut() = Some((model, icon));
     }
@@ -139,7 +151,7 @@ impl Drop for App {
 }
 
 fn status() -> Value {
-    json!({"api_version": 1, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
+    json!({"api_version": 2, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
            "entries_today": 7, "paused_until": null, "plan_done": false, "wrapup_done": false})
 }
 
@@ -531,7 +543,7 @@ fn without_a_tray_there_is_a_window() {
 fn a_mismatched_dt_is_reported_and_no_prompt_shows() {
     let dt = mock_dt();
     let mut other = status();
-    other["api_version"] = json!(2);
+    other["api_version"] = json!(3);
     dt.reply("status", other);
     dt.reply("due", due("checkin"));
     let app = App::new(dt);
@@ -607,4 +619,171 @@ fn starting_something_new_right_after_a_save_keeps_the_panel_open() {
     app.wait(1.0);
     assert!(app.capture_shown());
     assert_eq!(app.c.shell.capture.borrow().text.text, "");
+}
+
+// --- settings ------------------------------------------------------------------
+
+fn found(base_hash: &str, vault: Value) -> Value {
+    json!({"values": {"appearance": "auto"}, "vault_values": vault, "device_values": {},
+           "base_hash": base_hash, "problems": []})
+}
+
+fn settings_dt() -> Arc<MockDt> {
+    let dt = mock_dt();
+    dt.reply("settings get", found("h1", json!({})));
+    dt.reply(
+        "settings schema",
+        json!({"schema": {"properties": {
+            "checkins.start": {"type": "string", "default": "09:00"},
+            "checkins.end": {"type": "string", "default": "17:00"}}},
+            "choices": {}}),
+    );
+    dt.reply("settings set", json!({"base_hash": "h2", "warnings": []}));
+    dt.reply("settings unset", json!({"base_hash": "h2", "warnings": []}));
+    dt.reply("conflicts", json!({"conflicts": ["Daily/a (Conflicted copy).md"]}));
+    dt
+}
+
+fn opened(dt: Arc<MockDt>) -> App {
+    let mut app = App::new(dt);
+    app.send(Msg::OpenSettings);
+    app
+}
+
+fn set(app: &mut App, scope: Scope, key: &str, value: Option<Value>) {
+    let change = Change { scope, key: key.into(), value };
+    app.send(Msg::Settings(settings::Event::Change(change)));
+}
+
+fn writes(app: &App) -> Vec<String> {
+    let calls = app.dt.ran("settings ").into_iter().map(|(command, _)| command);
+    calls.filter(|c| c.starts_with("settings set") || c.starts_with("settings unset")).collect()
+}
+
+#[test]
+fn opening_settings_shows_what_dt_says() {
+    let mut app = opened(settings_dt());
+    assert!(*app.c.shell.settings_shown.borrow());
+    {
+        let s = app.c.shell.settings.borrow();
+        let data = s.data.as_ref().expect("loaded");
+        assert_eq!(data.info["name"], json!("Sample"));
+        assert_eq!(data.base_hash, "h1");
+        assert_eq!(data.conflicts, ["Daily/a (Conflicted copy).md"]);
+        assert_eq!(s.value(Scope::Vault, "checkins.start"), json!("09:00"));
+    }
+    app.send(Msg::Settings(settings::Event::Close));
+    assert!(!*app.c.shell.settings_shown.borrow());
+    app.send(Msg::Tray("settings".into()));
+    assert!(*app.c.shell.settings_shown.borrow());
+    assert_eq!(app.dt.ran("settings schema").len(), 1, "the schema does not change");
+}
+
+#[test]
+fn the_capture_panel_hands_over_to_settings() {
+    let mut app = App::new(settings_dt());
+    app.send(Msg::Hotkey);
+    app.send(Msg::Capture(daily_tracker_app::capture::Event::Settings));
+    assert!(!*app.c.shell.capture_shown.borrow());
+    assert!(*app.c.shell.settings_shown.borrow());
+}
+
+#[test]
+fn vault_changes_go_one_at_a_time_against_the_last_write() {
+    let mut app = opened(settings_dt());
+    app.hold();
+    set(&mut app, Scope::Vault, "checkins.start", Some(json!("10:00")));
+    set(&mut app, Scope::Vault, "checkins.days", Some(json!(["mon"])));
+    assert_eq!(app.jobs.lock().unwrap().len(), 1, "the second waits for the first");
+    app.release();
+    assert_eq!(
+        writes(&app),
+        [
+            "settings set --scope vault --key checkins.start --value 10:00 --base-hash h1",
+            "settings set --scope vault --key checkins.days --value [\"mon\"] --base-hash h2",
+        ]
+    );
+}
+
+#[test]
+fn a_device_change_needs_no_base_hash() {
+    let mut app = opened(settings_dt());
+    set(&mut app, Scope::Device, "notifications", Some(json!(false)));
+    set(&mut app, Scope::Device, "checkins.enabled", None);
+    assert_eq!(
+        writes(&app),
+        [
+            "settings set --scope device --key notifications --value false",
+            "settings unset --scope device --key checkins.enabled",
+        ]
+    );
+    // The tray and the app's own preferences follow at once; no prompt is asked for, so
+    // none can pop up over the window.
+    assert_eq!(app.dt.ran("due").len(), 1);
+    assert!(app.dt.ran("status").len() >= 4);
+}
+
+#[test]
+fn a_vault_changed_elsewhere_is_reloaded_and_can_be_applied_again() {
+    let dt = settings_dt();
+    let mut app = opened(dt.clone());
+    dt.fail("settings set", "changed", "vault.md changed since you read it");
+    dt.reply("settings get", found("h9", json!({"checkins.start": "08:00"})));
+    set(&mut app, Scope::Vault, "checkins.start", Some(json!("10:00")));
+    {
+        let s = app.c.shell.settings.borrow();
+        assert!(s.stale);
+        assert_eq!(s.value(Scope::Vault, "checkins.start"), json!("08:00"));
+    }
+    dt.reply("settings set", json!({"base_hash": "h10"}));
+    app.send(Msg::Settings(settings::Event::Reapply));
+    assert_eq!(
+        writes(&app).last().unwrap(),
+        "settings set --scope vault --key checkins.start --value 10:00 --base-hash h9"
+    );
+}
+
+#[test]
+fn a_refused_value_is_explained_and_undone() {
+    let dt = settings_dt();
+    let mut app = opened(dt.clone());
+    dt.fail("settings set", "bad_value", "checkins.end: invalid value. End must be after start.");
+    set(&mut app, Scope::Vault, "checkins.end", Some(json!("08:00")));
+    let s = app.c.shell.settings.borrow();
+    assert_eq!(s.errors.get("checkins.end").map(String::as_str), Some("End must be after start."));
+    assert_eq!(s.value(Scope::Vault, "checkins.end"), json!("17:00"));
+    assert!(!s.stale);
+}
+
+#[test]
+fn a_warning_from_dt_is_shown_by_the_setting() {
+    let dt = settings_dt();
+    let mut app = opened(dt.clone());
+    dt.reply("settings set", json!({"warnings": ["this device overrides checkins.enabled, so it does not apply"]}));
+    set(&mut app, Scope::Vault, "checkins.enabled", Some(json!(true)));
+    let s = app.c.shell.settings.borrow();
+    assert!(s.notes["checkins.enabled"].starts_with("This device overrides"));
+}
+
+#[test]
+fn the_appearance_changes_before_dt_answers() {
+    let mut app = opened(settings_dt());
+    app.hold();
+    set(&mut app, Scope::Device, "appearance", Some(json!("dark")));
+    assert_eq!(app.c.shell.settings.borrow().dark, Some(true));
+    assert_eq!(app.c.shell.capture.borrow().dark, Some(true));
+}
+
+#[test]
+fn pause_and_backup_from_settings() {
+    let dt = settings_dt();
+    let mut app = opened(dt.clone());
+    app.send(Msg::Settings(settings::Event::Pause("1h")));
+    app.send(Msg::Settings(settings::Event::Pause("off")));
+    assert_eq!(app.dt.ran("pause").into_iter().map(|(c, _)| c).collect::<Vec<_>>(), ["pause --for 1h", "pause --off"]);
+
+    dt.fail("backup", "git_failed", "git is not installed");
+    app.send(Msg::Settings(settings::Event::BackupNow));
+    let s = app.c.shell.settings.borrow();
+    assert_eq!(s.errors.get("backup.run").map(String::as_str), Some("Git is not installed"));
 }

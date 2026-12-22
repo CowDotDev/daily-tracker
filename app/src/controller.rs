@@ -2,8 +2,10 @@
 //! the saves. No drawing here, and no vault: `dt` answers and a [`Shell`] shows, so
 //! all of it runs headless in tests.
 
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
+use std::thread::ScopedJoinHandle;
 use std::time::{Duration, Instant};
 
 use crate::capture::{self, Capture, Request};
@@ -15,6 +17,7 @@ use crate::fallback::Fallback;
 use crate::icon::IconState;
 use crate::ipc::API_VERSION;
 use crate::menu::{Todo, TrayModel};
+use crate::settings;
 
 const POLL: Duration = Duration::from_secs(60);
 /// Registry and settings change rarely; `dt capture` or a Settings window asks sooner.
@@ -52,6 +55,8 @@ pub enum Msg {
     NotificationClicked,
     /// The system's preference changed: `Some(true)` for dark.
     SystemTheme(Option<bool>),
+    OpenSettings,
+    Settings(settings::Event),
     Reload,
     Relaunch,
     Quit,
@@ -67,6 +72,20 @@ pub enum Done {
     Clipboard(Result<Value, DtError>),
     Answered(Result<String, Unsaved>),
     Action(Option<String>, Result<Value, DtError>),
+    /// What the settings window shows, and how many changes had been made when asked.
+    Settings(u64, Box<Loaded>),
+    Changed(settings::Change, Result<Value, DtError>),
+    BackedUp(Result<Value, DtError>),
+}
+
+#[derive(Debug)]
+pub struct Loaded {
+    /// The reply of `dt settings schema`, asked for once.
+    pub schema: Result<Value, DtError>,
+    pub get: Result<Value, DtError>,
+    pub vault: Result<Value, DtError>,
+    pub status: Result<Value, DtError>,
+    pub conflicts: Result<Value, DtError>,
 }
 
 /// An answer that was not saved, or not all of it.
@@ -109,6 +128,9 @@ pub trait Shell {
     fn hide_check_in(&self);
     /// Gives the card the keyboard.
     fn focus_check_in(&self);
+    fn settings(&self, change: Box<dyn FnOnce(&mut settings::Settings) + Send>);
+    fn show_settings(&self);
+    fn hide_settings(&self);
     fn tray(&self, model: TrayModel, icon: IconState);
     fn fallback(&self, fallback: Fallback);
     fn notify(&self, title: &str, body: &str);
@@ -137,16 +159,17 @@ struct Prompt {
     saved: bool,
 }
 
-struct Settings {
+/// The settings the app itself acts on.
+struct Prefs {
     dark: Option<bool>,
     open_meetings_in: String,
     skip_when_idle: bool,
     notifications: bool,
 }
 
-impl Default for Settings {
+impl Default for Prefs {
     fn default() -> Self {
-        Settings { dark: None, open_meetings_in: "app".into(), skip_when_idle: true, notifications: true }
+        Prefs { dark: None, open_meetings_in: "app".into(), skip_when_idle: true, notifications: true }
     }
 }
 
@@ -164,7 +187,8 @@ pub struct Controller<S: Shell> {
     kinds: Vec<capture::Kind>,
     read_only: bool,
     clock: Option<VaultClock>,
-    settings: Settings,
+    prefs: Prefs,
+    panel: Panel,
     system_dark: Option<bool>,
     status: Value,
     todos: Vec<Todo>,
@@ -180,6 +204,64 @@ pub struct Controller<S: Shell> {
     next_config: Instant,
     next_second: Instant,
     now: Instant,
+}
+
+/// What the settings window has asked for.
+#[derive(Default)]
+struct Panel {
+    open: bool,
+    schema: Option<Value>,
+    base_hash: String,
+    /// Changes go to `dt` one at a time, so each vault write checks against the one before.
+    queue: VecDeque<settings::Change>,
+    writing: bool,
+    /// Counts changes; answers to questions asked before the last one are out of date.
+    changes: u64,
+    /// Refused because the vault had changed.
+    refused: Vec<settings::Change>,
+    /// Say so once the new values are here.
+    stale: bool,
+}
+
+/// `dt settings set` or `unset` for one change.
+fn change_args(change: &settings::Change, base_hash: &str) -> Vec<String> {
+    let verb = if change.value.is_some() { "set" } else { "unset" };
+    let mut args: Vec<String> =
+        ["settings", verb, "--scope", change.scope.name(), "--key", &change.key].map(str::to_owned).into();
+    match &change.value {
+        // `dt` reads a text setting as written, and anything else as YAML.
+        Some(Value::String(text)) => args.extend(["--value".into(), text.clone()]),
+        Some(value) => args.extend(["--value".into(), value.to_string()]),
+        None => {}
+    }
+    if change.scope == settings::Scope::Vault && !base_hash.is_empty() {
+        args.extend(["--base-hash".into(), base_hash.to_owned()]);
+    }
+    args
+}
+
+/// Everything the settings window shows. Each question is its own `dt` run, so they go
+/// out together.
+fn read_settings(dt: &dyn Dt, schema: Option<Value>) -> Loaded {
+    std::thread::scope(|scope| {
+        let ask = |args: &'static [&'static str]| scope.spawn(move || dt.call(args, None));
+        let joined = |asked: ScopedJoinHandle<'_, Result<Value, DtError>>| {
+            asked.join().unwrap_or_else(|_| Err(DtError::new("failed", "dt could not be asked")))
+        };
+        let schema = match schema {
+            Some(schema) => Ok(schema),
+            None => joined(ask(&["settings", "schema"])),
+        };
+        let get = ask(&["settings", "get"]);
+        let vault = ask(&["vault", "show"]);
+        let status = ask(&["status"]);
+        let conflicts = ask(&["conflicts"]);
+        Loaded { schema, get: joined(get), vault: joined(vault), status: joined(status), conflicts: joined(conflicts) }
+    })
+}
+
+fn texts(list: &Value) -> Vec<String> {
+    list.as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_owned)).collect()
 }
 
 fn told(error: &DtError) -> String {
@@ -236,7 +318,8 @@ impl<S: Shell> Controller<S> {
             kinds: capture::builtin_kinds(),
             read_only: false,
             clock: None,
-            settings: Settings::default(),
+            prefs: Prefs::default(),
+            panel: Panel::default(),
             system_dark: None,
             status: Value::Null,
             todos: Vec::new(),
@@ -255,7 +338,7 @@ impl<S: Shell> Controller<S> {
 
     /// The appearance to draw with: the setting, else what the system prefers.
     fn dark(&self) -> Option<bool> {
-        self.settings.dark.or(self.system_dark)
+        self.prefs.dark.or(self.system_dark)
     }
 
     /// A change applies at once to what is on screen.
@@ -263,6 +346,8 @@ impl<S: Shell> Controller<S> {
         let dark = self.dark();
         self.shell.capture(Box::new(move |s| s.dark = dark));
         self.shell.check_in(Box::new(move |s| s.dark = dark));
+        let unknown = cfg!(target_os = "linux") && self.system_dark.is_none();
+        self.shell.settings(Box::new(move |s| (s.dark, s.theme_unknown) = (dark, unknown)));
     }
 
     /// Runs `work` off this thread and brings its answer back as a message.
@@ -285,7 +370,7 @@ impl<S: Shell> Controller<S> {
     }
 
     fn poll(&mut self, with_due: bool) {
-        let idle = self.settings.skip_when_idle.then(|| (self.idle)()).flatten();
+        let idle = self.prefs.skip_when_idle.then(|| (self.idle)()).flatten();
         self.background(move |dt| {
             // `due` first: the status then includes what it recorded.
             let due = with_due.then(|| match idle {
@@ -309,6 +394,10 @@ impl<S: Shell> Controller<S> {
         if now >= self.next_poll {
             self.next_poll = now + POLL;
             self.poll(true);
+            // Another device may have changed something.
+            if self.panel.open {
+                self.load_settings();
+            }
         }
         while now >= self.next_second {
             self.next_second += Duration::from_secs(1);
@@ -393,6 +482,8 @@ impl<S: Shell> Controller<S> {
                 self.load_config();
                 self.poll(false);
             }
+            Msg::OpenSettings => self.open_settings(),
+            Msg::Settings(event) => self.on_settings(event),
             Msg::Relaunch => self.shell.relaunch(),
             Msg::Quit => self.shell.quit(),
             Msg::Done(done) => self.on_done(done),
@@ -437,7 +528,7 @@ impl<S: Shell> Controller<S> {
         let draft = self.drafts.load(&self.vault_id);
         let (stamp, year) = self.stamp();
         let (vault, kinds, read_only) = (self.vault.clone(), self.kinds.clone(), self.read_only);
-        let (meetings, dark) = (self.settings.open_meetings_in.clone(), self.dark());
+        let (meetings, dark) = (self.prefs.open_meetings_in.clone(), self.dark());
         let problem = self.problem.clone();
         self.shell.capture(Box::new(move |s| {
             s.reset();
@@ -508,6 +599,10 @@ impl<S: Shell> Controller<S> {
             capture::Event::ClearDraft => self.drafts.clear(&self.vault_id),
             capture::Event::ReadClipboard => {
                 self.background(|dt| Done::Clipboard(dt.call(&["clipboard"], None)));
+            }
+            capture::Event::Settings => {
+                self.close_capture();
+                self.open_settings();
             }
             capture::Event::OpenNote(path) => {
                 self.close_capture();
@@ -710,6 +805,7 @@ impl<S: Shell> Controller<S> {
                 let done = self.todos.iter().find(|t| t.id == todo).map(|t| format!("Done: {}", t.text));
                 self.action(done.as_deref(), run(&["todo", "done", todo]));
             }
+            ("settings", _) => self.open_settings(),
             ("resume", _) => self.action(None, run(&["pause", "--off"])),
             ("pause", "today") => self.action(None, run(&["pause", "--today"])),
             ("pause", length) => self.action(None, run(&["pause", "--for", length])),
@@ -763,10 +859,174 @@ impl<S: Shell> Controller<S> {
         });
     }
 
+    // --- settings ----------------------------------------------------------------
+
+    fn open_settings(&mut self) {
+        self.panel.open = true;
+        // Nothing half-typed or said last time is carried over.
+        self.shell.settings(Box::new(|s| {
+            s.edits.clear();
+            s.errors.clear();
+            s.notes.clear();
+            s.adding = None;
+            s.custom = false;
+            s.show_setup = false;
+            s.stale = false;
+        }));
+        self.panel.refused.clear();
+        self.panel.stale = false;
+        self.apply_theme();
+        self.shell.show_settings();
+        self.load_settings();
+    }
+
+    fn load_settings(&mut self) {
+        let (schema, asked) = (self.panel.schema.clone(), self.panel.changes);
+        self.background(move |dt| Done::Settings(asked, Box::new(read_settings(dt, schema))));
+    }
+
+    fn settings_loaded(&mut self, asked: u64, loaded: Loaded) {
+        // A change on its way would be shown undone; another load follows it.
+        if self.panel.writing || asked != self.panel.changes {
+            return;
+        }
+        let (schema, get, vault) = match (loaded.schema, loaded.get, loaded.vault) {
+            (Ok(schema), Ok(get), Ok(vault)) => (schema, get, vault),
+            (Err(error), ..) | (_, Err(error), _) | (.., Err(error)) => {
+                let message = told(&error);
+                self.shell.settings(Box::new(move |s| s.problem = Some(message)));
+                return;
+            }
+        };
+        let conflicts = loaded.conflicts.map(|reply| texts(&reply["conflicts"])).unwrap_or_default();
+        let data = settings::Data {
+            schema: schema["schema"]["properties"].clone(),
+            choices: schema["choices"].clone(),
+            vault: get["vault_values"].clone(),
+            device: get["device_values"].clone(),
+            base_hash: get["base_hash"].as_str().unwrap_or_default().to_owned(),
+            problems: texts(&get["problems"]),
+            info: vault,
+            status: loaded.status.unwrap_or_default(),
+            conflicts,
+        };
+        self.panel.schema = Some(schema);
+        self.panel.base_hash.clone_from(&data.base_hash);
+        let stale = std::mem::take(&mut self.panel.stale);
+        let idle = (self.idle)().is_some();
+        self.shell.settings(Box::new(move |s| {
+            s.load(data);
+            s.stale |= stale;
+            s.idle_available = idle;
+        }));
+    }
+
+    fn on_settings(&mut self, event: settings::Event) {
+        match event {
+            settings::Event::Change(change) => {
+                // Something newer has been asked for than what was refused.
+                self.panel.refused.clear();
+                self.panel.stale = false;
+                if change.key == "appearance" {
+                    self.prefs.dark = match change.value.as_ref().and_then(Value::as_str) {
+                        Some("light") => Some(false),
+                        Some("dark") => Some(true),
+                        _ => None,
+                    };
+                    self.apply_theme();
+                    self.refresh_tray();
+                }
+                self.panel.changes += 1;
+                self.panel.queue.push_back(change);
+                self.write_next();
+            }
+            settings::Event::Reapply => {
+                self.panel.changes += 1;
+                self.panel.queue.extend(self.panel.refused.drain(..));
+                self.write_next();
+            }
+            settings::Event::Pause("off") => self.on_tray("resume"),
+            settings::Event::Pause(length) => self.on_tray(&format!("pause:{length}")),
+            settings::Event::BackupNow => {
+                self.shell.settings(Box::new(|s| {
+                    s.errors.remove("backup.run");
+                }));
+                self.background(|dt| Done::BackedUp(dt.call(&["backup"], None)));
+            }
+            settings::Event::OpenNote(path) => self.action(None, vec!["edit".into(), "--".into(), path]),
+            settings::Event::Close => {
+                self.panel.open = false;
+                self.shell.hide_settings();
+            }
+            settings::Event::Closed => self.panel.open = false,
+        }
+    }
+
+    fn write_next(&mut self) {
+        if self.panel.writing {
+            return;
+        }
+        let Some(change) = self.panel.queue.pop_front() else { return };
+        self.panel.writing = true;
+        let args = change_args(&change, &self.panel.base_hash);
+        self.background(move |dt| {
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            Done::Changed(change, dt.call(&args, None))
+        });
+    }
+
+    fn changed(&mut self, change: settings::Change, result: Result<Value, DtError>) {
+        self.panel.writing = false;
+        let key = change.key.clone();
+        match result {
+            Ok(reply) => {
+                if let Some(hash) = reply["base_hash"].as_str() {
+                    hash.clone_into(&mut self.panel.base_hash);
+                }
+                let warnings = texts(&reply["warnings"]);
+                if !warnings.is_empty() {
+                    let note = settings::reason(&warnings.join("; "));
+                    self.shell.settings(Box::new(move |s| {
+                        s.notes.insert(key, note);
+                    }));
+                }
+            }
+            Err(error) if error.code == "changed" => {
+                // The rest were made against the same old values.
+                self.panel.refused = std::iter::once(change).chain(self.panel.queue.drain(..)).collect();
+                self.panel.stale = true;
+            }
+            Err(error) => {
+                let message = settings::reason(&error.message);
+                self.shell.settings(Box::new(move |s| {
+                    s.errors.insert(key, message);
+                }));
+            }
+        }
+        self.write_next();
+        if !self.panel.writing {
+            // Everything that follows from the settings, at once.
+            self.load_settings();
+            self.load_config();
+            self.poll(false);
+        }
+    }
+
+    fn backed_up(&mut self, result: Result<Value, DtError>) {
+        let failed = result.err().map(|e| told(&e));
+        self.shell.settings(Box::new(move |s| {
+            s.backing_up = false;
+            if let Some(failed) = failed {
+                s.errors.insert("backup.run".into(), failed);
+            }
+        }));
+        self.load_settings();
+    }
+
     // --- answers from dt ---------------------------------------------------------
 
     fn notify(&self, title: &str, body: &str) {
-        if self.settings.notifications {
+        if self.prefs.notifications {
             self.shell.notify(title, body);
         }
     }
@@ -782,6 +1042,9 @@ impl<S: Shell> Controller<S> {
                 self.shell.capture(Box::new(move |s| s.clipboard = Some(text)));
             }
             Done::Answered(result) => self.answered(result),
+            Done::Settings(asked, loaded) => self.settings_loaded(asked, *loaded),
+            Done::Changed(change, result) => self.changed(change, result),
+            Done::BackedUp(result) => self.backed_up(result),
             Done::Action(say, result) => match result {
                 Ok(_) => {
                     if let Some(say) = say {
@@ -789,6 +1052,9 @@ impl<S: Shell> Controller<S> {
                     }
                     // Acks come through here too; a pause changes the menu.
                     self.poll(false);
+                    if self.panel.open {
+                        self.load_settings();
+                    }
                 }
                 Err(error) => self.notify("daily-tracker", &told(&error)),
             },
@@ -806,7 +1072,7 @@ impl<S: Shell> Controller<S> {
         }
         if let Ok(found) = config.settings {
             let values = &found["values"];
-            self.settings = Settings {
+            self.prefs = Prefs {
                 dark: match values["appearance"].as_str() {
                     Some("light") => Some(false),
                     Some("dark") => Some(true),
@@ -816,6 +1082,12 @@ impl<S: Shell> Controller<S> {
                 skip_when_idle: values["checkins.skip_when_idle"].as_bool().unwrap_or(true),
                 notifications: values["notifications"].as_bool().unwrap_or(true),
             };
+            // Where the app holds the shortcut itself, the tray and the card name it.
+            if let Some(keys) = values["hotkey"].as_str()
+                && self.hotkey.is_some()
+            {
+                self.hotkey = Some(settings::key_label(keys));
+            }
             self.apply_theme();
         }
     }

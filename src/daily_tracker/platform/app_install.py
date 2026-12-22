@@ -140,6 +140,16 @@ def _link(launcher: Path, target: Path, files: list[str]) -> None:
     files.append(str(launcher))
 
 
+def _linux_autostart(dt: Path, login: bool, files: list[str]) -> None:
+    places = _linux_places()
+    if login:
+        _write(places["autostart"],
+               desktop_entry(places["launcher"], dt, autostart=True).encode(), files)
+    else:
+        paths.guard(places["autostart"].parent)
+        places["autostart"].unlink(missing_ok=True)
+
+
 def _install_linux(binary: bytes, dt: Path, login: bool, files: list[str]) -> Path:
     places = _linux_places()
     app = data_root() / "app" / version() / BINARY
@@ -147,11 +157,7 @@ def _install_linux(binary: bytes, dt: Path, login: bool, files: list[str]) -> Pa
     _link(places["launcher"], app, files)
     _write(places["entry"],
            desktop_entry(places["launcher"], dt, autostart=False).encode(), files)
-    if login:
-        _write(places["autostart"],
-               desktop_entry(places["launcher"], dt, autostart=True).encode(), files)
-    else:
-        places["autostart"].unlink(missing_ok=True)
+    _linux_autostart(dt, login, files)
     return places["launcher"]
 
 
@@ -181,14 +187,21 @@ def _install_macos(binary: bytes, dt: Path, login: bool, files: list[str],
                             capture_output=True, text=True)
     if signed.returncode:
         warnings.append(f"could not sign the app: {signed.stderr.strip()}")
+    _mac_agent(dt, login, files)
+    return places["bundle"]
+
+
+def _mac_agent(dt: Path, login: bool, files: list[str]) -> None:
+    places = _mac_places()
+    app = places["bundle"] / "Contents" / "MacOS" / BINARY
     if login:
         _write(places["agent"], plistlib.dumps({
             "Label": APP_ID, "ProgramArguments": [str(app), "--dt", str(dt)],
             "RunAtLoad": True, "ProcessType": "Interactive",
         }), files)
     else:
+        paths.guard(places["agent"].parent)
         places["agent"].unlink(missing_ok=True)
-    return places["bundle"]
 
 
 # --- Windows ------------------------------------------------------------------------
@@ -254,6 +267,26 @@ def install(*, binary: Path | None = None, login: bool = True) -> dict:
     else:
         app = _install_linux(data, dt, login, files)
     return {"version": version(), "app": str(app), "files": files, "warnings": warnings}
+
+
+def set_login(enabled: bool) -> bool:
+    """Start at sign-in, or not. False if the app is not installed here."""
+    files: list[str] = []
+    if sys.platform == "win32":
+        app = _windows_places()["folder"] / f"{NAME}.exe"
+        if not app.is_file():
+            return False
+        paths.guard(app)
+        _windows_login(f'"{app}" --dt "{dt_command()}"' if enabled else None)
+    elif sys.platform == "darwin":
+        if not _mac_places()["bundle"].is_dir():
+            return False
+        _mac_agent(dt_command(), enabled, files)
+    else:
+        if not _linux_places()["launcher"].is_symlink():
+            return False
+        _linux_autostart(dt_command(), enabled, files)
+    return True
 
 
 def uninstall() -> dict:

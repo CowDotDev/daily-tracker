@@ -24,9 +24,11 @@
                       "children": [
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-0",
                           "name": "General",
                           "role": "list-item",
                           "states": [
@@ -35,9 +37,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-1",
                           "name": "Check-ins",
                           "role": "list-item",
                           "states": [
@@ -46,9 +50,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-2",
                           "name": "Calendar",
                           "role": "list-item",
                           "states": [
@@ -57,9 +63,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-3",
                           "name": "Flows",
                           "role": "list-item",
                           "states": [
@@ -68,9 +76,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-4",
                           "name": "AI",
                           "role": "list-item",
                           "states": [
@@ -79,9 +89,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-5",
                           "name": "Agents",
                           "role": "list-item",
                           "states": [
@@ -90,9 +102,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-6",
                           "name": "Tags",
                           "role": "list-item",
                           "states": [
@@ -101,9 +115,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-7",
                           "name": "Backup & Sync",
                           "role": "list-item",
                           "states": [
@@ -112,9 +128,11 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
+                          "key": "settings-tab-8",
                           "name": "Updates",
                           "role": "list-item",
                           "states": [
@@ -143,78 +161,69 @@
               "role": "group"
             },
             {
-              "name": "Version",
-              "role": "label"
-            },
-            {
-              "key": "label",
-              "name": "this device",
-              "role": "label"
-            },
-            {
-              "name": "0.4.2 · from releases",
-              "role": "label"
-            },
-            {
-              "name": "Checked today 12:00 · up to date",
-              "role": "label"
-            },
-            {
               "actions": [
-                "focus"
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
               ],
-              "name": "Check now",
-              "role": "button"
-            },
-            {
-              "name": "Channel",
-              "role": "label"
-            },
-            {
               "children": [
                 {
                   "actions": [
-                    "focus"
+                    "scroll-into-view"
                   ],
-                  "key": "segment0",
-                  "name": "Stable",
-                  "position": 1,
-                  "role": "radio-button",
-                  "states": [
-                    "checked"
-                  ]
+                  "name": "Version",
+                  "role": "label"
                 },
                 {
                   "actions": [
-                    "focus"
+                    "scroll-into-view"
                   ],
-                  "key": "segment1",
-                  "name": "Edge",
-                  "position": 2,
-                  "role": "radio-button",
-                  "states": [
-                    "unchecked"
-                  ]
-                }
-              ],
-              "name": "Channel",
-              "role": "radio-group",
-              "setSize": 2
-            },
-            {
-              "name": "Updates",
-              "role": "label"
-            },
-            {
-              "children": [
+                  "key": "label",
+                  "name": "this device",
+                  "role": "label"
+                },
                 {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "0.4.2 · from releases",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Checked today 12:00 · up to date",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Check now",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Channel",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
                   "children": [
                     {
                       "actions": [
-                        "focus"
+                        "click",
+                        "focus",
+                        "scroll-into-view"
                       ],
-                      "key": "item0",
-                      "name": "Tell me",
+                      "key": "segment0",
+                      "name": "Stable",
                       "position": 1,
                       "role": "radio-button",
                       "states": [
@@ -223,10 +232,12 @@
                     },
                     {
                       "actions": [
-                        "focus"
+                        "click",
+                        "focus",
+                        "scroll-into-view"
                       ],
-                      "key": "item1",
-                      "name": "Install automatically",
+                      "key": "segment1",
+                      "name": "Edge",
                       "position": 2,
                       "role": "radio-button",
                       "states": [
@@ -234,24 +245,90 @@
                       ]
                     }
                   ],
-                  "key": "items",
-                  "role": "group",
+                  "name": "Channel",
+                  "role": "radio-group",
                   "setSize": 2
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Updates",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "click",
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "key": "item0",
+                          "name": "Tell me",
+                          "position": 1,
+                          "role": "radio-button",
+                          "states": [
+                            "checked"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "click",
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "key": "item1",
+                          "name": "Install automatically",
+                          "position": 2,
+                          "role": "radio-button",
+                          "states": [
+                            "unchecked"
+                          ]
+                        }
+                      ],
+                      "key": "items",
+                      "role": "group",
+                      "setSize": 2
+                    }
+                  ],
+                  "name": "Updates",
+                  "role": "radio-group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "Previous version 0.4.1",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Roll back to 0.4.1",
+                  "role": "button"
                 }
               ],
-              "name": "Updates",
-              "role": "radio-group"
-            },
-            {
-              "name": "Previous version 0.4.1",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "focus"
+              "key": "settings-content-8",
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
               ],
-              "name": "Roll back to 0.4.1",
-              "role": "button"
+              "states": [
+                "clips"
+              ]
             }
           ],
           "key": "shot",
