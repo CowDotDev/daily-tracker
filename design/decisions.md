@@ -82,11 +82,11 @@ AI, Agents and checkout mode (SET-05 to 08, 12) are still drawn by the gallery a
 | S13 | Enter presses buttons and opens lists, as Space does. In quick capture Enter saves. | A window with nothing to save. |
 | S14 | The window asks a tiling desktop to float it, and its rows narrow if it is tiled. | Not said. |
 
-## 2026-12-22 · Where Settings › Updates differs from SET-11 (not yet approved)
+## 2026-12-22 · Where Settings › Updates differs from SET-11 (approved)
 
 Found by the owner on the first real update: nothing on the tab installed the version it
 said was available, and an automatic install showed only a greyed **Check now**. SET-11
-draws neither state.
+draws neither state. The owner approved U1 to U3 on 2026-12-22.
 
 | # | In the app | Why |
 |---|---|---|
