@@ -1,5 +1,5 @@
 //! The issue panel (ISS): a summary that could not be written, what it cost, and what
-//! can be done about it. One issue per window. `dt` does all of the work; this shows
+//! can be done about it; or a week that ended with no rollup. One per window. `dt` does all of the work; this shows
 //! what `dt issues show` says and asks for what is pressed.
 
 use daily_tracker_theme::space;
@@ -128,6 +128,24 @@ impl Open {
     }
 }
 
+/// A week that is over and has no rollup, as `dt status` lists it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Missed {
+    /// `2026-W10`
+    pub week: String,
+    /// `Mon 2 Mar`, its Monday.
+    pub from: String,
+    /// One was written before the week ended, and never brought up to date.
+    pub early: bool,
+}
+
+impl Missed {
+    /// `Weekly rollup · week of Mon 2 Mar`
+    pub fn title(&self) -> String {
+        format!("Weekly rollup · week of {}", self.from)
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum View {
     #[default]
@@ -144,13 +162,28 @@ pub enum View {
         reused: bool,
     },
     /// ISS-06.
-    Resolved { title: String, message: String, path: String },
+    Resolved {
+        title: String,
+        message: String,
+        path: String,
+    },
     /// ISS-07.
     Confirm(Box<Open>),
     /// ISS-08.
-    Dismissed { title: String },
+    Dismissed {
+        title: String,
+    },
     /// `dt` could not say what is wrong.
     Failed(String),
+    /// A week without a rollup: write it, or leave it.
+    Missed(Missed),
+    Writing {
+        title: String,
+    },
+    /// It was left.
+    Skipped {
+        title: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,6 +192,8 @@ pub enum Event {
     Retry,
     /// Retry once on the pricier model.
     Escalate,
+    /// Write the rollup of a missed week.
+    Write,
     /// **Always use …**, which asks first.
     Always,
     /// It was confirmed.
@@ -470,6 +505,34 @@ pub fn body(ui: &mut Ui, s: &IssuePanel) -> El {
         }
         View::Failed(message) => {
             (None, col().w_full().child(ui.fail(message.clone())), Some(ui.split(rune::el(), close(ui))))
+        }
+        View::Missed(missed) => {
+            let said = if missed.early {
+                "Its rollup was written before the week ended, so it may be missing something."
+            } else {
+                "The week ended without a rollup."
+            };
+            let mut body = col().w_full().gap(space::MD);
+            if let Some(error) = &s.error {
+                body = body.child(ui.fail(error.clone()));
+            }
+            body = body.child(ui.text(said)).child(ui.muted("Writing it makes one Copilot call."));
+            let right = vec![primary(ui, s, "Write rollup", Press::Primary, Event::Write)];
+            let dismiss = button(ui, "Dismiss", Press::Ghost, Event::Dismiss);
+            (Some(header(ui, &missed.title(), None)), body, Some(footer_split(ui, vec![dismiss], right)))
+        }
+        View::Writing { title } => {
+            let body = col()
+                .w_full()
+                .gap(space::MD)
+                .child(ui.busy("Writing the weekly rollup…"))
+                .child(Progress::new(s.progress).color(ui.k.c.bg_accent).build(&ui.k));
+            let foot = ui.split(ui.caption("You can close this; it carries on."), close(ui));
+            (Some(header(ui, title, None)), body, Some(foot))
+        }
+        View::Skipped { title } => {
+            let toast = Toast::new("skipped", "Dismissed. You won't be asked about this week again.").build(&ui.k);
+            (Some(header(ui, title, None)), col().w_full().gap(space::MD).child(toast), None)
         }
     };
     ui.page(head, body, foot)

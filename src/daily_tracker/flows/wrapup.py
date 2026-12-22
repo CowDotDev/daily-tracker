@@ -14,7 +14,7 @@ from .. import costs, issues, markdown, resources, tagging, todos, vault
 from ..ctx import Ctx
 from ..harness import registry as agents
 from ..llm import guard
-from . import Flow, Session, chat_summary, register
+from . import Flow, Options, Session, chat_summary, register
 
 SECTION = "Wrap-Up"
 COST = "Cost"
@@ -28,7 +28,7 @@ _TODOS = 30
 _POINT = re.compile(r"^\s*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]?\][ \t]*)?)?")
 _HEADING = re.compile(r"^\s*#{1,6}[ \t]+(.*?)[ \t:]*$")
 _TASKS = {"plan": "briefing", "chat_summary": "agent summary", "wrapup": "wrap-up",
-          "meeting_tidy": "meeting tidy", "test": "connection test"}
+          "weekly": "weekly rollup", "meeting_tidy": "meeting tidy", "test": "connection test"}
 
 _TAGGED = {"type": "array", "items": {
     "type": "object", "required": ["id", "tags"],
@@ -122,7 +122,7 @@ def tidy(text: str) -> str:
 # --- what code writes itself ---------------------------------------------------------
 
 
-def _usd(value: float) -> str:
+def usd(value: float) -> str:
     return f"${value:.4f}"
 
 
@@ -138,15 +138,23 @@ def _tokens(value: int) -> str:
 
 def cost_section(ctx: Ctx, day: dt.date) -> str:
     """The day's cost over all devices: dt's own, then your agents' apart from it."""
-    data = costs.report(ctx, day, day)
-    lines = [f"- dt: {_usd(data['usd'])} ({_many(data['calls'], 'call')})"]
+    return "\n".join(cost_lines(ctx, costs.report(ctx, day, day)))
+
+
+def cost_lines(ctx: Ctx, data: dict, by_day: bool = False) -> list[str]:
+    """A cost report as the notes write it."""
+    lines = [f"- dt: {usd(data['usd'])} ({_many(data['calls'], 'call')})"]
     if data["by_category"]:
         lines.append("  - by task: " + " · ".join(
-            f"{_TASKS.get(key, key)} {_usd(group['usd'])}"
+            f"{_TASKS.get(key, key)} {usd(group['usd'])}"
             for key, group in data["by_category"].items()))
+        if by_day:
+            lines.append("  - by day: " + " · ".join(
+                f"{dt.date.fromisoformat(key):%a} {usd(group['usd'])}"
+                for key, group in sorted(data["by_day"].items())))
         lines.append("  - by device: " + " · ".join(
-            f"{group['name']} {_usd(group['usd'])}" for group in data["by_device"].values()))
-    lines += [f"- {x['attempt']}: {_many(x['calls'], 'call')} · {x['model']} · {_usd(x['usd'])}"
+            f"{group['name']} {usd(group['usd'])}" for group in data["by_device"].values()))
+    lines += [f"- {x['attempt']}: {_many(x['calls'], 'call')} · {x['model']} · {usd(x['usd'])}"
               for x in data["extra"]]
     if data["unpriced"]:
         lines.append(f"- {_many(data['unpriced'], 'call')} on a model with no known price")
@@ -155,7 +163,7 @@ def cost_section(ctx: Ctx, day: dt.date) -> str:
         names = {source.id: source.name for source in agents.sources(ctx)}
         for key, total in data["agents"].items():
             lines.append(f"  - {names.get(key, key)}: {_agent(total)}")
-    return "\n".join(lines)
+    return lines
 
 
 def _agent(total: dict) -> str:
@@ -164,12 +172,12 @@ def _agent(total: dict) -> str:
     said = _many(total["sessions"], "session")
     if not tokens:
         return f"{said}, usage not recorded"
-    said += f", {_tokens(tokens)} tokens, {_usd(total['usd'])}"
+    said += f", {_tokens(tokens)} tokens, {usd(total['usd'])}"
     if total["unpriced_tokens"]:
         said += f" ({_tokens(total['unpriced_tokens'])} tokens with no known price)"
     devices = total["by_device"].values()
     if len(devices) > 1:
-        said += " (" + " · ".join(f"{d['name']} {_usd(d['usd'])}" for d in devices) + ")"
+        said += " (" + " · ".join(f"{d['name']} {usd(d['usd'])}" for d in devices) + ")"
     return said
 
 
@@ -246,6 +254,12 @@ def written(ctx: Ctx, day: dt.date) -> str:
     return issues.without_blocks(body).strip()
 
 
+def _then(ctx: Ctx, day: dt.date, options: Options) -> dict | None:
+    from . import weekly
+
+    return weekly.after_wrapup(ctx, day, options)
+
+
 register(Flow("wrapup", "Wrap-up", SECTION, write, "wrapup_done",
-              steps=(chat_summary.STEP, STEP),
+              steps=(chat_summary.STEP, STEP), then=_then,
               places={chat_summary.STEP: ("Agent Chat Summary", chat_summary.SECTION)}))

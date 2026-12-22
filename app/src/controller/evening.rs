@@ -8,24 +8,31 @@ use std::time::Duration;
 use super::{Controller, Done, Msg, Shell, Timer, Writing, card_seconds, day_label, sentence, told};
 use crate::checkin::{Question, Wrap};
 use crate::dt::{DtError, Value};
-use crate::issue::{Event, Open, View};
+use crate::issue::{Event, Missed, Open, View};
 
 /// How long the card says the wrap-up is saved (CHK-09).
 const SAVED_SHOWS: Duration = Duration::from_secs(10);
 /// How long the panel says an issue is dismissed.
 const DISMISSED_SHOWS: Duration = Duration::from_secs(3);
+/// Marks a week without a rollup among the issues' ids.
+const MISSED: &str = "missed:";
 
 /// An open issue, as `dt status` lists it.
 struct Listed {
     id: String,
     label: String,
     date: String,
+    /// Not an issue of a note: a week with no rollup.
+    missed: Option<Missed>,
 }
 
 impl Listed {
     /// `Wrap-up · Mon 9 Mar`
     fn title(&self) -> String {
-        format!("{} · {}", self.label, day_label(&self.date))
+        match &self.missed {
+            Some(missed) => format!("Weekly rollup missed · week of {}", missed.from),
+            None => format!("{} · {}", self.label, day_label(&self.date)),
+        }
     }
 }
 
@@ -49,6 +56,8 @@ pub(super) struct Evening {
     pub owed: Option<String>,
     /// What is being written again from the menu.
     pub regenerating: Option<&'static str>,
+    /// The missed week that is being written from the panel.
+    pub writing_week: Option<String>,
     issues: Vec<Listed>,
     /// Issues that have had their one notification, on this device.
     notified: Option<BTreeSet<String>>,
@@ -147,6 +156,8 @@ impl<S: Shell> Controller<S> {
     pub(super) fn wrapped(&mut self, date: &str, asked: bool, result: Result<Value, DtError>) {
         self.evening.wrapping = None;
         let found = reply(result);
+        // The week's last wrap-up writes the weekly rollup too.
+        let weekly = (said(&found["weekly"], "status") == "ran").then(|| found["weekly"].clone());
         let status = said(&found, "status");
         let message = sentence(&said(&found, "message"));
         let path = said(&found, "path");
@@ -178,7 +189,7 @@ impl<S: Shell> Controller<S> {
             self.shell.check_in(Box::new(move |s| s.wrap = Some(shown)));
         } else {
             match status.as_str() {
-                "ran" => {
+                "ran" if weekly.is_none() => {
                     self.notify("Wrap-up saved", &format!("{sessions} · {entries}"));
                     self.note_click = (!path.is_empty()).then_some(path);
                 }
@@ -188,7 +199,29 @@ impl<S: Shell> Controller<S> {
                 _ => {}
             }
         }
+        if let Some(weekly) = weekly {
+            self.say_rolled_up(&weekly, "Weekly rollup written");
+        }
         self.poll(false);
+    }
+
+    /// The scheduled rollup came back. A failure has its own notification, or sorts
+    /// itself out.
+    pub(super) fn rolled_up(&mut self, result: Result<Value, DtError>) {
+        self.rolling = false;
+        let found = reply(result);
+        if said(&found, "status") == "ran" {
+            self.say_rolled_up(&found, "Weekly rollup written");
+        }
+        self.poll(false);
+    }
+
+    /// Says which week was written; a click opens it.
+    pub(super) fn say_rolled_up(&mut self, reply: &Value, title: &str) {
+        let week = said(reply, "week");
+        self.notify(title, &format!("{} · {week}", self.vault));
+        let path = said(reply, "path");
+        self.note_click = (!path.is_empty()).then_some(path);
     }
 
     /// **Wrap up** from the menu: the last question, then the wrap-up, on this device.
@@ -239,15 +272,20 @@ impl<S: Shell> Controller<S> {
             "plan" => return self.write_briefing(Writing { date, asked: true, refresh: true }),
             "chat_summary" => ("Agent Chat Summary", &["wrap", "--headless", "--only", "chat_summary"]),
             "wrapup" => ("Wrap-up", &["wrap", "--headless", "--refresh"]),
+            // The one you have been reading, which early in a week is last week's.
+            "weekly" => ("Weekly rollup", &["week", "--headless", "--refresh", "--week", "latest"]),
             _ => return,
         };
         if self.evening.regenerating.is_some() || self.evening.wrapping.is_some() {
             return;
         }
         self.evening.regenerating = Some(label);
+        let dated = what != "weekly";
         self.background(move |dt| {
             let mut args = args.to_vec();
-            args.extend(["--date", date.as_str()]);
+            if dated {
+                args.extend(["--date", date.as_str()]);
+            }
             let result = dt.call_long(&args);
             Done::Regenerated(label, date, result)
         });
@@ -256,8 +294,14 @@ impl<S: Shell> Controller<S> {
     pub(super) fn regenerated(&mut self, label: &str, date: &str, result: Result<Value, DtError>) {
         self.evening.regenerating = None;
         let found = reply(result);
+        if said(&found["weekly"], "status") == "ran" {
+            self.say_rolled_up(&found["weekly"], "Weekly rollup written");
+        }
         let message = sentence(&said(&found, "message"));
         match found["status"].as_str().unwrap_or_default() {
+            "ran" if !said(&found, "week").is_empty() => {
+                self.say_rolled_up(&found, &format!("{label} written again"));
+            }
             "ran" => {
                 let day = format!("{} · {}", self.vault, day_label(date));
                 self.notify(&format!("{label} written again"), &day);
@@ -280,8 +324,16 @@ impl<S: Shell> Controller<S> {
             .iter()
             .filter_map(|issue| {
                 let id = issue["id"].as_str()?.to_owned();
-                Some(Listed { id, label: said(issue, "label"), date: said(issue, "date") })
+                Some(Listed { id, label: said(issue, "label"), date: said(issue, "date"), missed: None })
             })
+            .chain(status["missed_weeks"].as_array().into_iter().flatten().filter_map(|found| {
+                let week = found["week"].as_str()?.to_owned();
+                let from = day_label(found["from"].as_str()?);
+                let early = found["early"].as_bool().unwrap_or(false);
+                let id = format!("{MISSED}{week}");
+                let missed = Some(Missed { week, from, early });
+                Some(Listed { id, label: "Weekly rollup".into(), date: String::new(), missed })
+            }))
             .collect();
         let file = self.notified_file();
         let notified = self.evening.notified.get_or_insert_with(|| {
@@ -289,12 +341,18 @@ impl<S: Shell> Controller<S> {
             read.and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
         });
         let open: BTreeSet<String> = self.evening.issues.iter().map(|i| i.id.clone()).collect();
-        let new: Vec<(String, String)> = self
+        let new: Vec<(String, String, String)> = self
             .evening
             .issues
             .iter()
             .filter(|i| !notified.contains(&i.id))
-            .map(|i| (i.id.clone(), i.label.clone()))
+            .map(|i| match &i.missed {
+                Some(missed) => {
+                    let body = format!("Week of {}. Open to write it.", missed.from);
+                    (i.id.clone(), "Weekly rollup missed".into(), body)
+                }
+                None => (i.id.clone(), format!("{} needs attention", i.label), "Open to retry.".into()),
+            })
             .collect();
         if *notified == open {
             return;
@@ -307,8 +365,8 @@ impl<S: Shell> Controller<S> {
                 eprintln!("could not remember what was notified: {error}");
             }
         }
-        for (id, label) in new {
-            self.notify(&format!("{label} needs attention"), "Open to retry.");
+        for (id, title, body) in new {
+            self.notify(&title, &body);
             self.evening.click = Some(id);
         }
     }
@@ -340,6 +398,11 @@ impl<S: Shell> Controller<S> {
             self.shell.show_issue();
             return;
         }
+        if let Some(week) = id.strip_prefix(MISSED) {
+            let week = week.to_owned();
+            self.open_missed(id, &week);
+            return;
+        }
         let title = self.evening.issues.iter().find(|i| i.id == id).map_or_else(String::new, Listed::title);
         self.evening.panel = Some(Panel { id, title, found: None, retrying: false });
         self.cancel(Timer::CloseIssue);
@@ -349,6 +412,111 @@ impl<S: Shell> Controller<S> {
         }));
         self.shell.show_issue();
         self.load_issue(None);
+    }
+
+    /// The panel for a week without a rollup. `dt status` has said all there is to say.
+    fn open_missed(&mut self, id: String, week: &str) {
+        let listed = self.evening.issues.iter().find(|i| i.id == id).and_then(|i| i.missed.clone());
+        let writing = self.evening.writing_week.as_deref() == Some(week);
+        // Written or dismissed since the notification was made.
+        let Some(missed) = listed else { return };
+        let title = missed.title();
+        let view = if writing { View::Writing { title: title.clone() } } else { View::Missed(missed) };
+        self.evening.panel = Some(Panel { id, title, found: None, retrying: writing });
+        self.cancel(Timer::CloseIssue);
+        let dark = self.dark();
+        self.shell.issue(Box::new(move |s| {
+            (s.view, s.details_open, s.error, s.dark) = (view, false, None, dark);
+        }));
+        self.shell.show_issue();
+    }
+
+    /// The missed week the panel is about.
+    fn panel_week(&self) -> Option<String> {
+        self.evening.panel.as_ref().and_then(|p| p.id.strip_prefix(MISSED)).map(str::to_owned)
+    }
+
+    /// **Write rollup**.
+    fn write_missed(&mut self) {
+        let Some(week) = self.panel_week() else { return };
+        if self.evening.writing_week.is_some() || self.read_only || self.mismatch {
+            return;
+        }
+        let Some(panel) = &mut self.evening.panel else { return };
+        panel.retrying = true;
+        let title = panel.title.clone();
+        self.evening.writing_week = Some(week.clone());
+        self.show_view(View::Writing { title }, None);
+        self.background(move |dt| {
+            let result = dt.call_long(&["week", "--headless", "--if-not-done", "--week", week.as_str()]);
+            Done::MissedWritten(week, result)
+        });
+    }
+
+    pub(super) fn missed_written(&mut self, week: &str, result: Result<Value, DtError>) {
+        self.evening.writing_week = None;
+        let here = self.panel_week().as_deref() == Some(week);
+        if let Some(panel) = self.evening.panel.as_mut().filter(|_| here) {
+            panel.retrying = false;
+        }
+        let found = reply(result);
+        let message = sentence(&said(&found, "message"));
+        match said(&found, "status").as_str() {
+            "ran" => {
+                if here {
+                    self.close_issue();
+                }
+                self.say_rolled_up(&found, "Weekly rollup written");
+            }
+            "skipped" if here => {
+                let title = self.evening.panel.as_ref().map(|p| p.title.clone()).unwrap_or_default();
+                let message = "Already written.".into();
+                self.show_view(View::Resolved { title, message, path: String::new() }, None);
+            }
+            // It is an issue of the note now, with its own notification and panel.
+            "issue" => {
+                self.say_again(&found);
+                self.poll(false);
+                if here {
+                    self.evening.panel = None;
+                    self.open_issue(said(&found["issue"], "id"));
+                }
+                return;
+            }
+            _ if here => {
+                let listed = self.evening.issues.iter().find(|i| i.id.strip_prefix(MISSED) == Some(week));
+                if let Some(missed) = listed.and_then(|i| i.missed.clone()) {
+                    self.show_view(View::Missed(missed), Some(message));
+                }
+            }
+            _ => self.notify("Couldn't write the weekly rollup", &message),
+        }
+        self.poll(false);
+    }
+
+    /// **Dismiss**: this week is not pointed out again, on any device.
+    fn dismiss_missed(&mut self, week: String) {
+        if self.panel_week().is_none() || self.evening.writing_week.is_some() {
+            return;
+        }
+        self.background(move |dt| {
+            let result = dt.call(&["week", "--dismiss", "--week", week.as_str()], None);
+            Done::MissedDismissed(week, result)
+        });
+    }
+
+    pub(super) fn missed_dismissed(&mut self, week: &str, result: Result<Value, DtError>) {
+        if self.panel_week().as_deref() == Some(week) {
+            match result {
+                Ok(_) => {
+                    let title = self.evening.panel.as_ref().map(|p| p.title.clone()).unwrap_or_default();
+                    self.show_view(View::Skipped { title }, None);
+                    self.after(DISMISSED_SHOWS, Timer::CloseIssue);
+                }
+                Err(error) => self.shell.issue(Box::new(move |s| s.error = Some(told(&error)))),
+            }
+        }
+        self.poll(false);
     }
 
     /// Reads the panel's issue again. `error` is what the last press could not do.
@@ -472,6 +640,7 @@ impl<S: Shell> Controller<S> {
         match event {
             Event::ToggleDetails => self.shell.issue(Box::new(|s| s.details_open = !s.details_open)),
             Event::Retry => self.retry(false),
+            Event::Write => self.write_missed(),
             Event::Escalate => self.retry(true),
             Event::Always => {
                 if let Some(found) = found {
@@ -496,6 +665,10 @@ impl<S: Shell> Controller<S> {
                 });
             }
             Event::Dismiss => {
+                if let Some(week) = self.panel_week() {
+                    self.dismiss_missed(week);
+                    return;
+                }
                 let Some(found) = found else { return };
                 let id = found.id.clone();
                 self.background(move |dt| {

@@ -172,7 +172,7 @@ impl Drop for App {
 }
 
 fn status() -> Value {
-    json!({"api_version": 7, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
+    json!({"api_version": 8, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
            "entries_today": 7, "paused_until": null, "plan_done": false, "wrapup_done": false})
 }
 
@@ -1597,6 +1597,108 @@ fn regenerate_writes_one_section_again() {
     );
     assert_eq!(app.commands("plan --headless"), ["plan --headless --date 2026-03-09 --refresh"]);
     assert!(notified(&app).iter().any(|l| l.starts_with("notify: Wrap-up written again")));
+}
+
+#[test]
+fn the_weekly_rollup_is_written_again_from_the_menu() {
+    let dt = mock_dt();
+    dt.reply("week", json!({"status": "ran", "path": "Weekly/2026/2026-W10.md", "week": "2026-W10"}));
+    let mut app = App::new(dt.clone());
+    app.send(Msg::Tray("regen:weekly".into()));
+    assert_eq!(app.commands("week"), ["week --headless --refresh --week latest"]);
+    assert!(
+        notified(&app).iter().any(|l| l.starts_with("notify: Weekly rollup written again") && l.contains("2026-W10"))
+    );
+}
+
+#[test]
+fn a_wrap_up_that_writes_the_rollup_too_says_so() {
+    let dt = wrap_dt(true);
+    dt.reply(
+        "wrap",
+        json!({"status": "ran", "path": "Daily/2026/2026-03-09.md", "sessions": 0, "entries": 1,
+               "weekly": {"status": "ran", "path": "Weekly/2026/2026-W11.md", "week": "2026-W11"}}),
+    );
+    let mut app = App::new(dt.clone());
+    app.send(Msg::CheckIn(checkin::Event::Skip(String::new())));
+    assert!(notified(&app).iter().any(|l| l.contains("Weekly rollup written") && l.contains("2026-W11")));
+}
+
+const MISSED: &str = "missed:2026-W10";
+
+fn with_missed_week() -> Arc<MockDt> {
+    let dt = mock_dt();
+    let mut found = status();
+    found["issues"] = json!([]);
+    found["missed_weeks"] = json!([{"week": "2026-W10", "from": "2026-03-02", "to": "2026-03-08", "early": false}]);
+    dt.reply("status", found);
+    dt
+}
+
+#[test]
+fn a_missed_week_is_said_once_and_written_from_its_window() {
+    let dt = with_missed_week();
+    dt.reply("week", json!({"status": "ran", "path": "Weekly/2026/2026-W10.md", "week": "2026-W10"}));
+    let mut app = App::new(dt.clone());
+    assert_eq!(notified(&app), ["notify: Weekly rollup missed / Week of Mon 2 Mar. Open to write it."]);
+    app.send(Msg::Tray(format!("issue:{MISSED}")));
+    let IssueView::Missed(missed) = view(&app) else { panic!("the missed week") };
+    assert_eq!(missed.title(), "Weekly rollup · week of Mon 2 Mar");
+    assert!(app.commands("week").is_empty()); // nothing is spent until you press
+    app.send(Msg::Issue(issue::Event::Write));
+    assert_eq!(app.commands("week"), ["week --headless --if-not-done --week 2026-W10"]);
+    assert!(notified(&app).iter().any(|l| l.contains("Weekly rollup written")));
+}
+
+#[test]
+fn a_missed_week_can_be_dismissed() {
+    let dt = with_missed_week();
+    dt.reply("week", json!({"status": "dismissed", "week": "2026-W10"}));
+    let mut app = App::new(dt.clone());
+    app.send(Msg::Tray(format!("issue:{MISSED}")));
+    app.send(Msg::Issue(issue::Event::Dismiss));
+    assert_eq!(app.commands("week"), ["week --dismiss --week 2026-W10"]);
+    assert!(matches!(view(&app), IssueView::Skipped { .. }));
+    assert!(app.commands("issues").is_empty());
+}
+
+#[test]
+fn a_missed_week_that_cannot_be_written_says_why_and_stays() {
+    let dt = with_missed_week();
+    dt.reply("week", json!({"status": "unavailable", "message": "Copilot CLI is not installed"}));
+    let mut app = App::new(dt.clone());
+    app.send(Msg::Tray(format!("issue:{MISSED}")));
+    app.send(Msg::Issue(issue::Event::Write));
+    assert!(matches!(view(&app), IssueView::Missed(_)));
+    assert_eq!(app.c.shell.issue.borrow().error.as_deref(), Some("Copilot CLI is not installed"));
+}
+
+#[test]
+fn a_due_rollup_is_written_once() {
+    let dt = mock_dt();
+    dt.reply("week", json!({"status": "ran", "path": "Weekly/2026/2026-W11.md", "week": "2026-W11"}));
+    let due = json!({"due": [], "flows": [{"kind": "weekly", "date": "2026-03-13", "role": "primary"}]});
+    let mut app = App::new(dt.clone());
+    dt.reply("due", due.clone());
+    dt.reply("due", due);
+    app.wait(125.0);
+    assert_eq!(app.commands("week"), ["week --headless --if-not-done --date 2026-03-13"]);
+    assert_eq!(notified(&app).iter().filter(|l| l.contains("Weekly rollup written")).count(), 1);
+}
+
+#[test]
+fn a_rollup_waits_for_a_wrap_up_that_is_due_with_it() {
+    let dt = wrap_dt(true);
+    let mut app = App::new(dt.clone());
+    dt.reply(
+        "due",
+        json!({"due": [], "flows": [
+            {"kind": "wrapup", "date": "2026-03-13", "role": "primary"},
+            {"kind": "weekly", "date": "2026-03-13", "role": "primary"},
+        ]}),
+    );
+    app.wait(65.0);
+    assert!(app.commands("week").is_empty());
 }
 
 #[test]

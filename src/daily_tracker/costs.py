@@ -122,6 +122,7 @@ def report(ctx: Ctx, first: dt.date, last: dt.date, device: str = "all") -> dict
         found = [line for line in found if line.get("device") == device]
     categories: dict[str, dict] = {}
     devices: dict[str, dict] = {}
+    days: dict[str, dict] = {}
     extra: dict[str, dict] = {}
     agents: dict[str, dict] = {}
     total = {"calls": 0, "usd": 0.0}
@@ -138,6 +139,7 @@ def report(ctx: Ctx, first: dt.date, last: dt.date, device: str = "all") -> dict
         unpriced += line.get("est_usd") is None
         _add(categories, str(line.get("category", "other")), line)
         _add(devices, str(line.get("device", "unknown")), line)
+        _add(days, str(line.get("ts", ""))[:10], line)
         if line.get("attempt") in EXTRA_ATTEMPTS:
             _add(extra, f"{line['attempt']} {line.get('model', '')}", line)
     names = {d["device_id"]: d.get("name") for d in discovery.list_devices(ctx.vault.root)}
@@ -148,6 +150,7 @@ def report(ctx: Ctx, first: dt.date, last: dt.date, device: str = "all") -> dict
         "from": first.isoformat(), "to": last.isoformat(), "device": device, **total,
         "unpriced": unpriced, "unreadable": unreadable,
         "by_category": categories,
+        "by_day": days,
         "by_device": {key: {"name": names.get(key) or key, **value}
                       for key, value in devices.items()},
         "extra": [{"attempt": key.split(" ", 1)[0], "model": key.split(" ", 1)[1], **value}

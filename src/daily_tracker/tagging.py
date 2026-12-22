@@ -218,7 +218,7 @@ def _date_of(path: str, text: str) -> str:
         return ""
 
 
-def _notes(ctx: Ctx, types: registry.Registry, day: dt.date) -> list[Note]:
+def day_notes(ctx: Ctx, types: registry.Registry, day: dt.date) -> list[Note]:
     """Meetings, snippets, notes and the like made for that day."""
     titled = [(t.folder.split("{")[0].rstrip("/").casefold(), t.name)
               for t in types.note_types.values() if t.uses_title]
@@ -278,7 +278,7 @@ def read_day(ctx: Ctx, day: dt.date) -> Day:
     text = vault.read(ctx, path) or ""
     lines = markdown.split_lines(text)
     generated = {name.casefold() for name in daily.generated_sections}
-    found = Day(day, path, notes=_notes(ctx, types, day), captured=_captured(ctx, day))
+    found = Day(day, path, notes=day_notes(ctx, types, day), captured=_captured(ctx, day))
     for name in daily.generated_sections:
         span = markdown.find_section(lines, name)
         if span:

@@ -46,6 +46,7 @@ fn again(ui: &mut Ui, open: bool, live: bool) -> El {
         .item(item("Standup", "regen:plan"))
         .item(item("Agent Chat Summary", "regen:chat_summary"))
         .item(item("Wrap-Up", "regen:wrapup"))
+        .item(item("Weekly", "regen:weekly"))
         .open(open)
         .on_close(|s: &mut Capture| s.fallback_more = false)
         .build(&ui.k, &mut ui.layer)

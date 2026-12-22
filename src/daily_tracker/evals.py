@@ -20,10 +20,13 @@ from .clock import FixedClock
 from .ctx import Ctx, Vault, device_from
 from .errors import DtError
 
-FLOWS = ("plan", "chat_summary", "wrapup")
+FLOWS = ("plan", "chat_summary", "wrapup", "weekly")
 TODAY = dt.date(2026, 3, 9)
 _WORDS = 220  # in what the model wrote, headings aside
 _POINTS, _POINT_WORDS = 5, 22  # under each wrap-up heading
+# The weekly rollup: most points under a heading or a project, most words in one, and in all.
+_WEEK_POINTS = {"Highlights": 5, "Accomplishments": 6, "Agent Work": 4, "Brag Bullets": 4}
+_WEEK_POINT_WORDS, _WEEK_WORDS = 32, 400
 _VOCABULARY = ("auth", "flaky-tests", "ci", "release", "performance", "oncall")
 _PRECISION, _WRONG_PER_10, _FOUND = 0.8, 1.0, 0.5  # the tagging targets (plan §18)
 _REFERENCE = re.compile(r"\b[A-Z]{2,}-\d+\b|(?<![\w&])#\d+\b")
@@ -281,6 +284,76 @@ def _wrapup_case(ctx: Ctx, case: dict) -> dict:
             "tags": tag_score(case.get("tags", {}), texts, picked)}
 
 
+def weekly_problems(case: dict, sections: dict[str, str]) -> list[str]:
+    """What is wrong with the written parts of a weekly rollup, for one case."""
+    groups: dict[tuple[str, str], list[str]] = {}
+    for name, body in sections.items():
+        project = ""
+        for line in body.split("\n"):
+            if line.startswith("### "):
+                project = line[4:]
+            elif line.startswith("- ") and line != "- nothing noted" and not line.startswith(
+                    ("- No agent", "- Nothing noted")):
+                groups.setdefault((name, project), []).append(line[2:])
+
+    def said(*names: str) -> str:
+        return "\n".join(p for (name, _), points in groups.items() if name in names
+                         for p in points).casefold()
+
+    main = said("Highlights", "Accomplishments", "Brag Bullets")
+    everything = said(*_WEEK_POINTS)
+    found = [f"does not mention: {item}" for item in case.get("mentions", ())
+             if not _says(main, item)]
+    found += [f"must not say: {item}" for item in case.get("never", ())
+              if item.casefold() in everything]
+    found += [f"claims: {item}" for item in case.get("not_done", ())
+              if _says(said("Accomplishments", "Brag Bullets"), item)]
+    for project, words in case.get("projects", {}).items():
+        under = "\n".join(groups.get(("Accomplishments", project), [])).casefold()
+        if not _says(under, words):
+            found.append(f"not under {project}: {words}")
+    agents = said("Agent Work")
+    found += [f"Agent Work lacks: {item}" for item in case.get("agents", ())
+              if not _says(agents, item)]
+    if "agents" not in case and agents:
+        found.append(f"Agent Work with no sessions: {agents[:60]}")
+    given = yamlio.dump({k: case.get(k, {}) for k in ("daily", "meetings")})
+    model = "\n".join(sections.values())
+    found += [f"made up {item}" for item in sorted(set(_REFERENCE.findall(model)))
+              if item not in given]
+    for (name, project), points in groups.items():
+        where = project or name
+        if len(points) > _WEEK_POINTS[name]:
+            found.append(f"{where}: {len(points)} points")
+        found += [f"{where}: a point of {len(p.split())} words" for p in points
+                  if len(p.split()) > _WEEK_POINT_WORDS]
+    if len(everything.split()) > _WEEK_WORDS:
+        found.append(f"too long: {len(everything.split())} words")
+    return found
+
+
+def _weekly_case(ctx: Ctx, case: dict) -> dict:
+    from . import flows
+    from .flows import weekly
+
+    day = ctx.calendar().today()
+    result = flows.execute(ctx, "weekly", day)
+    if result["status"] != "ran":
+        if result.get("class") == "account" or result["status"] == "unavailable":
+            raise DtError("cannot_eval", result["message"])
+        return {"problems": [f"{result['status']}: {result.get('message')}"]}
+    lines = markdown.split_lines((ctx.vault.root / result["path"]).read_text(encoding="utf-8"))
+    sections = {}
+    for name in _WEEK_POINTS:  # the parts the model wrote
+        span = markdown.find_section(lines, name)
+        sections[name] = "".join(lines[span[0] + 1:span[1]]).replace("\r\n", "\n").strip()
+    written = "\n\n".join(f"## {name}\n{body}" for name, body in sections.items())
+    found = weekly_problems(case, sections)
+    if result["path"] != f"Weekly/{weekly.anchor(ctx, day).isocalendar().year}/{result['week']}.md":
+        found.append(f"written to {result['path']}")
+    return {"problems": found, "written": written}
+
+
 def _run_case(ctx: Ctx, case: dict) -> dict:
     from . import flows
     from .flows import plan
@@ -310,8 +383,8 @@ def run(flow: str = "plan", *, only: str | None = None, copilot: str | None = No
         with tempfile.TemporaryDirectory(dir=parent, ignore_cleanup_errors=True) as folder, \
                 _apart(Path(folder)):
             ctx = _vault(Path(folder), case, copilot)
-            outcome = {"chat_summary": _summary_case, "wrapup": _wrapup_case}.get(
-                flow, _run_case)(ctx, case)
+            outcome = {"chat_summary": _summary_case, "wrapup": _wrapup_case,
+                       "weekly": _weekly_case}.get(flow, _run_case)(ctx, case)
             month = f"{ctx.calendar().today():%Y-%m}"
             records = [r for r in ledger.read(ctx, "costs", month)[0] if r.get("kind") == "tracker"]
         if "calls" in case and len(records) != case["calls"]:

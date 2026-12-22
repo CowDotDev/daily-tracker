@@ -102,6 +102,11 @@ pub enum Done {
     Wrapped(String, bool, Result<Value, DtError>),
     /// A section written again from the menu: what, the day and the reply.
     Regenerated(&'static str, String, Result<Value, DtError>),
+    /// The scheduled `dt week` came back.
+    RolledUp(Result<Value, DtError>),
+    /// **Write rollup** for a missed week came back.
+    MissedWritten(String, Result<Value, DtError>),
+    MissedDismissed(String, Result<Value, DtError>),
     /// `dt issues show`, and what the last press could not do.
     IssueShown(String, Option<String>, Result<Value, DtError>),
     /// `dt issues retry`, with what the issue is called.
@@ -279,6 +284,9 @@ pub struct Controller<S: Shell> {
     writing: Option<Writing>,
     /// The day the app last started the briefing on schedule. `dt` says when to try again.
     briefed: Option<String>,
+    /// The day the schedule's rollup was last started for.
+    rolled: Option<String>,
+    rolling: bool,
     /// The note a click on the last notification opens.
     note_click: Option<String>,
     /// The note the plan card's **Open** shows.
@@ -446,6 +454,8 @@ impl<S: Shell> Controller<S> {
             prompt: None,
             writing: None,
             briefed: None,
+            rolled: None,
+            rolling: false,
             note_click: None,
             briefing_note: String::new(),
             capture_open: false,
@@ -559,6 +569,8 @@ impl<S: Shell> Controller<S> {
             Some("the briefing is being written")
         } else if self.evening.wrapping.is_some() || self.evening.regenerating.is_some() {
             Some("the wrap-up is being written")
+        } else if self.rolling || self.evening.writing_week.is_some() {
+            Some("the weekly rollup is being written")
         } else if self.retrying_issue() {
             Some("a summary is being retried")
         } else {
@@ -1073,6 +1085,16 @@ impl<S: Shell> Controller<S> {
                 self.wrap_due(date, flow["role"] == "retry");
             }
         }
+        // A wrap-up that is due or running writes the rollup itself: two would pay twice.
+        let wrapping = self.evening.wrapping.is_some() || flows.iter().any(|flow| flow["kind"] == "wrapup");
+        for flow in flows.iter().filter(|flow| flow["kind"] == "weekly" && !wrapping) {
+            let date = flow["date"].as_str().unwrap_or_default().to_owned();
+            if date.is_empty() || (flow["role"] != "retry" && self.rolled.as_ref() == Some(&date)) {
+                continue;
+            }
+            self.rolled = Some(date.clone());
+            self.write_rollup(date);
+        }
         for flow in flows.iter().filter(|flow| flow["kind"] == "plan") {
             let date = flow["date"].as_str().unwrap_or_default().to_owned();
             // Once a day; a failure that can pass comes back as a retry when its time is up.
@@ -1082,6 +1104,18 @@ impl<S: Shell> Controller<S> {
             self.briefed = Some(date.clone());
             self.write_briefing(Writing { date, asked: false, refresh: false });
         }
+    }
+
+    /// The schedule's catch-up, where no wrap-up wrote the week.
+    fn write_rollup(&mut self, date: String) {
+        if self.rolling {
+            return;
+        }
+        self.rolling = true;
+        self.background(move |dt| {
+            let result = dt.call_long(&["week", "--headless", "--if-not-done", "--date", date.as_str()]);
+            Done::RolledUp(result)
+        });
     }
 
     /// Starts `dt plan` off to one side: it asks the model and may take minutes.
@@ -1582,6 +1616,9 @@ impl<S: Shell> Controller<S> {
             Done::Step(date, step) => self.wrap_step(&date, &step),
             Done::Wrapped(date, asked, result) => self.wrapped(&date, asked, result),
             Done::Regenerated(label, date, result) => self.regenerated(label, &date, result),
+            Done::RolledUp(result) => self.rolled_up(result),
+            Done::MissedWritten(week, result) => self.missed_written(&week, result),
+            Done::MissedDismissed(week, result) => self.missed_dismissed(&week, result),
             Done::IssueShown(id, said, result) => self.issue_shown(&id, said, result),
             Done::Retried(id, label, result) => self.retried(&id, &label, result),
             Done::Dismissed(id, result) => self.issue_dismissed(&id, result),

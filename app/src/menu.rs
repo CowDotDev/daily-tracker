@@ -139,7 +139,7 @@ pub fn menu(model: &TrayModel) -> Vec<TrayItem> {
             item("regen:plan", "Standup"),
             item("regen:chat_summary", "Agent Chat Summary"),
             item("regen:wrapup", "Wrap-Up"),
-            off("Weekly"),
+            item("regen:weekly", "Weekly"),
         ]
     } else {
         Vec::new()

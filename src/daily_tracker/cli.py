@@ -890,8 +890,8 @@ def _due_prompts(response: _Response, idle_seconds: float | None) -> None:
         else:
             skipped.append(name | found)
         flows += [name | flow for flow in coordination.flows_due(ctx)]
-    lines += [f"{'wrap-up' if flow['kind'] == 'wrapup' else flow['kind']} is due to be written"
-              for flow in flows]
+    names = {"wrapup": "wrap-up", "weekly": "weekly rollup"}
+    lines += [f"{names.get(flow['kind'], flow['kind'])} is due to be written" for flow in flows]
     if not lines:
         lines = [f"nothing due ({', '.join(s['reason'] for s in skipped)})"]
     response.send({"due": due_now, "flows": flows, "skipped": skipped}, lines)
@@ -975,6 +975,13 @@ def status(as_json: Json = False) -> None:
         holiday = ctx.calendar().next_holiday()
         data["next_holiday"] = holiday and {"date": holiday[0].isoformat(), "name": holiday[1]}
         try:
+            from .flows import weekly
+
+            data["missed_weeks"] = weekly.missed(ctx)
+        except (DtError, OSError) as error:
+            data["missed_weeks"] = []
+            data["warnings"].append(f"weekly rollups not checked: {error}")
+        try:
             data["issues"] = [issue.as_json() for issue in issues.scan(ctx)]
         except (DtError, OSError) as error:
             data["issues"] = []
@@ -1003,6 +1010,9 @@ def _status_lines(data: dict) -> list[str]:
         lines.append(f"backup problem: {saved['last_error']}")
     if data.get("issues"):
         lines.append(f"needs attention: {len(data['issues'])} (`dt issues`)")
+    if data.get("missed_weeks"):
+        weeks = ", ".join(missed["week"] for missed in data["missed_weeks"])
+        lines.append(f"no weekly rollup for: {weeks} (`dt week --week …`)")
     return lines + [f"warning: {w}" for w in data["warnings"]]
 
 

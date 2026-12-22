@@ -2,6 +2,22 @@
 
 Newest first. "Proposed" means drawn but not yet approved.
 
+## 2026-12-22 · Phase 10: the weekly rollup (K1-K4 approved, K5-K7 proposed)
+
+No screen is drawn for the rollup, and no approved render changed. The owner approved K1 to
+K4 on 2026-12-22 and asked for missed weeks to be pointed out, with a button to write them
+(K5 to K7). What the app does:
+
+| # | As built | Why |
+|---|---|---|
+| K1 | **Regenerate ▸ Weekly** writes the newest rollup again: this week's if it has one, else last week's, else this week's. | On a Monday, the one you have been reading is last week's. |
+| K2 | A rollup says "Weekly rollup written · vault · 2026-W52" in a notification; clicking opens it. After a card's wrap-up this is a second thing said. With no card up it replaces "Wrap-up saved". | Not drawn. |
+| K3 | The card shows the wrap-up being written until the rollup is written too. It has no step of its own. | CHK-08 draws the wrap-up's steps only. |
+| K4 | The greyed **Weekly** of W5 is now live, in the tray and the no-tray window. | Phase 10. |
+| K5 | A week that ended with no rollup is listed under **Needs attention** (red dot, one notification): "Weekly rollup missed · week of Mon 2 Mar". Clicking it opens the issue panel's window with **Write rollup** and **Dismiss**, and nothing is spent before the press. | Asked for by the owner; not drawn. |
+| K6 | Only weeks with notes of yours, from after the vault was set up, and at most four back. One whose rollup was only written before the week ended is listed too. | An empty week has nothing to write, and old notes would all be listed at once. |
+| K7 | **Dismiss** holds on every device and writes no note. | |
+
 ## 2026-12-22 · Phase 9: the wrap-up, the Issue panel and Settings › Tags (proposed)
 
 The app now draws CHK-07 to CHK-10 and ISS-01 to ISS-08 itself, and all renders match the

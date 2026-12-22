@@ -129,3 +129,18 @@
     real, small calls.
 - `dt issues retry --json` adds `usd`, what the retry cost.
 - The app and `dt` now speak `api_version` 7, so update both together.
+- The weekly rollup:
+  - The wrap-up of a week's last working day (holidays counted) writes
+    `Weekly/YYYY/YYYY-Www.md`: highlights, accomplishments by project, meetings, open
+    todos, agent work, tags, cost by task, day and device with the week before, and brag
+    bullets. One model call; the lists and the cost are written by `dt`.
+  - If no wrap-up ran, the schedule writes it 45 minutes (`flows.grace_minutes`) after
+    the wrap-up time. `flows.weekly_rollup` turns both off.
+  - `dt week [--week YYYY-Www|this|last|latest] [--date D] [--refresh]`. One written
+    before the week is over is written again when it is.
+  - In the app: **Regenerate ▸ Weekly** writes the newest one again. A week that ended
+    with no rollup is listed under **Needs attention**, with **Write rollup** and
+    **Dismiss** (`dt week --dismiss --week W`; `dt status --json` adds `missed_weeks`).
+  - `dt cost --json` adds `by_day`. `dt eval weekly` checks the prompt over synthetic
+    weeks, with real, small calls.
+- The app and `dt` now speak `api_version` 8, so update both together.

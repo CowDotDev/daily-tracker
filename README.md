@@ -6,10 +6,10 @@ small desktop app for macOS, Linux and Windows.
 **Status: early development.** The `dt` command can set up a vault, capture into it,
 work out when to check in and back it up. The app has a tray menu, quick capture,
 check-ins, settings and updates; it has only run on Linux, its editor does not exist
-yet, and there is no stable release. The morning briefing and standup are written with
-GitHub Copilot, with costs tracked; the wrap-up is not built. It can already read your AI
-agents' session logs (`dt harness detect`, Settings › Agents) for the summary the wrap-up
-will write; only some agents have been tried against real logs. See
+yet, and there is no stable release. The morning briefing and standup, the wrap-up (with
+a summary of your AI agents' sessions and automatic tags) and the weekly rollup are
+written with GitHub Copilot, with costs tracked. Only some agents have been tried against
+real logs (`dt harness detect`, Settings › Agents). See
 [docs/findings.md](docs/findings.md) and [docs/harness-specs.md](docs/harness-specs.md).
 
 ## Install
@@ -61,6 +61,8 @@ dt init --vault ~/Notes
 dt "fixed the flaky test #tests"        # a log entry; also: t: th: m: n: s:
 dt todo "send the notes" --due friday   # then: dt todo list, dt todo done 1
 dt plan                                 # the morning briefing; then: dt standup
+dt wrap                                 # the evening wrap-up and tags
+dt week                                 # the weekly rollup; also: dt week --week last
 dt meeting "Sprint planning"
 dt snip "retry wrapper" --file retry.py # or --clip, or pipe the code in
 dt edit                                 # today's note

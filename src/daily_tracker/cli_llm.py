@@ -1,4 +1,4 @@
-"""`dt plan`, `dt wrap`, `dt standup`, `dt llm …`, `dt cost` and `dt issues …` (plan §6.1, §8, §9).
+"""`dt plan`, `dt wrap`, `dt week`, `dt standup`, `dt llm …`, `dt cost` and `dt issues …` (plan §6.1, §8, §9).
 
 `cli.py` registers them.
 """
@@ -141,7 +141,52 @@ def _wrap_lines(data: dict, body: str) -> list[str]:
         if body:
             lines += ["", body, ""]
         lines.append(f"{data['sessions']} agent sessions · cost {usd(data['usd'])}")
+        weekly = data.get("weekly")
+        if weekly:
+            lines += _week_lines(weekly)
     return lines + [f"warning: {w}" for w in data.get("warnings", ())]
+
+
+def _week_lines(data: dict) -> list[str]:
+    said = {"ran": f"Weekly rollup written: {data.get('path')}",
+            "skipped": "Already written. `dt week --refresh` writes it again.",
+            "retry_later": f"{data.get('message')}. dt tries again by itself.",
+            "issue": f"The weekly rollup needs attention: {data.get('message')}"}
+    lines = [said.get(data["status"]) or data.get("message") or data["status"]]
+    if data["status"] == "ran" and data.get("partial"):
+        lines.append("The week is not over: it is written again when it is.")
+    return lines
+
+
+def _week_of(response, *, week: str | None, date: str | None, options,
+             dismiss: bool = False) -> None:
+    from . import costs, flows
+    from .flows import weekly
+
+    ctx = response.open()
+    today = ctx.calendar().today()
+    if week and date:
+        raise DtError("bad_option", "choose --week or --date")
+    if week == "latest":
+        day = weekly.latest(ctx)
+    elif week:
+        day = _week(week, today)[0]
+    else:
+        day = _day(date, today, "--date")
+    if dismiss:
+        name = weekly.dismiss_week(ctx, day)
+        response.send({"status": "dismissed", "week": name},
+                      [f"Dismissed: {name} is not pointed out again."])
+        return
+    spent = costs.spent(ctx)["today"]
+    result = flows.execute(ctx, "weekly", day, options)
+    anchor = weekly.anchor(ctx, day)
+    data = result | {"date": anchor.isoformat(),
+                     "usd": round(max(costs.spent(ctx)["today"] - spent, 0.0), 6)}
+    data.setdefault("week", "{}-W{:02d}".format(*anchor.isocalendar()[:2]))
+    response.send(data, _week_lines(data))
+    if data["status"] in _NOT_WRITTEN:
+        raise typer.Exit(1)
 
 
 def _progress(event: dict) -> None:
@@ -288,6 +333,32 @@ def register(app: typer.Typer, responding) -> None:
                 progress=_progress if progress else None)
             _wrap(response, date=date, options=options, headless=headless)
 
+    @app.command("week")
+    def week(
+        week: Annotated[Optional[str], typer.Option(
+            "--week", help="YYYY-Www, this, last or latest (the newest one written).")] = None,
+        date: Annotated[Optional[str], typer.Option(
+            help="The week of this day: YYYY-MM-DD, today or yesterday.")] = None,
+        refresh: Annotated[bool, typer.Option("--refresh", help="Write it again.")] = False,
+        fresh: Annotated[bool, typer.Option("--fresh", help="Ignore kept results.")] = False,
+        model: Model = None,
+        headless: Annotated[bool, typer.Option("--headless", help="Ask nothing.")] = False,
+        if_not_done: Annotated[bool, typer.Option(
+            "--if-not-done", help="Nothing to do if the week is already written.")] = False,
+        dismiss: Annotated[bool, typer.Option(
+            "--dismiss", help="Write nothing: stop saying this week has no rollup.")] = False,
+        as_json: Json = False,
+    ) -> None:
+        """Write the weekly rollup: this week's unless you say otherwise."""
+        from . import flows
+
+        with responding(as_json) as response:
+            if dismiss and (refresh or fresh or model or not week):
+                raise DtError("bad_option", "--dismiss takes --week and nothing to write with")
+            options = flows.Options(model=model, regenerate=refresh, fresh=fresh,
+                                    if_not_done=if_not_done)
+            _week_of(response, week=week, date=date, options=options, dismiss=dismiss)
+
     @app.command("standup")
     def standup(
         date: Annotated[Optional[str], typer.Option(help="YYYY-MM-DD, today or yesterday.")] = None,
@@ -307,7 +378,7 @@ def register(app: typer.Typer, responding) -> None:
 
     @app.command("eval")
     def evaluate(
-        flow: Annotated[str, typer.Argument(help="plan, chat_summary or wrapup.")] = "plan",
+        flow: Annotated[str, typer.Argument(help="plan, chat_summary, wrapup or weekly.")] = "plan",
         case: Annotated[Optional[str], typer.Option("--case", help="Only this one.")] = None,
         as_json: Json = False,
     ) -> None:

@@ -169,7 +169,7 @@ def _age(todo: todos.Todo, day: dt.date) -> str:
     return ", ".join(said)
 
 
-def _item(todo: todos.Todo, day: dt.date, action: bool) -> str:
+def listed(todo: todos.Todo, day: dt.date, action: bool) -> str:
     said = _age(todo, day)
     if action:
         name = _DATE.search(todo.path.rsplit("/", 1)[-1].removesuffix(".md"))
@@ -186,8 +186,8 @@ def _capped(lines: list[str]) -> list[str]:
 def groups(found: Gathered) -> list[tuple[str, list[str]]]:
     """(heading, bullets) of everything that is listed word for word."""
     every = (
-        ("Open todos", _capped([_item(t, found.day, False) for t in found.todos])),
-        ("Meeting action items", _capped([_item(t, found.day, True) for t in found.actions])),
+        ("Open todos", _capped([listed(t, found.day, False) for t in found.todos])),
+        ("Meeting action items", _capped([listed(t, found.day, True) for t in found.actions])),
         ("Follow-ups",
          [f"- {short_day(when)}: {text}" for when, text in found.follows[-_LISTED:]]),
     )

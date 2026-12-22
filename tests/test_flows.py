@@ -244,7 +244,7 @@ class Failures(WithFlow):
 
     def test_a_flow_that_is_not_built_says_so(self):
         with self.assertRaisesRegex(Exception, "not built"):
-            flows.execute(self.ctx(), "weekly", DAY)
+            flows.execute(self.ctx(), "ask", DAY)
 
 
 class TwoDevices(WithFlow):

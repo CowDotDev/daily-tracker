@@ -1,8 +1,8 @@
 """Which device runs a scheduled flow, and when (plan §9.2).
 
-A flow runs once per vault per day. The synced flags in the daily note say
-whether it has; the primary device goes first and the others wait out a grace
-period. A flow you start yourself does not come through here.
+A flow runs once per vault per day, the weekly rollup once per week. Synced flags
+in the note it writes say whether it has; the primary device goes first and the
+others wait out a grace period. A flow you start yourself does not come through here.
 
 A flow with an open issue is left alone until someone retries or dismisses it, on
 any device. One that failed for a passing reason waits its turn (plan §8.4).
@@ -16,7 +16,7 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Callable
 
-from . import backup, device_state, issues, schedule
+from . import backup, device_state, issues, registry, schedule
 from .ctx import Ctx
 from .errors import DtError
 from .platform import fs
@@ -44,12 +44,35 @@ def flows_due(ctx: Ctx) -> list[dict]:
         if key not in waiting and not issues.for_flow(ctx, *key):
             found.append(flow)
     for (kind, day), at in sorted(waiting.items()):
-        done = schedule.day_flags(ctx, day)[0].get(f"{kind}_done")
-        if done or issues.for_flow(ctx, kind, day):
+        if written(ctx, kind, day) or issues.for_flow(ctx, kind, day):
             issues.stop_retrying(ctx, kind, day)  # someone else dealt with it
         elif at <= now:
             found.append({"kind": kind, "date": day.isoformat(), "role": "retry"})
     return found
+
+
+def written(ctx: Ctx, kind: str, day: dt.date) -> bool:
+    """Whether a flow's note says it is written, here or on another device."""
+    if kind == "weekly":
+        from .flows import weekly
+
+        return weekly.done(ctx, day)
+    return schedule.day_flags(ctx, day)[0].get(f"{kind}_done", False)
+
+
+def _rollup_due(ctx: Ctx, values, calendar, wrapup: dt.datetime) -> bool:
+    """The week's last wrap-up writes the rollup. This catches up where none ran."""
+    today = calendar.today()
+    if not values["flows.weekly_rollup"] or not calendar.is_last_workday_of_week(today):
+        return False
+    if "weekly" not in registry.load(ctx.vault.root).note_types:
+        return False
+    # The wrap-up gets the grace period first; other devices wait as long again.
+    waits = 1 if is_primary(ctx, values) else 2
+    if schedule.utc_now(calendar) < wrapup + waits * dt.timedelta(
+            minutes=values["flows.grace_minutes"]):
+        return False
+    return not written(ctx, "weekly", today)
 
 
 def _scheduled(ctx: Ctx) -> list[dict]:
@@ -74,6 +97,9 @@ def _scheduled(ctx: Ctx) -> list[dict]:
         if name == "plan" and at["wrapup"] > at["plan"] and now >= at["wrapup"]:
             continue
         found.append({"kind": name, "date": today.isoformat(),
+                      "role": "primary" if primary else "after_grace"})
+    if _rollup_due(ctx, values, calendar, at["wrapup"]):
+        found.append({"kind": "weekly", "date": today.isoformat(),
                       "role": "primary" if primary else "after_grace"})
     return found
 
@@ -123,7 +149,7 @@ def _run_flows(ctx: Ctx, runners: dict[str, Runner], result: dict) -> None:
             continue
         date = dt.date.fromisoformat(flow["date"])
         # Read again: the flow before this one, or sync, may have done it.
-        if schedule.day_flags(ctx, date)[0][f"{flow['kind']}_done"]:
+        if written(ctx, flow["kind"], date):
             continue
         try:
             outcome = runner(ctx, date) or {"status": "ran"}

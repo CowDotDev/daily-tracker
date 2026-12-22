@@ -67,6 +67,16 @@ class Flow:
     steps: tuple[str, ...] = ()  # its model calls in order; the last writes `section`
     # A step whose problems are reported in a section of its own: (label, section)
     places: Mapping[str, tuple[str, str]] = field(default_factory=dict)
+    # The one day a longer period goes by, so that asking on any of its days is the same run
+    anchor: Callable[[Ctx, dt.date], dt.date] | None = None
+    done: Callable[[Ctx, dt.date], bool] | None = None  # None: `flag` in the daily note
+    finished: Callable[[Ctx, dt.date], bool] | None = None  # may `flag` be set now?
+    then: Callable[[Ctx, dt.date, Options], dict | None] | None = None  # runs after this one
+
+    def written(self, ctx: Ctx, day: dt.date) -> bool:
+        if self.done:
+            return self.done(ctx, day)
+        return bool(self.flag and schedule.day_flags(ctx, day)[0].get(self.flag))
 
 
 FLOWS: dict[str, Flow] = {}
@@ -90,8 +100,23 @@ def _clean(body: str) -> str:
 
 
 def execute(ctx: Ctx, name: str, day: dt.date, options: Options = Options()) -> dict:
-    """Run one flow for one day. The status says how it ended."""
+    """Run one flow for one day. The status says how it ended.
+
+    A flow that follows from it reports under its own name, and its trouble is its own.
+    """
     flow = _flow(name)
+    if flow.anchor:
+        day = flow.anchor(ctx, day)
+    result = _execute(ctx, flow, day, options)
+    if flow.then and result["status"] == "ran" and not options.only:
+        followed = flow.then(ctx, day, options)
+        if followed:
+            result["weekly"] = followed
+    return result
+
+
+def _execute(ctx: Ctx, flow: Flow, day: dt.date, options: Options) -> dict:
+    name = flow.name
     # Long enough to wait out another dt that is writing the same thing.
     with fs.locked(ctx.state_dir / "flows.lock", timeout=_WAIT):
         current = issues.for_flow(ctx, name, day)
@@ -101,7 +126,7 @@ def execute(ctx: Ctx, name: str, day: dt.date, options: Options = Options()) -> 
             if current is not None:
                 return {"status": "issue", "issue": current.as_json(),
                         "class": current.klass, "message": current.message}
-            if flow.flag and schedule.day_flags(ctx, day)[0].get(flow.flag):
+            if flow.written(ctx, day):
                 return {"status": "skipped", "message": "already written"}
         if llm.program(ctx) is None:
             # No issue: another device may well be able to run it.
@@ -146,7 +171,8 @@ def _finish(ctx: Ctx, flow: Flow, session: Session, sections: dict[str, str]) ->
         _write(ctx, flow, path, note, sections)
         for write in session.after:
             write(path)
-        if flow.flag and not options.only:
+        if (flow.flag and not options.only
+                and (flow.finished is None or flow.finished(ctx, day))):
             vault.set_frontmatter(ctx, path, {flow.flag: True})
         if resolves:
             issues.resolved(ctx, current.id, "retried")
@@ -203,12 +229,13 @@ def dismiss(ctx: Ctx, issue_id: str) -> issues.Issue:
     with fs.locked(ctx.state_dir / "flows.lock"), vault.write_lock(ctx):
         issue = issues.get(ctx, issue_id)
         issues.clear(ctx, issue)
-        flag = {"plan": "plan_done", "wrapup": "wrapup_done"}.get(issue.flow)
-        if flag:
-            vault.set_frontmatter(ctx, issue.path, {flag: True})
+        flow = FLOWS.get(issue.flow)
+        if flow and flow.flag and (flow.finished is None
+                                   or flow.finished(ctx, dt.date.fromisoformat(issue.date))):
+            vault.set_frontmatter(ctx, issue.path, {flow.flag: True})
         issues.resolved(ctx, issue.id, "dismissed")
     issues.stop_retrying(ctx, issue.flow, dt.date.fromisoformat(issue.date))
     return issue
 
 
-from . import plan, wrapup  # noqa: E402,F401  register the morning and evening flows
+from . import plan, wrapup, weekly  # noqa: E402,F401  register the flows
