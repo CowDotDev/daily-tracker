@@ -1,0 +1,216 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Settings — Sample",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "General",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Check-ins",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Calendar",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Flows",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "AI",
+                          "role": "list-item",
+                          "states": [
+                            "selected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Agents",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Tags",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Backup & Sync",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Updates",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        }
+                      ],
+                      "key": "sidebar-list",
+                      "name": "Sidebar",
+                      "role": "list"
+                    }
+                  ],
+                  "key": "sidebar-scroll",
+                  "role": "scroll-view",
+                  "scroll": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "states": [
+                    "clips"
+                  ]
+                }
+              ],
+              "key": "sidebar",
+              "role": "group"
+            },
+            {
+              "name": "GitHub Copilot",
+              "role": "label"
+            },
+            {
+              "key": "label",
+              "name": "this device",
+              "role": "label"
+            },
+            {
+              "name": "Installed · 1.0.129",
+              "role": "label"
+            },
+            {
+              "name": "Signed out",
+              "role": "label"
+            },
+            {
+              "name": "Haiku 5.5 · not checked",
+              "role": "label"
+            },
+            {
+              "name": "Run",
+              "role": "label"
+            },
+            {
+              "name": "copilot",
+              "role": "label"
+            },
+            {
+              "name": "then",
+              "role": "label"
+            },
+            {
+              "name": "/login",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Copy",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Test again",
+              "role": "button"
+            },
+            {
+              "name": "Briefings and wrap-ups wait until you sign in. Capture, check-ins and the editor still work.",
+              "role": "label"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

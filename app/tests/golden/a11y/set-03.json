@@ -1,0 +1,271 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Settings — Sample",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "General",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Check-ins",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Calendar",
+                          "role": "list-item",
+                          "states": [
+                            "selected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Flows",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "AI",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Agents",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Tags",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Backup & Sync",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Updates",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        }
+                      ],
+                      "key": "sidebar-list",
+                      "name": "Sidebar",
+                      "role": "list"
+                    }
+                  ],
+                  "key": "sidebar-scroll",
+                  "role": "scroll-view",
+                  "scroll": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "states": [
+                    "clips"
+                  ]
+                }
+              ],
+              "key": "sidebar",
+              "role": "group"
+            },
+            {
+              "name": "Calendar",
+              "role": "label"
+            },
+            {
+              "key": "label",
+              "name": "synced",
+              "role": "label"
+            },
+            {
+              "name": "Time zone",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "hasPopup": "listbox",
+              "key": "zone-trigger",
+              "name": "Time zone",
+              "role": "combo-box",
+              "states": [
+                "collapsed"
+              ],
+              "value": "Europe/London"
+            },
+            {
+              "name": "Holidays",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "hasPopup": "listbox",
+              "key": "holidays-trigger",
+              "name": "Holidays",
+              "role": "combo-box",
+              "states": [
+                "collapsed"
+              ],
+              "value": "GB"
+            },
+            {
+              "name": "or none",
+              "role": "label"
+            },
+            {
+              "name": "Saturday holidays",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Observe Saturday holidays on Friday",
+              "role": "switch",
+              "states": [
+                "unchecked"
+              ]
+            },
+            {
+              "name": "Observe on Friday",
+              "role": "label"
+            },
+            {
+              "name": "Extra holidays",
+              "role": "label"
+            },
+            {
+              "name": "2026-03-20",
+              "role": "label"
+            },
+            {
+              "name": "Company day",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Remove 2026-03-20",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Add date",
+              "role": "button"
+            },
+            {
+              "name": "Work anyway",
+              "role": "label"
+            },
+            {
+              "name": "None.",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Add date",
+              "role": "button"
+            },
+            {
+              "name": "Next holiday: Fri 3 Apr (Good Friday)",
+              "role": "label"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

@@ -1,0 +1,53 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Needs attention — Sample",
+              "role": "label"
+            },
+            {
+              "name": "Wrap-up · Mon 9 Mar",
+              "role": "label"
+            },
+            {
+              "name": "Already resolved on Laptop B.",
+              "role": "label"
+            },
+            {
+              "name": "Nothing was run and nothing was spent.",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Open note",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Close",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

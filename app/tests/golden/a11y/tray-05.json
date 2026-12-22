@@ -1,0 +1,99 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "daily-tracker — Sample",
+              "role": "label"
+            },
+            {
+              "name": "No system tray found, so here is a window.",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Quick capture",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Plan my day",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Wrap up",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Today's note",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "New… ▾",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Regenerate ▾",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Pause ▾",
+              "role": "button"
+            },
+            {
+              "name": "Open todos (3)",
+              "role": "label"
+            },
+            {
+              "name": "Needs attention (1)",
+              "role": "label"
+            },
+            {
+              "name": "7 entries · $0.0041",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Settings",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

@@ -1,0 +1,189 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Sample",
+              "role": "label"
+            },
+            {
+              "name": "Mon 9 Mar · 14:05",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment0",
+                  "name": "Log",
+                  "position": 1,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment1",
+                  "name": "Todo",
+                  "position": 2,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment2",
+                  "name": "Thought",
+                  "position": 3,
+                  "role": "radio-button",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment3",
+                  "name": "Meeting",
+                  "position": 4,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment4",
+                  "name": "Snippet",
+                  "position": 5,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment5",
+                  "name": "Note",
+                  "position": 6,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                }
+              ],
+              "name": "Note type",
+              "role": "radio-group",
+              "setSize": 6
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "input",
+                  "name": "Entry",
+                  "placeholder": "What's on your mind?",
+                  "role": "multiline-text-input",
+                  "selection": [
+                    1,
+                    43,
+                    1,
+                    43
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": "The retry wrapper could also cover web-shop"
+                }
+              ],
+              "key": "scroll",
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "children": [
+                {
+                  "children": [
+                    {
+                      "key": "title",
+                      "name": "Couldn't save. Your text is still here.",
+                      "role": "label"
+                    },
+                    {
+                      "key": "description",
+                      "name": "The vault is locked by another dt process.",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "body",
+                  "role": "group"
+                }
+              ],
+              "name": "Couldn't save. Your text is still here.",
+              "role": "note"
+            },
+            {
+              "name": "Esc keeps it as a draft",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Copy text",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Try again",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

@@ -1,0 +1,20 @@
+[package]
+name = "daily-tracker-app"
+description = "The daily-tracker desktop app (UI work starts once the designs are approved)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rune.workspace = true
+rune-kit.workspace = true
+daily-tracker-theme.workspace = true
+
+# `tooling` renders headlessly (`--snap`). Dev-only: it must not reach a release app.
+[dev-dependencies]
+rune = { workspace = true, features = ["tooling"] }
+
+[[example]]
+name = "design-gallery"
+test = true

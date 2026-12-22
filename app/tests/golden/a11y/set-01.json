@@ -1,0 +1,315 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Settings — Sample",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "General",
+                          "role": "list-item",
+                          "states": [
+                            "selected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Check-ins",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Calendar",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Flows",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "AI",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Agents",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Tags",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Backup & Sync",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Updates",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        }
+                      ],
+                      "key": "sidebar-list",
+                      "name": "Sidebar",
+                      "role": "list"
+                    }
+                  ],
+                  "key": "sidebar-scroll",
+                  "role": "scroll-view",
+                  "scroll": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "states": [
+                    "clips"
+                  ]
+                }
+              ],
+              "key": "sidebar",
+              "role": "group"
+            },
+            {
+              "name": "Vault",
+              "role": "label"
+            },
+            {
+              "key": "label",
+              "name": "synced",
+              "role": "label"
+            },
+            {
+              "name": "Name",
+              "role": "label"
+            },
+            {
+              "name": "Sample",
+              "role": "label"
+            },
+            {
+              "name": "Path",
+              "role": "label"
+            },
+            {
+              "name": "~/Notes/Sample",
+              "role": "label"
+            },
+            {
+              "name": "App",
+              "role": "label"
+            },
+            {
+              "key": "label",
+              "name": "this device",
+              "role": "label"
+            },
+            {
+              "name": "Appearance",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment0",
+                  "name": "Auto",
+                  "position": 1,
+                  "role": "radio-button",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment1",
+                  "name": "Light",
+                  "position": 2,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment2",
+                  "name": "Dark",
+                  "position": 3,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                }
+              ],
+              "name": "Appearance",
+              "role": "radio-group",
+              "setSize": 3
+            },
+            {
+              "name": "Follows your system. Changes at once.",
+              "role": "label"
+            },
+            {
+              "name": "Hotkey",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus"
+                  ],
+                  "key": "hotkey",
+                  "name": "Hotkey",
+                  "role": "button",
+                  "value": "Ctrl Alt N"
+                }
+              ],
+              "key": "hotkey-field",
+              "role": "group"
+            },
+            {
+              "name": "Click the field, then press the new keys.",
+              "role": "label"
+            },
+            {
+              "name": "Launch at login",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Launch at login",
+              "role": "switch",
+              "states": [
+                "checked"
+              ]
+            },
+            {
+              "name": "Notifications",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Notifications",
+              "role": "switch",
+              "states": [
+                "checked"
+              ]
+            },
+            {
+              "name": "Meetings open in",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "hasPopup": "listbox",
+              "key": "meetings-trigger",
+              "name": "Meetings open in",
+              "role": "combo-box",
+              "states": [
+                "collapsed"
+              ],
+              "value": "This app"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

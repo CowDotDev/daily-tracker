@@ -1,0 +1,302 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Settings — Sample",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "General",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Check-ins",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Calendar",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Flows",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "AI",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Agents",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Tags",
+                          "role": "list-item",
+                          "states": [
+                            "selected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Backup & Sync",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Updates",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        }
+                      ],
+                      "key": "sidebar-list",
+                      "name": "Sidebar",
+                      "role": "list"
+                    }
+                  ],
+                  "key": "sidebar-scroll",
+                  "role": "scroll-view",
+                  "scroll": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "states": [
+                    "clips"
+                  ]
+                }
+              ],
+              "key": "sidebar",
+              "role": "group"
+            },
+            {
+              "name": "Vocabulary",
+              "role": "label"
+            },
+            {
+              "key": "label",
+              "name": "synced",
+              "role": "label"
+            },
+            {
+              "name": "auth",
+              "role": "label"
+            },
+            {
+              "name": "×",
+              "role": "label"
+            },
+            {
+              "name": "flaky-tests",
+              "role": "label"
+            },
+            {
+              "name": "×",
+              "role": "label"
+            },
+            {
+              "name": "ci",
+              "role": "label"
+            },
+            {
+              "name": "×",
+              "role": "label"
+            },
+            {
+              "name": "release",
+              "role": "label"
+            },
+            {
+              "name": "×",
+              "role": "label"
+            },
+            {
+              "name": "performance",
+              "role": "label"
+            },
+            {
+              "name": "×",
+              "role": "label"
+            },
+            {
+              "name": "oncall",
+              "role": "label"
+            },
+            {
+              "name": "×",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "input",
+                  "name": "Add tag",
+                  "placeholder": "Add tag",
+                  "role": "text-input",
+                  "selection": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": ""
+                }
+              ],
+              "key": "value",
+              "role": "group"
+            },
+            {
+              "name": "Suggested",
+              "role": "label"
+            },
+            {
+              "name": "caching",
+              "role": "label"
+            },
+            {
+              "name": "4 entries this week",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Accept",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Alias…",
+              "role": "button"
+            },
+            {
+              "name": "rollback",
+              "role": "label"
+            },
+            {
+              "name": "2 entries this week",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Accept",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Alias…",
+              "role": "button"
+            },
+            {
+              "name": "Suggestions are never added until you accept them.",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Rebuild tag indexes",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

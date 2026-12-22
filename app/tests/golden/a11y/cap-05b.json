@@ -1,0 +1,174 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Sample",
+              "role": "label"
+            },
+            {
+              "name": "Mon 9 Mar · 14:05",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment0",
+                  "name": "Log",
+                  "position": 1,
+                  "role": "radio-button",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment1",
+                  "name": "Todo",
+                  "position": 2,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment2",
+                  "name": "Thought",
+                  "position": 3,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment3",
+                  "name": "Meeting",
+                  "position": 4,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment4",
+                  "name": "Snippet",
+                  "position": 5,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment5",
+                  "name": "Note",
+                  "position": 6,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                }
+              ],
+              "name": "Note type",
+              "role": "radio-group",
+              "setSize": 6
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "input",
+                  "name": "Entry",
+                  "placeholder": "What did you just do?",
+                  "role": "multiline-text-input",
+                  "selection": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": ""
+                }
+              ],
+              "key": "scroll",
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "name": "Enter save · Shift+Enter new line · Esc close",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Save",
+              "role": "button"
+            },
+            {
+              "children": [
+                {
+                  "key": "top",
+                  "role": "group"
+                }
+              ],
+              "key": "saved",
+              "name": "Saved to Log · 14:05",
+              "role": "status",
+              "states": [
+                "live-polite"
+              ]
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

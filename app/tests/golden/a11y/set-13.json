@@ -1,0 +1,591 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Settings — Sample",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "General",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Check-ins",
+                          "role": "list-item",
+                          "states": [
+                            "selected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Calendar",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Flows",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "AI",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Agents",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Tags",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Backup & Sync",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "name": "Updates",
+                          "role": "list-item",
+                          "states": [
+                            "unselected"
+                          ]
+                        }
+                      ],
+                      "key": "sidebar-list",
+                      "name": "Sidebar",
+                      "role": "list"
+                    }
+                  ],
+                  "key": "sidebar-scroll",
+                  "role": "scroll-view",
+                  "scroll": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "states": [
+                    "clips"
+                  ]
+                }
+              ],
+              "key": "sidebar",
+              "role": "group"
+            },
+            {
+              "children": [
+                {
+                  "children": [
+                    {
+                      "key": "title",
+                      "name": "Settings changed on another device and were reloaded.",
+                      "role": "label"
+                    },
+                    {
+                      "key": "description",
+                      "name": "Your last change was not applied.",
+                      "role": "label"
+                    },
+                    {
+                      "children": [
+                        {
+                          "actions": [
+                            "focus"
+                          ],
+                          "name": "Apply again",
+                          "role": "button"
+                        }
+                      ],
+                      "key": "actions",
+                      "role": "group"
+                    }
+                  ],
+                  "key": "body",
+                  "role": "group"
+                }
+              ],
+              "name": "Settings changed on another device and were reloaded.",
+              "role": "note"
+            },
+            {
+              "name": "Schedule",
+              "role": "label"
+            },
+            {
+              "key": "label",
+              "name": "synced",
+              "role": "label"
+            },
+            {
+              "name": "Check-ins",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Check-ins",
+              "role": "switch",
+              "states": [
+                "checked"
+              ]
+            },
+            {
+              "name": "On",
+              "role": "label"
+            },
+            {
+              "name": "Days",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Mo",
+              "role": "check-box",
+              "states": [
+                "checked"
+              ]
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Tu",
+              "role": "check-box",
+              "states": [
+                "checked"
+              ]
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "We",
+              "role": "check-box",
+              "states": [
+                "checked"
+              ]
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Th",
+              "role": "check-box",
+              "states": [
+                "checked"
+              ]
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Fr",
+              "role": "check-box",
+              "states": [
+                "checked"
+              ]
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Sa",
+              "role": "check-box",
+              "states": [
+                "unchecked"
+              ]
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Su",
+              "role": "check-box",
+              "states": [
+                "unchecked"
+              ]
+            },
+            {
+              "name": "Hours",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "input",
+                  "name": "From",
+                  "role": "text-input",
+                  "selection": [
+                    1,
+                    5,
+                    1,
+                    5
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": "09:00"
+                }
+              ],
+              "key": "value",
+              "role": "group"
+            },
+            {
+              "name": "to",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "input",
+                  "name": "To",
+                  "role": "text-input",
+                  "selection": [
+                    1,
+                    5,
+                    1,
+                    5
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": "17:00"
+                }
+              ],
+              "key": "value",
+              "role": "group"
+            },
+            {
+              "name": "Every",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "hasPopup": "listbox",
+              "key": "every-trigger",
+              "name": "Every",
+              "role": "combo-box",
+              "states": [
+                "collapsed"
+              ],
+              "value": "60 min"
+            },
+            {
+              "name": "Plan prompt",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Plan prompt",
+              "role": "switch",
+              "states": [
+                "checked"
+              ]
+            },
+            {
+              "name": "at",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "input",
+                  "name": "Plan prompt",
+                  "role": "text-input",
+                  "selection": [
+                    1,
+                    5,
+                    1,
+                    5
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": "09:00"
+                }
+              ],
+              "key": "value",
+              "role": "group"
+            },
+            {
+              "name": "Wrap-up prompt",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Wrap-up prompt",
+              "role": "switch",
+              "states": [
+                "checked"
+              ]
+            },
+            {
+              "name": "at",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "input",
+                  "name": "Wrap-up prompt",
+                  "role": "text-input",
+                  "selection": [
+                    1,
+                    5,
+                    1,
+                    5
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": "17:00"
+                }
+              ],
+              "key": "value",
+              "role": "group"
+            },
+            {
+              "name": "Skip if logged",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "input",
+                  "name": "Skip if logged",
+                  "role": "text-input",
+                  "selection": [
+                    1,
+                    2,
+                    1,
+                    2
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": "30"
+                }
+              ],
+              "key": "value",
+              "role": "group"
+            },
+            {
+              "name": "min ago or less",
+              "role": "label"
+            },
+            {
+              "name": "Stop after wrap-up",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Stop after wrap-up",
+              "role": "switch",
+              "states": [
+                "checked"
+              ]
+            },
+            {
+              "name": "Close prompt after",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "input",
+                  "name": "Close prompt after",
+                  "role": "text-input",
+                  "selection": [
+                    1,
+                    3,
+                    1,
+                    3
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": "120"
+                }
+              ],
+              "key": "value",
+              "role": "group"
+            },
+            {
+              "name": "s",
+              "role": "label"
+            },
+            {
+              "name": "On this device",
+              "role": "label"
+            },
+            {
+              "key": "label",
+              "name": "this device",
+              "role": "label"
+            },
+            {
+              "name": "Check-ins here",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Check-ins here",
+              "role": "switch",
+              "states": [
+                "checked"
+              ]
+            },
+            {
+              "name": "Skip when idle",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Skip when idle",
+              "role": "switch",
+              "states": [
+                "checked"
+              ]
+            },
+            {
+              "name": "more than 10 min",
+              "role": "label"
+            },
+            {
+              "name": "Pause",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "1 hour",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Today",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

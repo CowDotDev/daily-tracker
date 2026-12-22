@@ -1,0 +1,71 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Welcome — daily-tracker",
+              "role": "label"
+            },
+            {
+              "name": "Step 2 of 3 · GitHub Copilot",
+              "role": "label"
+            },
+            {
+              "name": "Copilot CLI isn't installed.",
+              "role": "label"
+            },
+            {
+              "name": "It writes briefings and wrap-ups. Capture works without it.",
+              "role": "label"
+            },
+            {
+              "name": "Install it, run copilot, then type /login.",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Copy install command",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Check again",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Skip for now",
+              "role": "button"
+            },
+            {
+              "name": "Continue",
+              "role": "button",
+              "states": [
+                "disabled"
+              ]
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

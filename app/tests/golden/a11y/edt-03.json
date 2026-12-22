@@ -1,0 +1,109 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Sprint planning — Sample",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Bold",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Italic",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Inline code",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Link",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Checkbox",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Code block",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "More",
+              "role": "button"
+            },
+            {
+              "name": "▸ Properties",
+              "role": "label"
+            },
+            {
+              "name": "meeting · 2026-03-09 14:00",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "name": "Note",
+              "role": "multiline-text-input",
+              "selection": [
+                10,
+                0,
+                10,
+                0
+              ],
+              "states": [
+                "read-only"
+              ],
+              "value": "Sprint planning\nAgenda\n\nNotes\n\nDecisions\n\nAction Items\n☐\n"
+            },
+            {
+              "name": "Meetings/2026/2026-03-09 Sprint planning.md",
+              "role": "label"
+            },
+            {
+              "name": "Saved 14:00",
+              "role": "label"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

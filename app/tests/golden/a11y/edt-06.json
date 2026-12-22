@@ -1,0 +1,185 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "2026-03-09.md — Sample",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Bold",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Italic",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Inline code",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Link",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Checkbox",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Code block",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "More",
+              "role": "button"
+            },
+            {
+              "name": "▸ Properties",
+              "role": "label"
+            },
+            {
+              "name": "daily · 2026-03-09 · #auth #release",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "name": "Note",
+              "role": "multiline-text-input",
+              "selection": [
+                14,
+                0,
+                14,
+                0
+              ],
+              "states": [
+                "read-only"
+              ],
+              "value": "Monday, Mar 9 2026\n\nPlan\nFinish DEMO-142, then release notes.\n\nTodos\n☑ Review PR #412\n☐ Write rollback notes for web-shop\n\nLog\n• 09:40 Reproduced the retry bug #flaky-tests\n• 11:05 Paired with @alex on the fix\n• 14:05 Merged the retry wrapper, see Retry wrapper\n"
+            },
+            {
+              "name": "Daily/2026/2026-03-09.md",
+              "role": "label"
+            },
+            {
+              "name": "Not saved",
+              "role": "label"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        },
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "key": "title",
+                  "name": "This note changed on disk while you were editing.",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "close",
+                  "name": "Close",
+                  "role": "button"
+                }
+              ],
+              "key": "header",
+              "role": "group"
+            },
+            {
+              "children": [
+                {
+                  "name": "Nothing has been written yet.",
+                  "role": "label"
+                }
+              ],
+              "key": "description",
+              "role": "group"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "name": "Save as copy",
+                  "role": "button"
+                },
+                {
+                  "name": "recommended: keeps both",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "name": "Reload",
+                  "role": "button"
+                },
+                {
+                  "name": "discard my changes",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "name": "Overwrite",
+                  "role": "button"
+                },
+                {
+                  "name": "discard the changes on disk",
+                  "role": "label"
+                }
+              ],
+              "key": "body",
+              "role": "group"
+            }
+          ],
+          "description": "Nothing has been written yet.",
+          "key": "conflict-content",
+          "name": "This note changed on disk while you were editing.",
+          "role": "dialog"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

@@ -1,0 +1,92 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Needs attention — Sample",
+              "role": "label"
+            },
+            {
+              "name": "Morning plan · Mon 9 Mar",
+              "role": "label"
+            },
+            {
+              "key": "label",
+              "name": "Account",
+              "role": "label"
+            },
+            {
+              "name": "Copilot is signed out, so the briefing wasn't written. Capture still works.",
+              "role": "label"
+            },
+            {
+              "name": "1.",
+              "role": "label"
+            },
+            {
+              "name": "Open a terminal and run copilot",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Copy",
+              "role": "button"
+            },
+            {
+              "name": "2.",
+              "role": "label"
+            },
+            {
+              "name": "Type /login and follow the steps.",
+              "role": "label"
+            },
+            {
+              "name": "3.",
+              "role": "label"
+            },
+            {
+              "name": "Come back and retry.",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Dismiss",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Open sign-in help",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Retry",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

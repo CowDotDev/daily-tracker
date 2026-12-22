@@ -1,0 +1,126 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "New meeting — Sample",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "input",
+                  "name": "Title",
+                  "placeholder": "Meeting title",
+                  "role": "text-input",
+                  "selection": [
+                    1,
+                    15,
+                    1,
+                    15
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": "Sprint planning"
+                }
+              ],
+              "key": "value",
+              "role": "group"
+            },
+            {
+              "name": "not saved yet",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "B",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "I",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "<>",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Link",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Code block",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "name": "Note",
+              "role": "multiline-text-input",
+              "selection": [
+                8,
+                0,
+                8,
+                0
+              ],
+              "states": [
+                "read-only"
+              ],
+              "value": "Agenda\n\nNotes\n\nDecisions\n\nAction Items\n"
+            },
+            {
+              "name": "Meetings/2026/2026-03-09 Sprint planning.md",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Discard",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Save",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

@@ -1,0 +1,88 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Needs attention — Sample",
+              "role": "label"
+            },
+            {
+              "name": "Agent Chat Summary · Mon 9 Mar",
+              "role": "label"
+            },
+            {
+              "key": "label",
+              "name": "Temporary",
+              "role": "label"
+            },
+            {
+              "name": "Couldn't reach Copilot for 2 hours, so retrying stopped.",
+              "role": "label"
+            },
+            {
+              "name": "Attempts",
+              "role": "label"
+            },
+            {
+              "name": "7, last at 19:12",
+              "role": "label"
+            },
+            {
+              "name": "So far",
+              "role": "label"
+            },
+            {
+              "name": "$0.00",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "key": "trigger",
+              "name": "Show details",
+              "role": "button",
+              "states": [
+                "collapsed"
+              ]
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Dismiss",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Open note",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Retry",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

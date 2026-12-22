@@ -1,0 +1,178 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "2026-03-09.md — Sample",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Bold",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Italic",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Inline code",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Link",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Checkbox",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Code block",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "More",
+              "role": "button"
+            },
+            {
+              "name": "Wrap-Up",
+              "role": "label"
+            },
+            {
+              "key": "label",
+              "name": "generated",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "↻ Regenerate ▾",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "name": "Note",
+              "role": "multiline-text-input",
+              "selection": [
+                8,
+                0,
+                8,
+                0
+              ],
+              "states": [
+                "read-only"
+              ],
+              "value": "Accomplishments\n• Retry wrapper merged (payments-api)\nIn progress\n• Release notes for web-shop\n\nLog\n• 14:05 Merged the retry wrapper\n"
+            },
+            {
+              "name": "Daily/2026/2026-03-09.md",
+              "role": "label"
+            },
+            {
+              "name": "Saved 17:04",
+              "role": "label"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        },
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "actions": [
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "key": "regenerate-item0",
+                          "name": "With Haiku 5.5",
+                          "role": "menu-item",
+                          "shortcut": "≈ $0.001"
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "key": "regenerate-item1",
+                          "name": "With Sonnet 5.5",
+                          "role": "menu-item",
+                          "shortcut": "≈ $0.03"
+                        }
+                      ],
+                      "key": "rows",
+                      "role": "group"
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "scroll": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "states": [
+                    "clips"
+                  ]
+                }
+              ],
+              "key": "regenerate-scroll-area",
+              "role": "group"
+            }
+          ],
+          "key": "regenerate-menu",
+          "name": "Regenerate",
+          "role": "menu"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

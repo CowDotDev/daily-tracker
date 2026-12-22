@@ -1,0 +1,123 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Sample",
+              "role": "label"
+            },
+            {
+              "name": "Quick capture",
+              "role": "label"
+            },
+            {
+              "name": "Ctrl+Alt+N",
+              "role": "label"
+            },
+            {
+              "name": "New note…",
+              "role": "label"
+            },
+            {
+              "name": "New snippet…",
+              "role": "label"
+            },
+            {
+              "name": "New meeting…",
+              "role": "label"
+            },
+            {
+              "name": "Edit today's note",
+              "role": "label"
+            },
+            {
+              "name": "Open today in Obsidian",
+              "role": "label"
+            },
+            {
+              "name": "Open todos (3)",
+              "role": "label"
+            },
+            {
+              "name": "Plan my day",
+              "role": "label"
+            },
+            {
+              "name": "Wrap up",
+              "role": "label"
+            },
+            {
+              "name": "Regenerate",
+              "role": "label"
+            },
+            {
+              "name": "Pause check-ins",
+              "role": "label"
+            },
+            {
+              "name": "Update available: v0.5.0",
+              "role": "label"
+            },
+            {
+              "name": "Today: 7 entries · $0.0041",
+              "role": "label"
+            },
+            {
+              "name": "Settings…",
+              "role": "label"
+            },
+            {
+              "name": "Quit",
+              "role": "label"
+            },
+            {
+              "name": "What's new…",
+              "role": "label"
+            },
+            {
+              "name": "Update now",
+              "role": "label"
+            },
+            {
+              "name": "Skip this version",
+              "role": "label"
+            },
+            {
+              "name": "Remind me tomorrow",
+              "role": "label"
+            },
+            {
+              "name": "3 new commits on main",
+              "role": "label"
+            },
+            {
+              "name": "Update",
+              "role": "label"
+            },
+            {
+              "name": "View log",
+              "role": "label"
+            },
+            {
+              "name": "Reload from checkout",
+              "role": "label"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

@@ -1,0 +1,280 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Sample",
+              "role": "label"
+            },
+            {
+              "name": "Mon 9 Mar · 14:05",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment0",
+                  "name": "Log",
+                  "position": 1,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment1",
+                  "name": "Todo",
+                  "position": 2,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment2",
+                  "name": "Thought",
+                  "position": 3,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment3",
+                  "name": "Meeting",
+                  "position": 4,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment4",
+                  "name": "Snippet",
+                  "position": 5,
+                  "role": "radio-button",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment5",
+                  "name": "Note",
+                  "position": 6,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                }
+              ],
+              "name": "Note type",
+              "role": "radio-group",
+              "setSize": 6
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "input",
+                  "name": "Snippet title",
+                  "placeholder": "Snippet title",
+                  "role": "text-input",
+                  "selection": [
+                    1,
+                    13,
+                    1,
+                    13
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": "Retry wrapper"
+                }
+              ],
+              "key": "value",
+              "role": "group"
+            },
+            {
+              "name": "Language",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "children": [
+                    {
+                      "actions": [
+                        "click"
+                      ],
+                      "key": "input",
+                      "name": "Language",
+                      "role": "text-input",
+                      "selection": [
+                        1,
+                        2,
+                        1,
+                        2
+                      ],
+                      "states": [
+                        "read-only"
+                      ],
+                      "value": "py"
+                    }
+                  ],
+                  "key": "value",
+                  "role": "group"
+                }
+              ],
+              "key": "language",
+              "role": "group"
+            },
+            {
+              "name": "Source",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "input",
+                  "name": "Source",
+                  "placeholder": "optional",
+                  "role": "text-input",
+                  "selection": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": ""
+                }
+              ],
+              "key": "value",
+              "role": "group"
+            },
+            {
+              "name": "↑↓ choose · Enter accept · Esc close list",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Save",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        },
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "actions": [
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "key": "languages-item0",
+                          "name": "python",
+                          "role": "menu-item-check-box",
+                          "states": [
+                            "checked"
+                          ]
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "key": "languages-item1",
+                          "name": "pyi",
+                          "role": "menu-item"
+                        },
+                        {
+                          "actions": [
+                            "focus",
+                            "scroll-into-view"
+                          ],
+                          "key": "languages-item2",
+                          "name": "plain text",
+                          "role": "menu-item"
+                        }
+                      ],
+                      "key": "rows",
+                      "role": "group"
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "scroll": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "states": [
+                    "clips"
+                  ]
+                }
+              ],
+              "key": "languages-scroll-area",
+              "role": "group"
+            }
+          ],
+          "key": "languages-menu",
+          "name": "Languages",
+          "role": "menu"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

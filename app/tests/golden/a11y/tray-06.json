@@ -1,0 +1,63 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Normal",
+              "role": "label"
+            },
+            {
+              "name": "no badge",
+              "role": "label"
+            },
+            {
+              "name": "Done",
+              "role": "label"
+            },
+            {
+              "name": "small neutral dot, bottom right",
+              "role": "label"
+            },
+            {
+              "name": "Needs attention",
+              "role": "label"
+            },
+            {
+              "name": "larger red dot, top right",
+              "role": "label"
+            },
+            {
+              "name": "Paused",
+              "role": "label"
+            },
+            {
+              "name": "glyph at 40%",
+              "role": "label"
+            },
+            {
+              "name": "Update available",
+              "role": "label"
+            },
+            {
+              "name": "unchanged; menu item only",
+              "role": "label"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

@@ -1,0 +1,68 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Welcome — daily-tracker",
+              "role": "label"
+            },
+            {
+              "name": "Step 3 of 3 · Hotkey",
+              "role": "label"
+            },
+            {
+              "name": "On Wayland your compositor assigns global keys. Add this line to your Hyprland config:",
+              "role": "label"
+            },
+            {
+              "name": "bind = CTRL ALT, N, global, <app id>:capture",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Copy",
+              "role": "button"
+            },
+            {
+              "name": "Loading",
+              "role": "progress-indicator"
+            },
+            {
+              "name": "Waiting for the key… press it to check.",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Skip for now",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Continue",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

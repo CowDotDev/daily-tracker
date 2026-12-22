@@ -1,0 +1,101 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Needs attention — Sample",
+              "role": "label"
+            },
+            {
+              "name": "Wrap-up · Mon 9 Mar",
+              "role": "label"
+            },
+            {
+              "key": "label",
+              "name": "Quality",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "controls": [
+                "content"
+              ],
+              "key": "trigger",
+              "name": "Hide details",
+              "role": "button",
+              "states": [
+                "expanded"
+              ]
+            },
+            {
+              "key": "content",
+              "name": "Hide details",
+              "role": "region"
+            },
+            {
+              "name": "Failed checks",
+              "role": "label"
+            },
+            {
+              "name": "\"Accomplishments\" heading present",
+              "role": "label"
+            },
+            {
+              "name": "\"In progress\" heading present",
+              "role": "label"
+            },
+            {
+              "name": "Under the word limit",
+              "role": "label"
+            },
+            {
+              "name": "Start of the answer",
+              "role": "label"
+            },
+            {
+              "name": "## In progress\n- DEMO-142 retry handling …",
+              "role": "label"
+            },
+            {
+              "name": "These stay on this device.",
+              "role": "label"
+            },
+            {
+              "name": "Sonnet 5.5 costs about $0.03 a retry, Haiku 5.5 $0.001.",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Retry with Sonnet 5.5",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Retry",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

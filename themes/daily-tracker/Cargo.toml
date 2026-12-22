@@ -1,0 +1,11 @@
+[package]
+name = "daily-tracker-theme"
+description = "daily-tracker's rune-kit theme: Light and Dark tokens, spacing and fonts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rune.workspace = true
+rune-kit.workspace = true

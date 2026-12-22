@@ -1,0 +1,77 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Checks — daily-tracker",
+              "role": "label"
+            },
+            {
+              "name": "Everything is ready",
+              "role": "label"
+            },
+            {
+              "name": "Python, uv, rg, git",
+              "role": "label"
+            },
+            {
+              "name": "Copilot signed in, Haiku 5.5 answered",
+              "role": "label"
+            },
+            {
+              "name": "Vault \"Sample\", schema 1",
+              "role": "label"
+            },
+            {
+              "name": "App running, dt reachable",
+              "role": "label"
+            },
+            {
+              "name": "Tray, hotkey and overlay supported",
+              "role": "label"
+            },
+            {
+              "name": "Fallback scheduler installed",
+              "role": "label"
+            },
+            {
+              "name": "Agents: Claude Code, Codex, Copilot",
+              "role": "label"
+            },
+            {
+              "name": "No conflict copies",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Run again",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Done",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

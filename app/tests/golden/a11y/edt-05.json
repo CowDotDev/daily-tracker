@@ -1,0 +1,142 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "2026-03-09.md — Sample",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Bold",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Italic",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Inline code",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Link",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Checkbox",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Code block",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "More",
+              "role": "button"
+            },
+            {
+              "name": "Wrap-Up",
+              "role": "label"
+            },
+            {
+              "key": "label",
+              "name": "generated",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "children": [
+                    {
+                      "key": "title",
+                      "name": "Wrap-up needs attention",
+                      "role": "label"
+                    },
+                    {
+                      "key": "description",
+                      "name": "Summary was missing \"Accomplishments\" after a repair retry (Haiku 5.5). Cost so far: $0.0026.",
+                      "role": "label"
+                    },
+                    {
+                      "children": [
+                        {
+                          "actions": [
+                            "focus"
+                          ],
+                          "name": "Retry",
+                          "role": "button"
+                        },
+                        {
+                          "actions": [
+                            "focus"
+                          ],
+                          "name": "Retry with Sonnet 5.5 ≈ $0.03",
+                          "role": "button"
+                        },
+                        {
+                          "actions": [
+                            "focus"
+                          ],
+                          "name": "Details",
+                          "role": "button"
+                        }
+                      ],
+                      "key": "actions",
+                      "role": "group"
+                    }
+                  ],
+                  "key": "body",
+                  "role": "group"
+                }
+              ],
+              "name": "Wrap-up needs attention",
+              "role": "note"
+            },
+            {
+              "name": "Daily/2026/2026-03-09.md",
+              "role": "label"
+            },
+            {
+              "name": "Saved 17:04",
+              "role": "label"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

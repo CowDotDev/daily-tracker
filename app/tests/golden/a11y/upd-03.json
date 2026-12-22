@@ -1,0 +1,72 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Update — daily-tracker",
+              "role": "label"
+            },
+            {
+              "name": "Updating to 0.5.0",
+              "role": "label"
+            },
+            {
+              "name": "Waited for a safe moment",
+              "role": "label"
+            },
+            {
+              "name": "Loading",
+              "role": "progress-indicator"
+            },
+            {
+              "name": "Downloading · 8 of 19 MB",
+              "role": "label"
+            },
+            {
+              "range": [
+                0.4211,
+                0.0,
+                1.0,
+                null
+              ],
+              "role": "progress-indicator",
+              "value": "42%"
+            },
+            {
+              "name": "Checking",
+              "role": "label"
+            },
+            {
+              "name": "Installing",
+              "role": "label"
+            },
+            {
+              "name": "Restarting",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Cancel",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

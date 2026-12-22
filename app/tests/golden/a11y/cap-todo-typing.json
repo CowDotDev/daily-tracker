@@ -1,0 +1,181 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Sample",
+              "role": "label"
+            },
+            {
+              "name": "Mon 9 Mar · 14:05",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment0",
+                  "name": "Log",
+                  "position": 1,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment1",
+                  "name": "Todo",
+                  "position": 2,
+                  "role": "radio-button",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment2",
+                  "name": "Thought",
+                  "position": 3,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment3",
+                  "name": "Meeting",
+                  "position": 4,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment4",
+                  "name": "Snippet",
+                  "position": 5,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment5",
+                  "name": "Note",
+                  "position": 6,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                }
+              ],
+              "name": "Note type",
+              "role": "radio-group",
+              "setSize": 6
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "input",
+                  "name": "Entry",
+                  "placeholder": "What needs doing?",
+                  "role": "multiline-text-input",
+                  "selection": [
+                    1,
+                    33,
+                    1,
+                    33
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": "Write rollback notes for web-shop"
+                }
+              ],
+              "key": "scroll",
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "name": "Due",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "hasPopup": "listbox",
+              "key": "due-trigger",
+              "name": "Due",
+              "role": "combo-box",
+              "states": [
+                "collapsed"
+              ],
+              "value": "none"
+            },
+            {
+              "name": "",
+              "role": "label"
+            },
+            {
+              "name": "Enter save · Esc close",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Save",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

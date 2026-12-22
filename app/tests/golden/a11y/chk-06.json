@@ -1,0 +1,124 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Plan · Mon 9 Mar",
+              "role": "label"
+            },
+            {
+              "name": "87 seconds left",
+              "range": [
+                0.725,
+                0.0,
+                1.0,
+                null
+              ],
+              "role": "progress-indicator",
+              "value": "73%"
+            },
+            {
+              "name": "87",
+              "role": "label"
+            },
+            {
+              "name": "Briefing and standup are ready",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Open",
+              "role": "button"
+            },
+            {
+              "name": "Yesterday",
+              "role": "label"
+            },
+            {
+              "name": "Retry wrapper merged",
+              "role": "label"
+            },
+            {
+              "name": "Today",
+              "role": "label"
+            },
+            {
+              "name": "DEMO-142, release notes",
+              "role": "label"
+            },
+            {
+              "name": "Blockers",
+              "role": "label"
+            },
+            {
+              "name": "none",
+              "role": "label"
+            },
+            {
+              "name": "What's the plan today?",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "input",
+                  "name": "Entry",
+                  "placeholder": "Type here…",
+                  "role": "text-input",
+                  "selection": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": ""
+                }
+              ],
+              "key": "value",
+              "role": "group"
+            },
+            {
+              "name": "Ctrl+Alt+N to type",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Skip",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Save",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

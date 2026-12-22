@@ -1,0 +1,71 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "2026-03-09.md — Sample (read-only)",
+              "role": "label"
+            },
+            {
+              "name": "Read-only. Your vault was upgraded on another device.",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Update now",
+              "role": "button"
+            },
+            {
+              "name": "▸ Properties",
+              "role": "label"
+            },
+            {
+              "name": "daily · 2026-03-09 · #auth #release",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "name": "Note",
+              "role": "multiline-text-input",
+              "selection": [
+                14,
+                0,
+                14,
+                0
+              ],
+              "states": [
+                "read-only"
+              ],
+              "value": "Monday, Mar 9 2026\n\nPlan\nFinish DEMO-142, then release notes.\n\nTodos\n☑ Review PR #412\n☐ Write rollback notes for web-shop\n\nLog\n• 09:40 Reproduced the retry bug #flaky-tests\n• 11:05 Paired with @alex on the fix\n• 14:05 Merged the retry wrapper, see Retry wrapper\n"
+            },
+            {
+              "name": "Daily/2026/2026-03-09.md",
+              "role": "label"
+            },
+            {
+              "name": "Read-only",
+              "role": "label"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

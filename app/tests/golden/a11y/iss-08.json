@@ -1,0 +1,45 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Needs attention — Sample",
+              "role": "label"
+            },
+            {
+              "name": "Wrap-up · Mon 9 Mar",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "key": "top",
+                  "role": "group"
+                }
+              ],
+              "key": "dismissed",
+              "name": "Dismissed. The section is yours to write.",
+              "role": "status",
+              "states": [
+                "live-polite"
+              ]
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

@@ -1,0 +1,106 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Needs attention — Sample",
+              "role": "label"
+            },
+            {
+              "name": "Wrap-up · Mon 9 Mar",
+              "role": "label"
+            },
+            {
+              "key": "label",
+              "name": "Quality",
+              "role": "label"
+            },
+            {
+              "name": "The summary was missing \"Accomplishments\", even after one repair retry. Your entries are saved.",
+              "role": "label"
+            },
+            {
+              "name": "Attempts",
+              "role": "label"
+            },
+            {
+              "name": "2 (Haiku 5.5)",
+              "role": "label"
+            },
+            {
+              "name": "So far",
+              "role": "label"
+            },
+            {
+              "name": "$0.0026",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "key": "trigger",
+              "name": "Show details",
+              "role": "button",
+              "states": [
+                "collapsed"
+              ]
+            },
+            {
+              "name": "Sonnet 5.5 costs about $0.03 a retry, Haiku 5.5 $0.001.",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Retry with Sonnet 5.5",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Retry",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Always use Sonnet for wrap-up…",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Dismiss",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Open note",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

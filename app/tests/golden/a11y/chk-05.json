@@ -1,0 +1,97 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Plan · Mon 9 Mar",
+              "role": "label"
+            },
+            {
+              "name": "112 seconds left",
+              "range": [
+                0.9333,
+                0.0,
+                1.0,
+                null
+              ],
+              "role": "progress-indicator",
+              "value": "93%"
+            },
+            {
+              "name": "112",
+              "role": "label"
+            },
+            {
+              "name": "What's the plan today?",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "input",
+                  "name": "Entry",
+                  "placeholder": "Type here…",
+                  "role": "text-input",
+                  "selection": [
+                    1,
+                    31,
+                    1,
+                    31
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": "Finish DEMO-142; review PR #412"
+                }
+              ],
+              "key": "value",
+              "role": "group"
+            },
+            {
+              "name": "Separate items with ; to make them todos.",
+              "role": "label"
+            },
+            {
+              "name": "Loading",
+              "role": "progress-indicator"
+            },
+            {
+              "name": "Writing your briefing…",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Skip",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Save",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

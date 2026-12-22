@@ -1,0 +1,84 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Retry wrapper — Sample",
+              "role": "label"
+            },
+            {
+              "name": "Language",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "hasPopup": "listbox",
+              "key": "language-trigger",
+              "name": "Language",
+              "role": "combo-box",
+              "states": [
+                "collapsed"
+              ],
+              "value": "python"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "More",
+              "role": "button"
+            },
+            {
+              "name": "▸ Properties",
+              "role": "label"
+            },
+            {
+              "name": "snippet · payments-api · from clipboard",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "name": "Note",
+              "role": "multiline-text-input",
+              "selection": [
+                14,
+                0,
+                14,
+                0
+              ],
+              "states": [
+                "read-only"
+              ],
+              "value": "Retry wrapper\n\n```python\ndef retry(fn, attempts=3):\n    for i in range(attempts):\n        try:\n            return fn()\n        except TimeoutError:\n            if i == attempts - 1:\n                raise\n```\n\nNotes\n"
+            },
+            {
+              "name": "Snippets/2026/2026-03-09 Retry wrapper.md",
+              "role": "label"
+            },
+            {
+              "name": "Ln 10 · Not saved",
+              "role": "label"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

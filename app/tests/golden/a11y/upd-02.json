@@ -1,0 +1,113 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Update — daily-tracker",
+              "role": "label"
+            },
+            {
+              "name": "Version 0.6.0 is available",
+              "role": "label"
+            },
+            {
+              "name": "you have 0.5.0",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "children": [
+                    {
+                      "key": "title",
+                      "name": "This update upgrades your vault format.",
+                      "role": "label"
+                    },
+                    {
+                      "key": "description",
+                      "name": "Other devices using this vault will need to update too. You can't roll back past it.",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "body",
+                  "role": "group"
+                }
+              ],
+              "name": "This update upgrades your vault format.",
+              "role": "note"
+            },
+            {
+              "name": "What's new",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "children": [
+                    {
+                      "key": "b0",
+                      "name": "Weekly rollup",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "i0",
+                  "position": 1,
+                  "role": "list-item"
+                },
+                {
+                  "children": [
+                    {
+                      "key": "b0",
+                      "name": "Faster search",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "i1",
+                  "position": 2,
+                  "role": "list-item"
+                }
+              ],
+              "key": "b0",
+              "role": "list",
+              "setSize": 2
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Skip this version",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Tomorrow",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Update now",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

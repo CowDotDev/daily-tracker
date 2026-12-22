@@ -1,0 +1,21 @@
+[workspace]
+resolver = "3"
+members = ["themes/daily-tracker", "app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+# Rune is pre-release: one pinned `dev` revision for every crate (docs/findings.md).
+rune = { git = "https://github.com/anomalyco/rune", rev = "60d759920641effbc580b39a77be900006885b4f" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "60d759920641effbc580b39a77be900006885b4f", default-features = false, features = ["markdown", "syntax", "menu", "shell-layout", "table", "extra-widgets"] }
+daily-tracker-theme = { path = "themes/daily-tracker" }
+
+[profile.dev]
+debug = false
+
+[profile.dev.package."*"]
+opt-level = 2

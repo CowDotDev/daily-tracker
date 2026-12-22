@@ -1,0 +1,211 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Sample",
+              "role": "label"
+            },
+            {
+              "name": "Mon 9 Mar · 14:05",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment0",
+                  "name": "Log",
+                  "position": 1,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment1",
+                  "name": "Todo",
+                  "position": 2,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment2",
+                  "name": "Thought",
+                  "position": 3,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment3",
+                  "name": "Meeting",
+                  "position": 4,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment4",
+                  "name": "Snippet",
+                  "position": 5,
+                  "role": "radio-button",
+                  "states": [
+                    "checked"
+                  ]
+                },
+                {
+                  "actions": [
+                    "focus"
+                  ],
+                  "key": "segment5",
+                  "name": "Note",
+                  "position": 6,
+                  "role": "radio-button",
+                  "states": [
+                    "unchecked"
+                  ]
+                }
+              ],
+              "name": "Note type",
+              "role": "radio-group",
+              "setSize": 6
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "input",
+                  "name": "Snippet title",
+                  "placeholder": "Snippet title",
+                  "role": "text-input",
+                  "selection": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": ""
+                }
+              ],
+              "key": "value",
+              "role": "group"
+            },
+            {
+              "name": "Language",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "hasPopup": "listbox",
+              "key": "language-trigger",
+              "name": "Language",
+              "role": "combo-box",
+              "states": [
+                "collapsed"
+              ],
+              "value": "python"
+            },
+            {
+              "name": "Source",
+              "role": "label"
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "input",
+                  "name": "Source",
+                  "placeholder": "optional",
+                  "role": "text-input",
+                  "selection": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ],
+                  "states": [
+                    "read-only"
+                  ],
+                  "value": ""
+                }
+              ],
+              "key": "value",
+              "role": "group"
+            },
+            {
+              "name": "From clipboard · 12 lines",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Replace from clipboard",
+              "role": "button"
+            },
+            {
+              "name": "def retry(fn, attempts=3):\n    for i in range(attempts):\n        try:\n            return fn()",
+              "role": "label"
+            },
+            {
+              "name": "… 8 more lines",
+              "role": "label"
+            },
+            {
+              "name": "Enter save · Ctrl+Shift+E edit code",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Save",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

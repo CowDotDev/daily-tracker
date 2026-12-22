@@ -8,5 +8,7 @@ dist/
 build/
 target/
 *.log
+# macOS-chrome design renders are made on demand (design/render-screens.sh --mac)
+design/screens/*-mac-*.png
 .env
 .env.*

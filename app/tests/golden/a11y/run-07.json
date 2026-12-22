@@ -1,0 +1,102 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Checks — daily-tracker",
+              "role": "label"
+            },
+            {
+              "name": "1 problem, 1 warning",
+              "role": "label"
+            },
+            {
+              "name": "fail",
+              "role": "label"
+            },
+            {
+              "name": "Copilot is signed out",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Fix…",
+              "role": "button"
+            },
+            {
+              "name": "warn",
+              "role": "label"
+            },
+            {
+              "name": "No system tray; the app runs as a window",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Why",
+              "role": "button"
+            },
+            {
+              "name": "ok",
+              "role": "label"
+            },
+            {
+              "name": "Python, uv, rg, git",
+              "role": "label"
+            },
+            {
+              "name": "ok",
+              "role": "label"
+            },
+            {
+              "name": "Vault \"Sample\", schema 1",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "key": "trigger",
+              "name": "5 more ok",
+              "role": "button",
+              "states": [
+                "collapsed"
+              ]
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Run again",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Done",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

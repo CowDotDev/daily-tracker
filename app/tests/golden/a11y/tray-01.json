@@ -1,0 +1,139 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Sample",
+              "role": "label"
+            },
+            {
+              "name": "Quick capture",
+              "role": "label"
+            },
+            {
+              "name": "Ctrl+Alt+N",
+              "role": "label"
+            },
+            {
+              "name": "New note…",
+              "role": "label"
+            },
+            {
+              "name": "New snippet…",
+              "role": "label"
+            },
+            {
+              "name": "New meeting…",
+              "role": "label"
+            },
+            {
+              "name": "Edit today's note",
+              "role": "label"
+            },
+            {
+              "name": "Open today in Obsidian",
+              "role": "label"
+            },
+            {
+              "name": "Open todos (3)",
+              "role": "label"
+            },
+            {
+              "name": "Plan my day",
+              "role": "label"
+            },
+            {
+              "name": "Wrap up",
+              "role": "label"
+            },
+            {
+              "name": "Regenerate",
+              "role": "label"
+            },
+            {
+              "name": "Pause check-ins",
+              "role": "label"
+            },
+            {
+              "name": "Today: 7 entries · $0.0041",
+              "role": "label"
+            },
+            {
+              "name": "Settings…",
+              "role": "label"
+            },
+            {
+              "name": "Quit",
+              "role": "label"
+            },
+            {
+              "name": "Review PR #412",
+              "role": "label"
+            },
+            {
+              "name": "due today",
+              "role": "label"
+            },
+            {
+              "name": "Write rollback notes for web-shop",
+              "role": "label"
+            },
+            {
+              "name": "Reply to @alex about DEMO-142",
+              "role": "label"
+            },
+            {
+              "name": "2 days",
+              "role": "label"
+            },
+            {
+              "name": "Edit today's note",
+              "role": "label"
+            },
+            {
+              "name": "Briefing",
+              "role": "label"
+            },
+            {
+              "name": "Standup",
+              "role": "label"
+            },
+            {
+              "name": "Agent Chat Summary",
+              "role": "label"
+            },
+            {
+              "name": "Wrap-Up",
+              "role": "label"
+            },
+            {
+              "name": "Weekly",
+              "role": "label"
+            },
+            {
+              "name": "For 1 hour",
+              "role": "label"
+            },
+            {
+              "name": "For the rest of today",
+              "role": "label"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

@@ -1,0 +1,60 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "Update — daily-tracker",
+              "role": "label"
+            },
+            {
+              "name": "Update failed. You're back on 0.4.2.",
+              "role": "label"
+            },
+            {
+              "name": "0.5.0 didn't pass its health check: the app and dt couldn't connect.",
+              "role": "label"
+            },
+            {
+              "name": "Your notes and settings weren't changed.",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "View log",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Close",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "focus"
+              ],
+              "name": "Try again",
+              "role": "button"
+            }
+          ],
+          "key": "shot",
+          "role": "group"
+        }
+      ],
+      "key": "kit-root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}
