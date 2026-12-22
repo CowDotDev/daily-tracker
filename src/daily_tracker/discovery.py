@@ -98,14 +98,17 @@ def list_devices(root: Path) -> list[dict]:
 
 
 def device_entry(current: str | None, *, device_id: str, name: str, os_name: str,
-                 dt_version: str, today: dt.date) -> str:
+                 dt_version: str, today: dt.date, backup_mode: str, now: str) -> str:
     """New contents of this device's own registry file.
 
     The name is only filled in once, so a name you edit stays. `last_seen`
     moves at most once a day.
     """
     values = {"type": "daily-tracker-device", "device_id": device_id, "os": os_name,
-              "dt_version": dt_version, "last_seen": today}
+              "dt_version": dt_version, "last_seen": today, "backup_mode": backup_mode}
+    # When this device started pushing: the older claim wins (backup.py).
+    since = markdown.read_frontmatter(current).get("git_remote_since") if current else None
+    values["git_remote_since"] = (since or now) if backup_mode == "git-remote" else None
     if current is None:
         values |= {"name": name, "app_version": None, "adapters_detected": []}
         current = "A device that uses this vault. You can edit its `name` above.\n"

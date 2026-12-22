@@ -3,8 +3,9 @@
 A personal note-taking system on top of an Obsidian vault: a Python `dt` CLI and a
 small desktop app for macOS, Linux and Windows.
 
-**Status: early development.** The `dt` command can set up a vault and capture into it;
-the app does not exist yet, and there are no releases. See
+**Status: early development.** The `dt` command can set up a vault, capture into it,
+work out when to check in and back it up; the app does not exist yet, and there are no
+releases. See
 [docs/findings.md](docs/findings.md).
 
 ```sh
@@ -14,6 +15,8 @@ dt todo "send the notes" --due friday   # then: dt todo list, dt todo done 1
 dt meeting "Sprint planning"
 dt snip "retry wrapper" --file retry.py # or --clip, or pipe the code in
 dt edit                                 # today's note
+dt status                               # also: dt pause --for 1h, dt backup
+dt schedule install                     # the fallback job for when the app is closed
 ```
 
 ## Development

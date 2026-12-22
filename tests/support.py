@@ -47,6 +47,9 @@ class Sandbox(unittest.TestCase):
         for name in ("DT_VAULT", "DT_VIA", "EDITOR", "VISUAL"):
             os.environ.pop(name, None)
         os.environ["DT_TEST_ROOT"] = str(self.root)
+        # git must not pick up your name, hooks or signing setup.
+        os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
+        os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
         self.use_device("first")
         zone = mock.patch.object(system, "local_timezone", lambda: self.timezone)
         zone.start()

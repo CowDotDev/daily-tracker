@@ -1,7 +1,7 @@
 """`dt doctor`, as far as this phase goes: tools, config, vault. It changes nothing.
 
-Copilot sign-in and model checks come with the LLM layer; app, scheduler and
-adapter checks with their own phases.
+Copilot sign-in and model checks come with the LLM layer; app and adapter checks
+with their own phases.
 """
 
 from __future__ import annotations
@@ -12,11 +12,11 @@ import shutil
 import sys
 import tempfile
 
-from . import device_config, discovery, registry, settings, vault
+from . import backup, device_config, discovery, registry, settings, vault
 from .clock import SystemClock
 from .ctx import Ctx, configured_vaults, device_from, select_vault
 from .errors import DtError
-from .platform import clipboard
+from .platform import clipboard, scheduler
 
 _TOOLS = (
     ("uv", "installs and updates dt"),
@@ -38,6 +38,40 @@ def unknown_keys(tree: dict, prefix: str = "") -> list[str]:
         else:
             found.append(key)
     return found
+
+
+def _check_backup(ctx: Ctx, mode: str, add) -> None:
+    root = ctx.vault.root
+    if mode == "none":
+        return add("backup", "ok", mode)
+    if not (root / ".git").exists():
+        return add("backup", "warn", f"backup.mode is {mode} but the vault has no git "
+                   "repository; dt backup will start one")
+    problems = []
+    if mode == "git-remote":
+        other = backup.pusher_ahead_of_us(ctx)
+        if other:
+            problems.append(f"{other.get('name') or other['device_id']} already pushes this "
+                            "vault; only one device may while Obsidian Sync carries it")
+        try:
+            if not backup.has_remote(root):
+                problems.append("no remote to push to")
+        except DtError as error:
+            problems.append(error.message)
+    error = backup.state(ctx)["last_error"]
+    if error:
+        problems.append(f"last backup failed: {error}")
+    add("backup", "warn" if problems else "ok", "; ".join(problems) or mode)
+
+
+def _check_schedule(add) -> None:
+    try:
+        found = scheduler.status()
+    except (DtError, OSError) as error:
+        return add("fallback job", "warn", str(error))
+    good = found["installed"] and found["active"] and found["current"]
+    add("fallback job", "ok" if good else "warn",
+        found["backend"] if good else "not in place (dt schedule install)")
 
 
 def run(selector: str | None = None) -> dict:
@@ -114,11 +148,8 @@ def _check_vault(ctx: Ctx, add) -> None:
     except OSError as error:
         add("state folder", "fail", f"{ctx.state_dir}: {error.strerror}")
 
-    mode = values["backup.mode"]
-    if mode.startswith("git") and not (root / ".git").exists():
-        add("backup", "warn", f"backup.mode is {mode} but the vault has no git repository")
-    else:
-        add("backup", "ok", mode)
+    _check_backup(ctx, values["backup.mode"], add)
+    _check_schedule(add)
 
     try:
         app = json.loads((root / ".obsidian/app.json").read_text(encoding="utf-8-sig"))

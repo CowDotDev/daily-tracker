@@ -223,12 +223,16 @@ def init(path: str | None = None, *, name: str | None = None, preset: str | None
 
 def register_device(ctx: Ctx) -> vault_io.Written:
     """Write this device's own registry file (plan §4.3)."""
-    today = ctx.calendar().today()
+    calendar = ctx.calendar()
+    today = calendar.today()
+    mode = ctx.settings()["backup.mode"]
+    now = calendar.now().isoformat(timespec="seconds")
 
     def entry(current: str | None) -> str:
         return discovery.device_entry(
             current, device_id=ctx.device.device_id, name=ctx.device.name,
-            os_name=ctx.device.os, dt_version=__version__, today=today)
+            os_name=ctx.device.os, dt_version=__version__, today=today,
+            backup_mode=mode, now=now)
 
     return vault_io.edit(ctx, discovery.device_file(ctx.device.device_id),
                          lambda text, eol: entry(text or None),

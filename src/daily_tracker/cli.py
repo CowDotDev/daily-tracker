@@ -9,6 +9,7 @@ import contextlib
 import difflib
 import io
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -18,7 +19,7 @@ import typer
 from typer.core import TyperGroup
 
 from . import device_config, discovery, markdown, settings, vault, yamlio
-from .ctx import Ctx, open_ctx
+from .ctx import Ctx, configured_vaults, open_ctx
 from .errors import DtError
 
 class _CaptureByDefault(TyperGroup):
@@ -37,8 +38,11 @@ app = typer.Typer(
          '"t: ", "th: ", "m: ", "n: " and "s: " pick another kind.')
 vault_app = typer.Typer(no_args_is_help=True, help="The vault on this device.")
 settings_app = typer.Typer(no_args_is_help=True, help="Read and change settings.")
+schedule_app = typer.Typer(no_args_is_help=True,
+                           help="The system job that runs when the app does not.")
 app.add_typer(vault_app, name="vault")
 app.add_typer(settings_app, name="settings")
+app.add_typer(schedule_app, name="schedule")
 
 _options = {"vault": None, "json": False}
 
@@ -273,8 +277,18 @@ def _change_settings(response: _Response, scope: str | None, key: str, change,
     else:
         if base_hash:
             raise DtError("bad_scope", "--base-hash only applies to --scope vault")
+        announces = key in ("backup", "backup.mode")
         with device_config.editing() as config:
             change(config["settings"])
+            if announces and settings.lookup(config["settings"], "backup.mode", None) \
+                    == "git-remote":
+                from . import backup
+
+                backup.refuse_second_pusher(ctx)  # raising leaves the config as it was
+        if announces:
+            from . import backup
+
+            backup.publish_mode(response.open())
     return []
 
 
@@ -437,12 +451,11 @@ def quick(words: Words = None, via: Via = "cli", as_json: Json = False) -> None:
 
     with _responding(as_json) as response:
         words = words or []
-        if words and re.fullmatch(r"[A-Za-z-]+", words[0]):
-            close = difflib.get_close_matches(words[0].lower(), _command_names(), 1, 0.8)
-            if close:
-                raise DtError("unknown_command",
-                              f"no command {words[0]!r}; did you mean `dt {close[0]}`? "
-                              "To log these words, use `dt log`.")
+        meant = _mistyped(words[0]) if words else None
+        if meant:
+            raise DtError("unknown_command",
+                          f"no command {words[0]!r}; did you mean `dt {meant}`? "
+                          "To log these words, use `dt log`.")
         ctx = response.open()
         types = registry.load(ctx.vault.root)
         text = " ".join(words)
@@ -707,7 +720,234 @@ def _command_names() -> list[str]:
     return visible + [group.name for group in app.registered_groups]
 
 
+def _mistyped(word: str) -> str | None:
+    """The command a first word was probably meant to be.
+
+    Ordinary words that are close to one are not typos: "noted", "meetings",
+    "back". The commands only programs call are left out.
+    """
+    if not re.fullmatch(r"[A-Za-z-]+", word):
+        return None
+    word = word.lower()
+    names = [n for n in _command_names() if n not in ("ack", "due")]
+    if any(word in (n + "d", n + "ed", n + "s") for n in names):
+        return None
+    close = difflib.get_close_matches(word, names, 1, 0.81)
+    return close[0] if close else None
+
+
+# --- check-ins, flows and backup ------------------------------------------------
+
+
+@app.command("due")
+def due(
+    idle_seconds: Annotated[Optional[float], typer.Option(
+        help="How long the computer has been idle, if you know.")] = None,
+    headless: Annotated[bool, typer.Option(
+        "--headless", help="Run what is scheduled; no prompts. The fallback job.")] = False,
+    as_json: Json = False,
+) -> None:
+    """What should happen now. The app asks this every minute."""
+    with _responding(as_json) as response:
+        if headless:
+            _due_headless(response)
+        else:
+            _due_prompts(response, idle_seconds)
+
+
+def _vault_contexts() -> list[Ctx]:
+    """The chosen vault, or every one this device knows (one in v1)."""
+    if _options["vault"]:
+        return [open_ctx(_options["vault"])]
+    first = open_ctx()
+    return [Ctx(each, first.device, first.clock)
+            for each in configured_vaults(device_config.load())]
+
+
+def _due_prompts(response: _Response, idle_seconds: float | None) -> None:
+    from . import coordination, schedule
+
+    due_now, flows, skipped, lines = [], [], [], []
+    for ctx in _vault_contexts():
+        name = {"vault_id": ctx.vault.vault_id, "vault": ctx.vault.marker().name}
+        found = schedule.due(ctx, idle_seconds)
+        if "kind" in found:
+            due_now.append(name | found)
+            lines.append(f"{found['kind']} at {found['slot']}")
+        else:
+            skipped.append(name | found)
+        flows += [name | flow for flow in coordination.flows_due(ctx)]
+    lines += [f"{'wrap-up' if flow['kind'] == 'wrapup' else flow['kind']} is due to be written"
+              for flow in flows]
+    if not lines:
+        lines = [f"nothing due ({', '.join(s['reason'] for s in skipped)})"]
+    response.send({"due": due_now, "flows": flows, "skipped": skipped}, lines)
+
+
+def _due_headless(response: _Response) -> None:
+    from . import coordination
+
+    vaults, lines = [], []
+    for ctx in _vault_contexts():
+        result = coordination.run_headless(ctx)
+        vaults.append({"vault_id": ctx.vault.vault_id, **result})
+        lines += [f"{flow['kind']}: {flow['status'].replace('_', ' ')}"
+                  for flow in result["flows"]]
+        backed_up = result["backup"] or {}
+        if "error" in backed_up:
+            lines.append(f"backup failed: {backed_up['error']['message']}")
+        elif backed_up.get("committed") or backed_up.get("pushed"):
+            lines.append("backup done")
+    # Silent when there is nothing to say: this runs four times an hour.
+    response.send({"vaults": vaults}, lines)
+    if any("error" in (v["backup"] or {}) for v in vaults):
+        raise typer.Exit(1)
+
+
+@app.command("ack")
+def ack(
+    slot: Annotated[str, typer.Option(help="The slot `dt due` gave, such as 09:00.")],
+    result: Annotated[str, typer.Option(help="shown, saved or ignored.")],
+    date: Annotated[Optional[str], typer.Option(help="The date `dt due` gave.")] = None,
+    as_json: Json = False,
+) -> None:
+    """Record what happened to a prompt, so it is not asked again."""
+    from . import schedule
+
+    with _responding(as_json) as response:
+        done = schedule.ack(response.open(), slot, result, date)
+        response.send(done, [f"{done['slot']} on {done['date']}: {result}"])
+
+
+@app.command("pause")
+def pause(
+    for_: Annotated[Optional[str], typer.Option("--for", help="30m, 1h, 1h30m.")] = None,
+    today: Annotated[bool, typer.Option("--today", help="The default.")] = False,
+    off: Annotated[bool, typer.Option("--off", help="Resume.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Silence check-ins on this device for a while."""
+    from . import schedule
+
+    with _responding(as_json) as response:
+        until = schedule.pause(response.open(), for_, today=today, off=off)
+        shown = until and until.isoformat(timespec="seconds")
+        if off:
+            line = "Check-ins resumed"
+        elif for_:
+            line = f"Check-ins paused until {until:%H:%M}"
+        else:
+            line = "Check-ins paused for today"
+        response.send({"paused_until": shown}, [line])
+
+
+@app.command("status")
+def status(as_json: Json = False) -> None:
+    """Today: check-ins, what was written, the last backup."""
+    from . import backup, device_state, schedule
+
+    with _responding(as_json) as response:
+        ctx = response.open()
+        data = schedule.status(ctx)
+        data["backup"] = backup.state(ctx)
+        data["fallback_ran"] = device_state.load(ctx, "headless").get("at")
+        response.send(data, _status_lines(data))
+
+
+def _status_lines(data: dict) -> list[str]:
+    lines = [f"{data['date']}" + ("" if data["workday"] else " (not a working day)")]
+    if not data["checkins_enabled"]:
+        lines.append("check-ins: off")
+    elif data["paused_until"]:
+        lines.append(f"check-ins: paused until {data['paused_until'][11:16]}")
+    else:
+        upcoming = data["next"]
+        when = "" if not upcoming else f", next {upcoming['slot']} {upcoming['kind']}" + (
+            "" if upcoming["date"] == data["date"] else f" on {upcoming['date']}")
+        lines.append(f"check-ins: on{when}")
+    lines.append(f"plan: {'done' if data['plan_done'] else 'not yet'}, "
+                 f"wrap-up: {'done' if data['wrapup_done'] else 'not yet'}")
+    saved = data["backup"]
+    last = saved["last_success"]
+    lines.append(f"backup: {saved['mode']}"
+                 + (f", last {last[:16].replace('T', ' ')}" if last else ""))
+    if saved["last_error"]:
+        lines.append(f"backup problem: {saved['last_error']}")
+    return lines + [f"warning: {w}" for w in data["warnings"]]
+
+
+@app.command("backup")
+def run_backup(as_json: Json = False) -> None:
+    """Commit the vault to git, and push it if backup.mode is git-remote."""
+    from . import backup
+
+    with _responding(as_json) as response:
+        result = backup.run(response.open())
+        if result["mode"] == "none":
+            line = "backup.mode is none: nothing to do"
+        elif not result["committed"]:
+            line = "Nothing new to commit" + (" · pushed" if result["pushed"] else "")
+        else:
+            line = "Committed" + (" and pushed" if result["pushed"] else "")
+        response.send(result, [line])
+
+
+@schedule_app.command("install")
+def schedule_install(
+    dry_run: Annotated[bool, typer.Option(
+        "--dry-run", help="Show what would be written; change nothing.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Install the fallback job for this user."""
+    from .platform import scheduler
+
+    with _responding(as_json) as response:
+        response.open()  # a job without a vault would only fail
+        if dry_run:
+            name = scheduler.backend_name()
+            files = scheduler.definitions(name)
+            response.send({"backend": name, "files": files},
+                          [f"# {path}\n{text}" for path, text in files.items()])
+            return
+        result = scheduler.install()
+        response.send(result, [
+            f"Fallback job installed ({result['backend']})" if result["changed"]
+            else f"Fallback job is already installed ({result['backend']})"])
+
+
+@schedule_app.command("uninstall")
+def schedule_uninstall(as_json: Json = False) -> None:
+    """Remove the fallback job."""
+    from .platform import scheduler
+
+    with _responding(as_json) as response:
+        result = scheduler.uninstall()
+        response.send(result, [
+            "Fallback job removed" if result["changed"] else "There was no fallback job"])
+
+
+@schedule_app.command("status")
+def schedule_status(as_json: Json = False) -> None:
+    """Whether the fallback job is in place."""
+    from .platform import scheduler
+
+    with _responding(as_json) as response:
+        result = scheduler.status()
+        if not result["installed"]:
+            line = "not installed; run `dt schedule install`"
+        elif not result["active"]:
+            line = "installed but not running; run `dt schedule install`"
+        else:
+            line = "installed" + ("" if result["current"] else
+                                  ", out of date; run `dt schedule install`")
+        response.send(result, [f"{result['backend']}: {line}"])
+
+
 def main() -> None:
+    # pythonw, which the Windows task uses, has no streams at all.
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))  # noqa: SIM115
     for stream in (sys.stdout, sys.stderr):
         # A Windows pipe defaults to a code page that cannot hold every note title.
         if isinstance(stream, io.TextIOWrapper):
