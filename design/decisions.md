@@ -2,6 +2,24 @@
 
 Newest first. "Proposed" means drawn but not yet approved.
 
+## 2026-12-22 · Phase 4.5: where updates differ from the plan and screens (approved)
+
+The owner approved U1 to U9 on 2026-12-22. The design renders are unchanged; the accessibility
+goldens for `cap-08`, `set-11`, `set-12` and `upd-*` were re-blessed (buttons that now do
+something, scrolling release notes).
+
+| # | As built | Why |
+|---|---|---|
+| U1 | Each version has its own `uv` tool environment and `dt` is a stable link to it, not one `uv tool install --force`. A release also ships `constraints.txt`. | The plan's "side by side" and offline rollback. |
+| U2 | The updater itself quits and starts the app (not an IPC `restart`). | A restarted app would run the old version's file. |
+| U3 | After a rollback the bad version is skipped. | Install automatically would otherwise loop. |
+| U4 | Developer mode puts the old commit back with `git reset --keep`. | It stays on the branch. |
+| U5 | A checkout is never updated on its own, whatever the mode says. | It is a working copy, and SET-12 shows no mode. |
+| U6 | No tag trigger for releases: `main` pushes and the Run workflow button only. | The attestation check pins `refs/heads/main`. |
+| U7 | The tray shows **Reload from checkout** alone when there are no new commits, **Updating…** during an update, and greys **Update** when the checkout blocks it. After a checkout update it reads "Updated to main at 1a2b3c4". | Not drawn. |
+| U8 | The update window opens by itself only after an update you asked for; an automatic one sends a notification, and clicking it opens the window. "Update required" is a notification and tray line. | Do not take focus unasked. |
+| U9 | Settings shows "from releases" or "from checkout" after the version, why rollback is not possible, and why a checkout cannot update. A mismatch reads "The app and dt don't match." | Not drawn. |
+
 ## 2026-12-21 · Phase 5: where the settings window differs from the screens (approved)
 
 The owner approved S1 to S14 on 2026-12-21, then tried the window on their desktop

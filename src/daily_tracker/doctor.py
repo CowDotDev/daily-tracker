@@ -74,6 +74,59 @@ def _check_schedule(add) -> None:
         found["backend"] if good else "not in place (dt schedule install)")
 
 
+def quick() -> dict:
+    """Whether this installation works, whatever the state of your notes (§16.5).
+
+    An update runs it on the new dt before switching to it, so it fails only for
+    things that a release can break.
+    """
+    import importlib
+    import pkgutil
+
+    from . import __path__ as package, resources, versions
+    from .platform import ipc
+
+    checks: list[dict] = []
+
+    def attempt(name: str, work) -> None:
+        try:
+            work()
+            checks.append({"name": name, "status": "ok", "detail": ""})
+        except Exception as error:  # anything at all means this install is broken
+            checks.append({"name": name, "status": "fail",
+                           "detail": f"{type(error).__name__}: {error}"})
+
+    def modules() -> None:
+        for found in pkgutil.walk_packages(package, f"{__package__}."):
+            if not found.name.endswith("__main__"):
+                importlib.import_module(found.name)
+        for name in ("holidays", "jsonschema", "sigstore.verify", "tzlocal"):
+            importlib.import_module(name)
+
+    def data() -> None:
+        settings.definitions()
+        for name in ("defaults", "presets"):
+            if not resources.folder(name).is_dir():
+                raise FileNotFoundError(f"the bundled {name} are missing")
+
+    def config() -> None:
+        found = device_config.load()
+        if found and found["vaults"]:
+            try:
+                chosen = select_vault(configured_vaults(found), None, found["active_vault"])
+            except DtError as error:
+                if error.code not in ("vault_missing", "vault_changed", "unknown_vault"):
+                    raise
+                return  # a drive that is not mounted is not the release's fault
+            Ctx(chosen, device_from(found), SystemClock()).settings()
+
+    attempt("modules", modules)
+    attempt("bundled files", data)
+    attempt("settings and vault", config)
+    return {"checks": checks, "version": versions.current(), "api_version": ipc.API_VERSION,
+            "healthy": not any(c["status"] == "fail" for c in checks)}
+
+
 def run(selector: str | None = None) -> dict:
     checks: list[dict] = []
 

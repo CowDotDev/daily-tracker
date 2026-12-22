@@ -2,6 +2,7 @@
 //! [`controller`](daily_tracker_app::controller).
 //!
 //! `daily-tracker-app [--dt <path>] [--open capture|settings]`. It starts with no window.
+//! `--version` prints the version and the `api_version`, and does nothing else.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -22,6 +23,7 @@ use daily_tracker_app::idle::Idle;
 use daily_tracker_app::menu::{TrayModel, menu};
 use daily_tracker_app::settings::{self, Settings, default_accelerator};
 use daily_tracker_app::ui::{Ui, keeps_keys};
+use daily_tracker_app::update::{self, Update};
 use daily_tracker_app::{APP_ID, ipc};
 use daily_tracker_theme::{FAMILIES, FONTS, kit, space, window};
 use rune::{
@@ -92,6 +94,13 @@ fn settings_view(s: &Settings, cx: &mut Cx<Settings>) -> El {
     rune_kit::root(content, ui.layer)
 }
 
+fn update_view(s: &Update, cx: &mut Cx<Update>) -> El {
+    let mut ui = ui(cx, s.dark, s.mac);
+    ui.compact = false;
+    let content = update::body(&mut ui, s, cx);
+    rune_kit::root(content, ui.layer)
+}
+
 /// The global shortcut, where the app holds it itself and so can change it.
 type Held = Mutex<Option<(ShortcutId, Shortcut)>>;
 
@@ -127,6 +136,7 @@ struct Surfaces {
     panel: Option<OverlayHandle<Capture>>,
     card: OverlayHandle<CheckIn>,
     settings: AppHandle<Settings>,
+    update: AppHandle<Update>,
     tray: Arc<Mutex<Option<Tray>>>,
     /// The taskbar's appearance, where the system reports it.
     taskbar_dark: Arc<Mutex<bool>>,
@@ -211,6 +221,26 @@ impl Shell for Surfaces {
         self.settings.close();
     }
 
+    fn update(&self, change: Box<dyn FnOnce(&mut Update) + Send>) {
+        self.update.update(move |s, tx| {
+            change(s);
+            if let Some(view) = &s.view {
+                tx.set_title(view.title());
+            }
+        });
+    }
+
+    fn show_update(&self) {
+        self.update.open();
+        self.update.focus();
+        // The keyboard starts on the main button, so Enter does the obvious thing.
+        self.update.update(|_, tx| tx.focus(update::PRIMARY, true));
+    }
+
+    fn hide_update(&self) {
+        self.update.close();
+    }
+
     fn tray(&self, model: TrayModel, icon: IconState) {
         let Ok(tray) = self.tray.lock() else { return };
         let Some(tray) = tray.as_ref() else { return };
@@ -271,7 +301,7 @@ struct Args {
 }
 
 fn args(mut given: impl Iterator<Item = std::ffi::OsString>) -> Args {
-    let mut found = Args { dt: std::env::var_os("DT_BIN").unwrap_or_else(|| "dt".into()).into(), open: None };
+    let mut found = Args { dt: daily_tracker_app::dt::default_program(), open: None };
     while let Some(arg) = given.next() {
         match arg.to_str() {
             Some("--dt") => found.dt = given.next().map(PathBuf::from).unwrap_or(found.dt),
@@ -283,6 +313,12 @@ fn args(mut given: impl Iterator<Item = std::ffi::OsString>) -> Args {
 }
 
 fn main() {
+    // Before anything else: an update asks this of a version it has just unpacked, and
+    // it must not start the app or reach the one already running.
+    if std::env::args_os().skip(1).any(|a| a == "--version") {
+        println!("daily-tracker-app {} api {}", ipc::VERSION, ipc::API_VERSION);
+        return;
+    }
     let args = args(std::env::args_os().skip(1));
     rune::set_app_id(APP_ID);
     if !rune::single_instance(APP_ID) {
@@ -389,6 +425,19 @@ fn main() {
     );
     let (preferences, _) = app.window(WindowSpec::from_app("settings", page));
 
+    let spec = AppSpec {
+        fonts: FONTS,
+        families: FAMILIES,
+        ..AppSpec::new("Update — daily-tracker", window::UPDATE, Update::default, update_view)
+    };
+    let page = App::new(spec).with_state(Update::connected(tx.clone())).windowless().float_on_open().on_close_request(
+        |_: &mut Update, _: &mut Tx| {
+            send(Msg::Update(update::Event::Closed));
+            CloseResponse::Close
+        },
+    );
+    let (updates, _) = app.window(WindowSpec::from_app("update", page));
+
     let identity = rune_notify::Identity::new(APP_ID, NAME);
     if let Err(error) = rune_notify::register(&identity) {
         eprintln!("notifications: {error}");
@@ -440,8 +489,9 @@ fn main() {
         });
     }
 
+    let health = Arc::new(ipc::Health::default());
     match ipc::listen(&ipc::endpoint()) {
-        Ok(listener) => ipc::serve_forever(listener, tx.clone()),
+        Ok(listener) => ipc::serve_forever(listener, tx.clone(), health.clone()),
         Err(error) => eprintln!("dt capture will not reach this app: {error}"),
     }
 
@@ -451,6 +501,7 @@ fn main() {
         panel,
         card,
         settings: preferences.clone(),
+        update: updates,
         tray,
         taskbar_dark,
         last_icon: Mutex::new(None),
@@ -471,6 +522,7 @@ fn main() {
     );
     let label = hotkey.unwrap_or_else(|| default_hotkey(cfg!(target_os = "macos")).into());
     controller.hotkey = Some(label);
+    controller.health = health;
 
     // Start once the event loop runs, so the first updates have somewhere to go.
     let waiting = Mutex::new(Some((controller, rx)));

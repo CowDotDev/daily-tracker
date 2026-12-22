@@ -1,8 +1,8 @@
 """`dt app install`: put the app where each OS expects it (plan §12.5).
 
-The binary goes in a versioned folder behind a stable launcher, so a later update
-never needs an uninstall (§16.5). Every path written is checked against the test
-guard.
+The binary goes in a versioned folder behind a stable launcher (`layout.py`), so a
+later update never needs an uninstall (§16.5). Every path written is checked against
+the test guard.
 
 The Linux layout has run; the macOS and Windows ones have not.
 """
@@ -14,13 +14,11 @@ import plistlib
 import shutil
 import subprocess
 import sys
-from importlib import metadata
 from pathlib import Path
 
-import platformdirs
-
+from .. import versions
 from ..errors import DtError
-from . import paths
+from . import layout, paths
 
 APP_ID = "dev.dailytracker.app"  # the same ID the app registers
 NAME = "daily-tracker"
@@ -29,14 +27,13 @@ _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
 def version() -> str:
-    try:
-        return metadata.version(NAME)
-    except metadata.PackageNotFoundError:
-        return "0.0.0"
+    return versions.current()
 
 
 def dt_command() -> Path:
-    """The `dt` beside this interpreter, which the app is told to call."""
+    """The `dt` the app is told to call: the stable path, or the one beside this Python."""
+    if layout.managed():
+        return layout.stable_dt()  # a version folder is pruned in the end
     beside = Path(sys.executable).with_name("dt.exe" if sys.platform == "win32" else "dt")
     found = beside if beside.is_file() else shutil.which("dt")
     if not found:
@@ -51,10 +48,6 @@ def _home() -> Path:
 def _xdg(variable: str, fallback: str) -> Path:
     value = os.environ.get(variable)
     return Path(value) if value else _home() / fallback
-
-
-def data_root() -> Path:
-    return paths.guard(Path(platformdirs.user_data_dir(NAME, appauthor=False)))
 
 
 def build() -> Path:
@@ -122,7 +115,7 @@ def desktop_entry(launcher: Path, dt: Path, *, autostart: bool) -> str:
 def _linux_places() -> dict[str, Path]:
     data = _xdg("XDG_DATA_HOME", ".local/share")
     return {
-        "launcher": _home() / ".local/bin" / BINARY,
+        "launcher": _xdg("XDG_BIN_HOME", ".local/bin") / BINARY,
         "entry": data / "applications" / f"{APP_ID}.desktop",
         "autostart": _xdg("XDG_CONFIG_HOME", ".config") / "autostart" / f"{APP_ID}.desktop",
     }
@@ -152,7 +145,7 @@ def _linux_autostart(dt: Path, login: bool, files: list[str]) -> None:
 
 def _install_linux(binary: bytes, dt: Path, login: bool, files: list[str]) -> Path:
     places = _linux_places()
-    app = data_root() / "app" / version() / BINARY
+    app = layout.app_binary(layout.version_dir(version()))
     _write(app, binary, files, 0o755)
     _link(places["launcher"], app, files)
     _write(places["entry"],
@@ -221,6 +214,13 @@ def _install_windows(binary: bytes, dt: Path, login: bool, files: list[str],
     places = _windows_places()
     app = places["folder"] / f"{NAME}.exe"
     _write(app, binary, files)
+    _windows_shortcut(app, dt, files, warnings)
+    _windows_login(f'"{app}" --dt "{dt}"' if login else None)
+    return app
+
+
+def _windows_shortcut(app: Path, dt: Path, files: list[str], warnings: list[str]) -> None:
+    places = _windows_places()
     paths.guard(places["shortcut"])
     script = ("$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:DT_LINK); "
               "$s.TargetPath = $env:DT_APP; $s.Arguments = $env:DT_ARGS; $s.Save()")
@@ -233,8 +233,6 @@ def _install_windows(binary: bytes, dt: Path, login: bool, files: list[str],
         warnings.append(f"no Start Menu shortcut: {made.stderr.strip()}")
     else:
         files.append(str(places["shortcut"]))
-    _windows_login(f'"{app}" --dt "{dt}"' if login else None)
-    return app
 
 
 def _windows_login(command: str | None) -> None:
@@ -317,5 +315,48 @@ def uninstall() -> dict:
         remove(places["entry"])
         if places["launcher"].is_symlink():
             remove(places["launcher"])
-        remove(data_root() / "app")
+        remove(layout.data_root() / "app")  # where an earlier `dt app install` put it
+    if layout.versions_dir().is_dir():
+        for folder in layout.versions_dir().iterdir():
+            remove(folder / "app")  # dt itself stays
     return {"removed": removed}
+
+
+# --- what the updater needs -------------------------------------------------------
+
+
+def register(dt: Path, *, login: bool) -> list[str]:
+    """Desktop, Start Menu and sign-in entries for the app at its stable path."""
+    files: list[str] = []
+    if sys.platform == "win32":
+        places = _windows_places()
+        app = layout.stable_app()
+        _windows_shortcut(app, dt, files, [])
+        _windows_login(f'"{app}" --dt "{dt}"' if login else None)
+    elif sys.platform == "darwin":
+        _mac_agent(dt, login, files)
+    else:
+        places = _linux_places()
+        _write(places["entry"],
+               desktop_entry(places["launcher"], dt, autostart=False).encode(), files)
+        _linux_autostart(dt, login, files)
+    return files
+
+
+def refresh_entries() -> None:
+    """Rewrite entries that exist, so they name the stable dt. Adds none."""
+    if sys.platform == "win32":
+        return  # they name the stubs, which do not change
+    dt = layout.stable_dt()
+    if not (dt.exists() or dt.is_symlink()):
+        return
+    files: list[str] = []
+    if sys.platform == "darwin":
+        if _mac_places()["agent"].is_file():
+            _mac_agent(dt, True, files)
+        return
+    places = _linux_places()
+    for name, autostart in (("entry", False), ("autostart", True)):
+        if places[name].is_file():
+            _write(places[name],
+                   desktop_entry(places["launcher"], dt, autostart=autostart).encode(), files)

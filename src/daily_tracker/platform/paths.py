@@ -1,6 +1,6 @@
 """Where device-local files live (plan §3.3).
 
-`DT_CONFIG_DIR`, `DT_STATE_DIR` and `DT_LOG_DIR` move the folders. `DT_TEST_ROOT`
+`DT_CONFIG_DIR`, `DT_STATE_DIR`, `DT_LOG_DIR` and `DT_DATA_DIR` move the folders. `DT_TEST_ROOT`
 is the test guard: while it is set, nothing outside it may be opened as a vault
 or written to (plan §6.2 rule 8).
 """

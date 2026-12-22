@@ -5,6 +5,9 @@ __pycache__/
 *.py[cod]
 .venv/
 dist/
+dist-notices/
+# Written by the release build; hatch puts it in the wheel all the same (pyproject.toml).
+src/daily_tracker/_release.json
 build/
 target/
 *.log

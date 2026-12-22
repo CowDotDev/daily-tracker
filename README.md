@@ -4,10 +4,53 @@ A personal note-taking system on top of an Obsidian vault: a Python `dt` CLI and
 small desktop app for macOS, Linux and Windows.
 
 **Status: early development.** The `dt` command can set up a vault, capture into it,
-work out when to check in and back it up. The app has a tray menu, quick capture and
-check-ins; it has only run on Linux, its editor does not exist yet, and there are no
-releases. See
-[docs/findings.md](docs/findings.md).
+work out when to check in and back it up. The app has a tray menu, quick capture,
+check-ins, settings and updates; it has only run on Linux, its editor does not exist
+yet, and nothing has been released. See [docs/findings.md](docs/findings.md).
+
+## Install
+
+Replace `<owner>` with the account that publishes the copy you want. **These work once
+there is a first release; there is none yet**, so for now use
+[Development](#development).
+
+Linux and macOS:
+
+```sh
+curl -fsSL https://github.com/<owner>/daily-tracker/releases/latest/download/install.sh | sh
+```
+
+Windows (PowerShell, not yet tried on a Windows machine):
+
+```sh
+irm https://github.com/<owner>/daily-tracker/releases/latest/download/install.ps1 | iex
+```
+
+The installer needs no administrator rights and no GitHub account. It installs
+[`uv`](https://docs.astral.sh/uv/) if you have none, puts `dt` and the app in your user
+folders, asks where your notes are, and ends with `dt doctor`. The notes folder is an
+ordinary folder of Markdown files, such as an Obsidian vault; `git` must be installed for
+backups. Set `DT_CHANNEL=edge` to get every build of the main branch instead of numbered
+releases.
+
+## Updating
+
+The app checks for a newer release every few hours and offers it in the tray; Settings ›
+Updates chooses the channel and whether updates install themselves. From a terminal:
+
+```sh
+dt version
+dt update check
+dt update apply
+dt update rollback      # back to the version before
+```
+
+An update is used only if it was built by this repository's release workflow (a build
+attestation, checked on your device) and its checksums match. The new version is
+installed beside the old one; if it does not pass its health check, the old one comes
+back.
+
+## Use
 
 ```sh
 dt init --vault ~/Notes
@@ -35,6 +78,13 @@ Start it from your app launcher. A check-in appears in a corner and leaves the k
 where it was; click its field or press the hotkey to answer.
 
 ## Development
+
+To run your own checkout as the installed version, and update it with `git pull` from
+the tray:
+
+```sh
+uv run dt dev link .    # dt dev reload after a change; dt dev unlink goes back to releases
+```
 
 After cloning, turn on the hooks. They need `gitleaks` and a private denylist file
 kept outside this repository:

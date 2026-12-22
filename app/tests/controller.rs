@@ -15,8 +15,9 @@ use daily_tracker_app::draft::Drafts;
 use daily_tracker_app::dt::{Dt, DtError, Value};
 use daily_tracker_app::fallback::Fallback;
 use daily_tracker_app::icon::IconState;
-use daily_tracker_app::menu::TrayModel;
+use daily_tracker_app::menu::{TrayModel, UpdateItem};
 use daily_tracker_app::settings::{self, Change, Scope, Settings};
+use daily_tracker_app::update::{self, Update, View};
 use rune::TextEdit;
 use serde_json::json;
 
@@ -70,6 +71,8 @@ struct MockShell {
     card: RefCell<CheckIn>,
     settings: RefCell<Settings>,
     settings_shown: RefCell<bool>,
+    update: RefCell<Update>,
+    update_shown: RefCell<bool>,
     capture_shown: RefCell<bool>,
     card_shown: RefCell<bool>,
     no_overlay: bool,
@@ -116,6 +119,15 @@ impl Shell for MockShell {
     fn hide_settings(&self) {
         *self.settings_shown.borrow_mut() = false;
     }
+    fn update(&self, change: Box<dyn FnOnce(&mut Update) + Send>) {
+        change(&mut self.update.borrow_mut());
+    }
+    fn show_update(&self) {
+        *self.update_shown.borrow_mut() = true;
+    }
+    fn hide_update(&self) {
+        *self.update_shown.borrow_mut() = false;
+    }
     fn tray(&self, model: TrayModel, icon: IconState) {
         *self.tray.borrow_mut() = Some((model, icon));
     }
@@ -151,7 +163,7 @@ impl Drop for App {
 }
 
 fn status() -> Value {
-    json!({"api_version": 2, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
+    json!({"api_version": 3, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
            "entries_today": 7, "paused_until": null, "plan_done": false, "wrapup_done": false})
 }
 
@@ -543,7 +555,7 @@ fn without_a_tray_there_is_a_window() {
 fn a_mismatched_dt_is_reported_and_no_prompt_shows() {
     let dt = mock_dt();
     let mut other = status();
-    other["api_version"] = json!(3);
+    other["api_version"] = json!(99);
     dt.reply("status", other);
     dt.reply("due", due("checkin"));
     let app = App::new(dt);
@@ -786,4 +798,269 @@ fn pause_and_backup_from_settings() {
     app.send(Msg::Settings(settings::Event::BackupNow));
     let s = app.c.shell.settings.borrow();
     assert_eq!(s.errors.get("backup.run").map(String::as_str), Some("Git is not installed"));
+}
+
+// --- updates ---------------------------------------------------------------------
+
+/// `dt update status` for an install from releases, with `more` on top.
+fn updates(more: Value) -> Value {
+    let mut status = json!({"version": "0.4.2", "source": "release", "mode": "notify", "offer": false,
+                            "available": null, "running": false, "notice": null, "previous": null,
+                            "summary": "Checked today 12:00 · up to date"});
+    for (key, value) in more.as_object().expect("an object") {
+        status[key.as_str()] = value.clone();
+    }
+    status
+}
+
+fn offered(version: &str) -> Value {
+    updates(json!({"offer": true, "available": {"version": version, "notes": "- News", "requires_migration": false}}))
+}
+
+fn outcome(kind: &str, trigger: &str, at: &str) -> Value {
+    updates(json!({"notice": {"kind": kind, "version": "0.5.0", "from": "0.4.2", "message": "It broke.",
+                              "notes": "- News", "trigger": trigger, "seen": false, "at": at}}))
+}
+
+impl App {
+    fn shows(&self) -> Option<View> {
+        self.c.shell.update.borrow().view.clone().filter(|_| *self.c.shell.update_shown.borrow())
+    }
+
+    fn item(&self) -> UpdateItem {
+        self.c.shell.tray.borrow().as_ref().map(|(model, _)| model.update.clone()).unwrap_or_default()
+    }
+
+    fn commands(&self, prefix: &str) -> Vec<String> {
+        self.dt.ran(prefix).into_iter().map(|(command, _)| command).collect()
+    }
+
+    fn said(&self) -> Vec<String> {
+        self.c.shell.log.borrow().iter().filter(|l| l.starts_with("notify")).cloned().collect()
+    }
+
+    fn hello(&self) -> Value {
+        daily_tracker_app::ipc::handle(r#"{"cmd": "hello"}"#, &self.c.health).0
+    }
+}
+
+fn with_update(status: Value) -> (Arc<MockDt>, App) {
+    let dt = mock_dt();
+    dt.reply("update status", status);
+    let app = App::new(dt.clone());
+    (dt, app)
+}
+
+#[test]
+fn an_update_is_looked_for_at_start_and_every_six_hours() {
+    let (_, mut app) = with_update(updates(json!({})));
+    assert_eq!(app.commands("update check"), ["update check --idle-seconds 3"]);
+    app.wait(6.0 * 3600.0 - 10.0);
+    assert_eq!(app.commands("update check").len(), 1);
+    app.wait(20.0);
+    assert_eq!(app.commands("update check").len(), 2);
+}
+
+#[test]
+fn an_offer_is_in_the_tray_and_can_be_skipped_or_put_off() {
+    let (_, mut app) = with_update(offered("0.5.0"));
+    assert_eq!(app.item(), UpdateItem::Available { version: "0.5.0".into() });
+    app.send(Msg::Tray("update:open".into()));
+    assert_eq!(
+        app.shows(),
+        Some(View::Available {
+            version: "0.5.0".into(),
+            current: "0.4.2".into(),
+            notes: "- News".into(),
+            upgrades: false,
+        })
+    );
+    app.send(Msg::Update(update::Event::Skip));
+    assert_eq!((app.shows(), app.commands("update skip")), (None, vec!["update skip".to_owned()]));
+    app.send(Msg::Tray("update:tomorrow".into()));
+    assert_eq!(app.commands("update snooze"), ["update snooze"]);
+    assert!(app.commands("update apply").is_empty());
+}
+
+#[test]
+fn updating_follows_the_progress_and_ends_with_what_is_new() {
+    let (dt, mut app) = with_update(offered("0.5.0"));
+    // `dt update apply --detach` returns once the update holds its lock.
+    dt.reply("update status", updates(json!({"running": true})));
+    app.send(Msg::Tray("update:apply".into()));
+    assert_eq!(app.commands("update apply"), ["update apply --detach --trigger manual"]);
+    assert!(matches!(app.shows(), Some(View::Running(r)) if r.step == "waiting"));
+    assert_eq!(app.item(), UpdateItem::Running);
+
+    dt.reply(
+        "update status",
+        updates(json!({"running": true, "progress": {
+        "version": "0.5.0", "step": "downloading", "done": 8, "total": 19, "cancellable": true}})),
+    );
+    app.wait(1.0);
+    assert!(matches!(app.shows(), Some(View::Running(r)) if r.step == "downloading" && r.total == 19));
+    app.send(Msg::Update(update::Event::Cancel));
+    assert_eq!(app.commands("update cancel"), ["update cancel"]);
+
+    dt.reply("update status", outcome("updated", "manual", "t1"));
+    app.wait(1.0);
+    assert_eq!(app.shows(), Some(View::Updated { version: "0.5.0".into(), notes: "- News".into() }));
+    assert_eq!(app.item(), UpdateItem::Updated { version: "0.5.0".into() });
+    app.send(Msg::Update(update::Event::Close));
+    assert_eq!((app.shows(), app.commands("update seen")), (None, vec!["update seen".to_owned()]));
+}
+
+#[test]
+fn the_app_that_was_started_by_an_update_says_how_it_went() {
+    // The updater is still waiting for the handshake when the new app first asks.
+    let (dt, mut app) = with_update(updates(json!({"running": true, "progress": {"step": "restarting"}})));
+    assert_eq!(app.shows(), None);
+    assert_eq!(app.hello()["dt_ok"], true);
+    dt.reply("update status", outcome("updated", "manual", "t1"));
+    app.wait(1.0);
+    assert!(matches!(app.shows(), Some(View::Updated { .. })));
+}
+
+#[test]
+fn a_rolled_back_update_is_explained() {
+    let (_, app) = with_update(outcome("rolled_back", "manual", "t1"));
+    assert_eq!(
+        app.shows(),
+        Some(View::Failed { title: "Update failed. You're back on 0.4.2.".into(), message: "It broke.".into() })
+    );
+}
+
+#[test]
+fn on_its_own_an_update_is_applied_and_only_mentioned() {
+    let dt = mock_dt();
+    let mut ready = offered("0.5.0");
+    ready["mode"] = json!("auto");
+    ready["apply_now"] = json!(true);
+    dt.reply("update check", ready);
+    dt.reply("update status", updates(json!({"running": true})));
+    let mut app = App::new(dt.clone());
+    assert_eq!(app.commands("update apply"), ["update apply --detach --trigger auto"]);
+    assert_eq!(app.shows(), None);
+
+    dt.reply("update status", outcome("updated", "auto", "t1"));
+    app.wait(2.0);
+    assert_eq!(app.shows(), None);
+    assert_eq!(app.said(), ["notify: Updated to 0.5.0 / Click to see what's new."]);
+    app.send(Msg::NotificationClicked);
+    assert!(matches!(app.shows(), Some(View::Updated { .. })));
+    // Once: the same notice is not said again.
+    app.wait(120.0);
+    assert_eq!(app.said().len(), 1);
+}
+
+#[test]
+fn in_auto_mode_a_bad_moment_is_tried_again_soon() {
+    let dt = mock_dt();
+    let mut waiting = offered("0.5.0");
+    waiting["mode"] = json!("auto");
+    waiting["apply_now"] = json!(false);
+    dt.reply("update check", waiting);
+    dt.reply("update status", offered("0.5.0"));
+    let mut app = App::new(dt.clone());
+    app.wait(601.0);
+    assert_eq!(app.commands("update check").len(), 2);
+    assert!(app.commands("update apply").is_empty());
+}
+
+#[test]
+fn an_update_that_cannot_start_says_why() {
+    let (dt, mut app) = with_update(offered("0.5.0"));
+    dt.fail("update apply", "busy", "an update is already running");
+    app.send(Msg::Tray("update:apply".into()));
+    assert_eq!(
+        app.shows(),
+        Some(View::Failed {
+            title: "Update failed. You're still on 0.4.2.".into(),
+            message: "An update is already running".into(),
+        })
+    );
+}
+
+#[test]
+fn a_read_only_device_queues_and_offers_the_update() {
+    let mut read_only = status();
+    (read_only["read_only"], read_only["queued"], read_only["upgraded_by"]) =
+        (json!(true), json!(2), json!("Laptop B"));
+    let dt = mock_dt();
+    dt.reply("status", read_only);
+    dt.reply("update status", updates(json!({})));
+    dt.reply("log", json!({"kind": "log", "path": "", "time": "14:05", "queued": 3}));
+    let mut app = App::new(dt.clone());
+    assert_eq!(app.said(), ["notify: Update required / Your vault was upgraded by Laptop B."]);
+    assert_eq!(app.item(), UpdateItem::Required { by: Some("Laptop B".into()), mismatch: false });
+    app.send(Msg::NotificationClicked);
+    assert_eq!(app.shows(), Some(View::ReadOnly { by: Some("Laptop B".into()), queued: 2 }));
+    app.send(Msg::Update(update::Event::Close));
+
+    app.send(Msg::OpenCapture(None));
+    assert_eq!(app.c.shell.capture.borrow().queued, Some(2));
+    app.type_capture("written while read-only");
+    app.save_capture(false);
+    assert_eq!(app.commands("log --stdin"), ["log --stdin --via app"]);
+    assert!(matches!(&app.c.shell.capture.borrow().phase, Phase::Saved(done) if done.line.starts_with("Queued")));
+    app.wait(2.0);
+
+    app.send(Msg::OpenCapture(None));
+    app.send(Msg::Capture(daily_tracker_app::capture::Event::UpdateNow));
+    assert!(!app.capture_shown());
+    assert_eq!(app.commands("update apply").len(), 1);
+}
+
+#[test]
+fn a_mismatched_dt_asks_for_an_update() {
+    let dt = mock_dt();
+    let mut old = status();
+    old["api_version"] = json!(2);
+    dt.reply("status", old);
+    let mut app = App::new(dt);
+    assert_eq!(app.hello()["dt_ok"], false);
+    assert_eq!(app.item(), UpdateItem::Required { by: None, mismatch: true });
+    app.send(Msg::NotificationClicked);
+    assert_eq!(app.shows(), Some(View::Mismatch));
+}
+
+#[test]
+fn an_update_hears_why_not_now() {
+    let (_, mut app) = with_update(updates(json!({})));
+    assert_eq!(app.hello()["busy"], Value::Null);
+    app.send(Msg::OpenCapture(None));
+    assert_eq!(app.hello()["busy"], "quick capture is open");
+    app.send(Msg::Capture(daily_tracker_app::capture::Event::Close));
+    assert_eq!(app.hello()["busy"], Value::Null);
+}
+
+#[test]
+fn settings_checks_rolls_back_and_drives_a_checkout() {
+    let (_, mut app) = with_update(updates(json!({"previous": "0.4.1"})));
+    app.send(Msg::Tray("settings".into()));
+    assert_eq!(app.c.shell.settings.borrow().update["previous"], "0.4.1");
+    app.send(Msg::Settings(settings::Event::CheckUpdates));
+    assert_eq!(app.commands("update check --force").len(), 1);
+    app.send(Msg::Settings(settings::Event::ViewLog));
+    assert_eq!(app.commands("update log"), ["update log --open"]);
+    app.send(Msg::Settings(settings::Event::RollBack));
+    assert_eq!(app.commands("update rollback"), ["update rollback --detach"]);
+    // It ends with nothing to say: the window goes away.
+    app.wait(2.0);
+    assert_eq!(app.shows(), None);
+    app.send(Msg::Settings(settings::Event::Reload));
+    assert_eq!(app.commands("dev reload"), ["dev reload --detach"]);
+}
+
+#[test]
+fn a_checkout_shows_how_far_behind_it_is() {
+    let dev = updates(json!({"source": "checkout", "offer": true,
+                             "dev": {"label": "3 new commits on main", "commits": 3, "blocked": null}}));
+    let (dt, mut app) = with_update(dev.clone());
+    let mut running = dev;
+    running["running"] = json!(true);
+    dt.reply("update status", running);
+    assert_eq!(app.item(), UpdateItem::Checkout { label: "3 new commits on main".into(), commits: 3, blocked: false });
+    app.send(Msg::Tray("update:apply".into()));
+    assert!(matches!(app.shows(), Some(View::Running(r)) if r.checkout));
 }

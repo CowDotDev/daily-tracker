@@ -44,8 +44,54 @@ jobs:
           PR_TEXT: "${{ github.event.pull_request.title }}\n${{ github.event.pull_request.body }}"
         run: python3 scripts/denylist_scan.py --text-env PR_TEXT $ALLOW_MISSING
 
+      - name: One version everywhere, and fixtures say where they are from
+        run: |
+          python3 scripts/sync_version.py --check
+          python3 scripts/check_provenance.py
+
       - name: Tests
         run: python3 -m unittest discover -s tests
+
+  workflows:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.12"
+
+      - name: actionlint
+        run: uvx --from actionlint-py==1.7.12.25 actionlint
+
+      - name: zizmor
+        run: uvx zizmor==1.33.1 .github
+
+  licences:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Crates (licences, advisories, sources)
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.12"
+
+      - name: Python packages (no copyleft)
+        run: |
+          uv sync --locked --no-dev
+          uv run --no-sync --with pip-licenses==6.0.2 pip-licenses --from=mixed \
+            --partial-match --fail-on="GPL;General Public License;Mozilla Public"
 
   test:
     strategy:

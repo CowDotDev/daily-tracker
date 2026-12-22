@@ -153,9 +153,15 @@ Formats are in [formats.md](formats.md). Two rules matter for cost reports:
     tzlocal.
   - Other: pygments (BSD-2-Clause), python-dateutil and colorama (BSD-3-Clause),
     shellingham (ISC), typing-extensions (PSF-2.0), tzdata (Apache-2.0).
+- Added for the updater (checked 2026-12-22, `sigstore` 4.6.0 and its dependencies), all
+  permissive: sigstore, sigstore-models, sigstore-rekor-types, id, rfc3161-client,
+  rfc8785 (Apache-2.0); tuf (Apache-2.0 or MIT); cryptography (Apache-2.0 or BSD);
+  securesystemslib, pyjwt, urllib3 (MIT); cffi (MIT-0); idna, pycparser (BSD-3-Clause);
+  dnspython (ISC); email-validator (Unlicense).
 - ruamel.yaml replaces the planned PyYAML and python-frontmatter: PyYAML reads YAML
   1.1 (`10:00` becomes 600, `NO` becomes false) and drops comments on rewrite.
-- sigstore is for the updater and is not a dependency yet.
+- The app binary carries its crates' licences and Rune's notices
+  (`scripts/third_party_notices.py`); CI checks them with `cargo-deny`.
 
 ## Plan changes (approved 2026-12-21)
 

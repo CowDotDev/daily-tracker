@@ -12,6 +12,7 @@ dependencies = [
     "jsonschema>=4.23",
     "platformdirs>=4.3",
     "ruamel.yaml>=0.18",
+    "sigstore>=3.6",
     "typer>=0.15",
     "tzdata>=2024.2; sys_platform == 'win32'",
     "tzlocal>=5.2",
@@ -26,6 +27,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/daily_tracker"]
+artifacts = ["src/daily_tracker/_release.json"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "defaults" = "daily_tracker/_data/defaults"

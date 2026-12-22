@@ -1,0 +1,235 @@
+# Releases (plan §16.3). Every push to main that passes CI becomes an edge build; raising
+# VERSION, or the "Run workflow" button, makes a stable one. The work that can be tried
+# on a desk is in scripts/release.py.
+#
+# The updater trusts exactly this workflow on refs/heads/main (src/daily_tracker/attest.py):
+# renaming the file or releasing from a tag trigger would make every build refused.
+name: release
+
+on:
+  # zizmor: what runs is a commit already on main of this repository, after CI passed on
+  # it: the `plan` job refuses anything else.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Stable release. "none" releases VERSION as it is.
+        type: choice
+        options: [none, patch, minor, major]
+        default: none
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    # Never for a fork's run, and the button only counts on main.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write # only for committing a version bump asked for with the button
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      channel: ${{ steps.plan.outputs.channel }}
+      tag: ${{ steps.plan.outputs.tag }}
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: plan
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          EVENT: ${{ github.event_name == 'workflow_dispatch' && 'dispatch' || 'push' }}
+          BUMP: ${{ inputs.bump || 'none' }}
+        run: |
+          python3 scripts/release.py plan --sha "$SHA" --run "$GITHUB_RUN_NUMBER" \
+            --event "$EVENT" --bump "$BUMP" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Commit the new version
+        if: steps.plan.outputs.bumped == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          python3 scripts/release.py bump --version "$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Release $VERSION"
+          # A protected main may refuse this. The release still has its commit, on a
+          # branch to merge.
+          git push origin HEAD:main || git push origin "HEAD:refs/heads/release/v$VERSION"
+
+      - id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  wheel:
+    needs: plan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      CHANNEL: ${{ needs.plan.outputs.channel }}
+      SHA: ${{ needs.plan.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.12"
+          python-version: "3.12"
+          enable-cache: false # a release is never built from a cache
+
+      - run: |
+          python3 scripts/release.py stamp --version "$VERSION" --repo "$GITHUB_REPOSITORY" \
+            --channel "$CHANNEL" --commit "$SHA"
+          uv build --wheel --out-dir dist
+          python3 scripts/release.py constraints --out dist/constraints.txt
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: wheel
+          path: dist/
+          if-no-files-found: error
+
+  app:
+    needs: plan
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: ubuntu-latest
+            system: linux
+          - os: macos-latest
+            system: macos
+          - os: windows-latest
+            system: windows
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      CHANNEL: ${{ needs.plan.outputs.channel }}
+      SHA: ${{ needs.plan.outputs.sha }}
+      SYSTEM: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.12"
+          python-version: "3.12"
+          enable-cache: false # a release is never built from a cache
+
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - name: Build and package
+        shell: bash
+        run: |
+          uv run --no-project python scripts/release.py stamp --version "$VERSION" \
+            --repo "$GITHUB_REPOSITORY" --channel "$CHANNEL" --commit "$SHA"
+          cargo build --release --locked -p daily-tracker-app
+          uv run --no-project python scripts/third_party_notices.py \
+            --out dist-notices/THIRD_PARTY_NOTICES.txt
+          uv run --no-project python scripts/release.py package --os "$SYSTEM" \
+            --bin target/release --out dist --version "$VERSION"
+          if [ "$SYSTEM" = linux ]; then cp dist-notices/THIRD_PARTY_NOTICES.txt dist/; fi
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: app-${{ matrix.system }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: [plan, wheel, app]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write # the release and its tag
+      id-token: write # signing the attestation
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      CHANNEL: ${{ needs.plan.outputs.channel }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      SHA: ${{ needs.plan.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Manifest, installers and checksums
+        run: |
+          python3 scripts/release.py manifest --dist dist --version "$VERSION" \
+            --channel "$CHANNEL" --repo "$GITHUB_REPOSITORY"
+          python3 scripts/release.py installers --dist dist --repo "$GITHUB_REPOSITORY" \
+            --tag "$TAG" --channel "$CHANNEL"
+          python3 scripts/release.py checksums --dist dist
+          python3 scripts/release.py notes --version "$VERSION" > notes.md
+
+      - id: attest
+        uses: actions/attest-build-provenance@0f67c3f4856b2e3261c31976d6725780e5e4c373 # v4.1.1
+        with:
+          subject-path: dist/*
+
+      - name: Publish
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE" dist/attestation.sigstore.json
+          # A draft until every file is up, so no device sees half a release.
+          gh release create "$TAG" --target "$SHA" --title "$VERSION" --notes-file notes.md \
+            --draft --prerelease dist/*
+          if [ "$CHANNEL" = stable ]; then
+            gh release edit "$TAG" --draft=false --prerelease=false --latest
+          else
+            gh release edit "$TAG" --draft=false
+          fi
+
+      - name: Move the rolling edge release
+        if: needs.plan.outputs.channel == 'edge'
+        run: |
+          rolling="dist/manifest.json dist/attestation.sigstore.json dist/install.sh dist/install.ps1"
+          if ! gh release view edge >/dev/null 2>&1; then
+            gh release create edge --target "$SHA" --prerelease --latest=false \
+              --title "Latest edge build" --notes "Where devices on the edge channel look."
+          fi
+          gh release upload edge $rolling --clobber
+
+      - name: Keep the last ten edge builds
+        if: needs.plan.outputs.channel == 'edge'
+        run: |
+          gh release list --limit 100 --json tagName --jq '.[].tagName' |
+            python3 scripts/release.py stale --keep 10 |
+            while read -r old; do gh release delete "$old" --yes --cleanup-tag; done

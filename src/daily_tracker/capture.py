@@ -10,7 +10,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from pathlib import PurePosixPath
 
-from . import capture_log, markdown, redact, registry, vault
+from . import capture_log, capture_queue, markdown, redact, registry, vault
 from .capture_log import Origin
 from .ctx import Ctx
 from .dateparse import due_date
@@ -31,6 +31,7 @@ class Captured:
     time: str = ""
     redactions: list[dict] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    queued: int = 0  # read-only vault: how many captures are waiting, this one included
 
     def as_json(self) -> dict:
         return asdict(self)
@@ -117,8 +118,13 @@ def _record(ctx: Ctx, result: Captured, origin: Origin, text: str) -> None:
         result.warnings.append(f"saved, but the capture ledger was not updated: {error}")
 
 
+def _queue(ctx: Ctx, kind: str, scrub: _Scrubber, origin: Origin, item: dict) -> Captured:
+    waiting = capture_queue.hold(ctx, item, origin)
+    return Captured(kind, "", time=_now(ctx), redactions=scrub.report(), queued=waiting)
+
+
 def capture_entry(ctx: Ctx, kind_name: str, text: str, *, due: str | None = None,
-                  origin: Origin = Origin()) -> Captured:
+                  origin: Origin = Origin(), flush: bool = True) -> Captured:
     """A line in a section of the daily note: log, todo, thought and the like."""
     types = registry.load(ctx.vault.root)
     kind = types.entry_kinds.get(kind_name)
@@ -134,6 +140,13 @@ def capture_entry(ctx: Ctx, kind_name: str, text: str, *, due: str | None = None
         if not checkbox:
             raise DtError("bad_option", "--due only applies to todos")
         day = due_date(due, ctx.calendar().today())
+    if ctx.vault.marker().read_only:
+        return _queue(ctx, kind.name, scrub, origin, {
+            "op": "entry", "kind": kind.name, "text": text,
+            "due": day.isoformat() if due else None})
+    if flush:
+        capture_queue.flush(ctx)  # older captures go in first
+    if due:
         first, newline, rest = text.partition("\n")
         text = f"{first.rstrip()} 📅 {day.isoformat()}{newline}{rest}"
 
@@ -158,7 +171,7 @@ def capture_entry(ctx: Ctx, kind_name: str, text: str, *, due: str | None = None
 
 def capture_note(ctx: Ctx, type_name: str, title: str, *, body: str = "", lang: str = "",
                  source: str = "", section: str | None = None,
-                 origin: Origin = Origin()) -> Captured:
+                 origin: Origin = Origin(), flush: bool = True) -> Captured:
     """A note of its own, linked from the daily note.
 
     `section` puts the body under that heading instead of at the end.
@@ -168,6 +181,15 @@ def capture_note(ctx: Ctx, type_name: str, title: str, *, body: str = "", lang: 
     if not note.uses_title:
         raise DtError("unknown_kind", f"{type_name} notes are not created by title")
     scrub = _Scrubber(ctx.settings()["capture.redact_on_save"])
+    if ctx.vault.marker().read_only:
+        title = " ".join(scrub(title).split())
+        if not title:
+            raise DtError("no_title", f"a {type_name} note needs a title")
+        return _queue(ctx, type_name, scrub, origin, {
+            "op": "note", "type": type_name, "title": title, "body": scrub(body),
+            "lang": lang, "source": scrub(source), "section": section})
+    if flush:
+        capture_queue.flush(ctx)
     return _write_note(ctx, types, type_name, title, scrub, body=body, lang=lang,
                        source=source, section=section, origin=origin)
 

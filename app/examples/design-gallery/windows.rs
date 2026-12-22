@@ -1,8 +1,9 @@
 //! The issue panel (ISS), updates (UPD) and first run (RUN).
 
+use daily_tracker_app::update::{Running, View};
 use daily_tracker_theme::{space, window};
 use rune::{El, col, row};
-use rune_kit::{Badge, BadgeVariant, Callout, Collapsible, Markdown, Progress, RadioGroup, RadioItem, Toast, glyphs};
+use rune_kit::{Badge, BadgeVariant, Collapsible, Progress, RadioGroup, RadioItem, Toast, glyphs};
 
 use crate::State;
 use crate::ui::{Press, Ui};
@@ -168,100 +169,39 @@ pub fn issue(ui: &mut Ui, frame: u8) -> El {
     ui.window("Needs attention — Sample", window::ISSUE, page)
 }
 
-fn notes(ui: &Ui, items: &str) -> El {
-    col().w_full().gap(space::SM).child(ui.strong("What's new")).child(Markdown::new(items.to_owned()).build(&ui.k))
-}
-
 pub fn update(ui: &mut Ui, frame: u8) -> El {
-    let actions = |ui: &Ui| {
-        footer_split(
-            ui,
-            vec![ui.button("Skip this version", Press::Ghost), ui.button("Tomorrow", Press::Neutral)],
-            vec![ui.button("Update now", Press::Primary)],
-        )
-    };
-    let failed = |ui: &Ui| {
-        footer_split(
-            ui,
-            vec![ui.button("View log", Press::Ghost)],
-            vec![ui.button("Close", Press::Neutral), ui.button("Try again", Press::Primary)],
-        )
-    };
-    let available = |ui: &Ui, version: &str, current: &str| {
-        ui.split(ui.title(format!("Version {version} is available")), ui.caption(format!("you have {current}")))
-    };
     let list = "- Snippet language picker\n- Wrap-up retries reuse agent summaries\n- Fix: check-ins after sleep";
-
-    let mut title = "Update — daily-tracker";
-    let (head, body, foot): (El, El, El) = match frame {
-        1 => (available(ui, "0.5.0", "0.4.2"), notes(ui, list), actions(ui)),
-        2 => (
-            available(ui, "0.6.0", "0.5.0"),
-            col()
-                .w_full()
-                .gap(space::MD)
-                .child(
-                    Callout::warning()
-                        .title("This update upgrades your vault format.")
-                        .description(
-                            "Other devices using this vault will need to update too. You can't roll back past it.",
-                        )
-                        .build(&ui.k),
-                )
-                .child(notes(ui, "- Weekly rollup\n- Faster search")),
-            actions(ui),
-        ),
-        3 => (
-            ui.title("Updating to 0.5.0"),
-            col()
-                .w_full()
-                .gap(space::MD)
-                .child(ui.ok("Waited for a safe moment"))
-                .child(ui.busy("Downloading · 8 of 19 MB"))
-                .child(Progress::new(Some(8.0 / 19.0)).color(ui.k.c.bg_accent).build(&ui.k))
-                .child(ui.pending("Checking"))
-                .child(ui.pending("Installing"))
-                .child(ui.pending("Restarting")),
-            footer_split(ui, vec![], vec![ui.button("Cancel", Press::Neutral)]),
-        ),
-        4 => (
-            ui.ok("Updated to 0.5.0"),
-            notes(ui, list),
-            footer_split(ui, vec![], vec![ui.button("Close", Press::Primary)]),
-        ),
-        5 => (
-            ui.warn("Update failed. You're back on 0.4.2."),
-            col()
-                .w_full()
-                .gap(space::SM)
-                .child(ui.text("0.5.0 didn't pass its health check: the app and dt couldn't connect."))
-                .child(ui.text("Your notes and settings weren't changed.")),
-            failed(ui),
-        ),
-        6 => {
-            title = "Update required — daily-tracker";
-            (
-                ui.title("Your vault was upgraded by Laptop B."),
-                col()
-                    .w_full()
-                    .gap(space::SM)
-                    .child(ui.text("This device is read-only until it updates."))
-                    .child(ui.muted("2 captured entries are queued and will be written after.")),
-                footer_split(ui, vec![ui.button("Later", Press::Ghost)], vec![ui.button("Update now", Press::Primary)]),
-            )
-        }
-        7 => (
-            ui.title("3 new commits on main"),
-            Callout::warning()
-                .title("The checkout has uncommitted changes, so nothing was pulled.")
-                .description("Commit or set them aside, then try again.")
-                .build(&ui.k),
-            failed(ui),
-        ),
+    let available = |version: &str, current: &str, notes: &str, upgrades: bool| View::Available {
+        version: version.into(),
+        current: current.into(),
+        notes: notes.into(),
+        upgrades,
+    };
+    let view = match frame {
+        1 => available("0.5.0", "0.4.2", list, false),
+        2 => available("0.6.0", "0.5.0", "- Weekly rollup\n- Faster search", true),
+        3 => View::Running(Running {
+            version: "0.5.0".into(),
+            step: "downloading".into(),
+            done: 8_000_000,
+            total: 19_000_000,
+            cancellable: true,
+            ..Running::default()
+        }),
+        4 => View::Updated { version: "0.5.0".into(), notes: list.into() },
+        5 => View::Failed {
+            title: "Update failed. You're back on 0.4.2.".into(),
+            message: "0.5.0 didn't pass its health check: the app and dt couldn't connect.".into(),
+        },
+        6 => View::ReadOnly { by: Some("Laptop B".into()), queued: 2 },
+        7 => View::Blocked {
+            label: "3 new commits on main".into(),
+            reason: "The checkout has uncommitted changes, so nothing was pulled.".into(),
+        },
         _ => unreachable!("no update frame {frame}"),
     };
-    let page = ui.page(Some(head), body, Some(foot));
-    ui.window(title, window::UPDATE, page)
+    let page = daily_tracker_app::update::page(ui, &view);
+    ui.window(view.title(), window::UPDATE, page)
 }
 
 pub fn first_run(s: &State, ui: &mut Ui, frame: u8) -> El {

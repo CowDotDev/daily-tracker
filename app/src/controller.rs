@@ -2,6 +2,8 @@
 //! the saves. No drawing here, and no vault: `dt` answers and a [`Shell`] shows, so
 //! all of it runs headless in tests.
 
+mod updates;
+
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
@@ -15,9 +17,10 @@ use crate::draft::{Draft, Drafts};
 use crate::dt::{Dt, DtError, Value};
 use crate::fallback::Fallback;
 use crate::icon::IconState;
-use crate::ipc::API_VERSION;
+use crate::ipc::{API_VERSION, Health};
 use crate::menu::{Todo, TrayModel};
 use crate::settings;
+use crate::update;
 
 const POLL: Duration = Duration::from_secs(60);
 /// Registry and settings change rarely; `dt capture` or a Settings window asks sooner.
@@ -59,6 +62,7 @@ pub enum Msg {
     Settings(settings::Event),
     Reload,
     Relaunch,
+    Update(update::Event),
     Quit,
     Done(Done),
 }
@@ -76,6 +80,13 @@ pub enum Done {
     Settings(u64, Box<Loaded>),
     Changed(settings::Change, Result<Value, DtError>),
     BackedUp(Result<Value, DtError>),
+    /// `dt update status`, and how many updates had been started when asked.
+    UpdateStatus(u64, Result<Value, DtError>),
+    UpdateChecked(Result<Value, DtError>),
+    /// Whether an update asked for by hand or on its own got going.
+    UpdateStarted(&'static str, Result<Value, DtError>),
+    /// Skipped or put off.
+    UpdateChose(Result<Value, DtError>),
 }
 
 #[derive(Debug)]
@@ -131,6 +142,9 @@ pub trait Shell {
     fn settings(&self, change: Box<dyn FnOnce(&mut settings::Settings) + Send>);
     fn show_settings(&self);
     fn hide_settings(&self);
+    fn update(&self, change: Box<dyn FnOnce(&mut update::Update) + Send>);
+    fn show_update(&self);
+    fn hide_update(&self);
     fn tray(&self, model: TrayModel, icon: IconState);
     fn fallback(&self, fallback: Fallback);
     fn notify(&self, title: &str, body: &str);
@@ -204,6 +218,13 @@ pub struct Controller<S: Shell> {
     next_config: Instant,
     next_second: Instant,
     now: Instant,
+    updates: updates::Updates,
+    /// What an update reads about this app before restarting it.
+    pub health: Arc<Health>,
+    /// `dt` speaks another version of the contract.
+    mismatch: bool,
+    /// Captures waiting for an update, on a read-only device.
+    queued: Option<u64>,
 }
 
 /// What the settings window has asked for.
@@ -333,6 +354,10 @@ impl<S: Shell> Controller<S> {
             next_config: now,
             next_second: now,
             now,
+            updates: updates::Updates::new(now),
+            health: Arc::default(),
+            mismatch: false,
+            queued: None,
         }
     }
 
@@ -407,11 +432,29 @@ impl<S: Shell> Controller<S> {
             }
             self.second();
         }
+        self.tick_updates(now);
         let due: Vec<Timer> = self.timers.iter().filter(|(at, _)| *at <= now).map(|(_, t)| *t).collect();
         self.timers.retain(|(at, _)| *at > now);
         for timer in due {
             self.fire(timer);
         }
+        self.report_health();
+    }
+
+    /// Why an update should not restart the app right now (§16.5).
+    fn report_health(&self) {
+        let busy = if self.prompt.as_ref().is_some_and(|p| !p.saved) {
+            Some("a check-in is open")
+        } else if self.saving {
+            Some("a capture is being saved")
+        } else if self.capture_open {
+            Some("quick capture is open")
+        } else if self.panel.writing {
+            Some("settings are being saved")
+        } else {
+            None
+        };
+        self.health.set_busy(busy);
     }
 
     fn after(&mut self, delay: Duration, timer: Timer) {
@@ -469,9 +512,10 @@ impl<S: Shell> Controller<S> {
                 self.windowed = true;
                 self.show_fallback();
             }
-            Msg::NotificationClicked => match &self.prompt {
-                Some(_) => self.shell.focus_check_in(),
-                None => self.open_capture(None),
+            Msg::NotificationClicked => match (&self.prompt, self.updates.click) {
+                (Some(_), _) => self.shell.focus_check_in(),
+                (None, Some(showing)) => self.open_update_window(showing),
+                (None, None) => self.open_capture(None),
             },
             Msg::SystemTheme(dark) => {
                 self.system_dark = dark;
@@ -486,8 +530,10 @@ impl<S: Shell> Controller<S> {
             Msg::Settings(event) => self.on_settings(event),
             Msg::Relaunch => self.shell.relaunch(),
             Msg::Quit => self.shell.quit(),
+            Msg::Update(event) => self.on_update(event),
             Msg::Done(done) => self.on_done(done),
         }
+        self.report_health();
     }
 
     // --- quick capture -----------------------------------------------------------
@@ -530,9 +576,11 @@ impl<S: Shell> Controller<S> {
         let (vault, kinds, read_only) = (self.vault.clone(), self.kinds.clone(), self.read_only);
         let (meetings, dark) = (self.prefs.open_meetings_in.clone(), self.dark());
         let problem = self.problem.clone();
+        let queued = self.queued.map(|n| n as usize);
         self.shell.capture(Box::new(move |s| {
             s.reset();
             s.fallback = None;
+            s.queued = queued;
             (s.vault, s.stamp, s.year) = (vault, stamp, year);
             (s.kinds, s.read_only, s.open_meetings_in, s.dark) = (kinds, read_only, meetings, dark);
             if let Some(draft) = draft {
@@ -607,6 +655,10 @@ impl<S: Shell> Controller<S> {
             capture::Event::OpenNote(path) => {
                 self.close_capture();
                 self.action(None, vec!["edit".into(), "--".into(), path]);
+            }
+            capture::Event::UpdateNow => {
+                self.close_capture();
+                self.apply_update("manual");
             }
         }
     }
@@ -786,6 +838,10 @@ impl<S: Shell> Controller<S> {
 
     // --- tray --------------------------------------------------------------------
 
+    fn action_quietly(&self, args: &[&str]) {
+        self.action(None, args.iter().map(|a| (*a).to_owned()).collect());
+    }
+
     fn action(&self, say: Option<&str>, args: Vec<String>) {
         let say = say.map(str::to_owned);
         self.background(move |dt| {
@@ -810,6 +866,7 @@ impl<S: Shell> Controller<S> {
             ("pause", "today") => self.action(None, run(&["pause", "--today"])),
             ("pause", length) => self.action(None, run(&["pause", "--for", length])),
             ("quit", _) => self.shell.quit(),
+            ("update", what) => self.on_update_item(what),
             _ => {}
         }
     }
@@ -841,6 +898,7 @@ impl<S: Shell> Controller<S> {
             paused,
             todos: self.todos.clone(),
             entries: self.status["entries_today"].as_u64().unwrap_or(0),
+            update: self.update_item(),
         };
         self.shell.tray(model, icon);
         if self.windowed && !self.capture_open {
@@ -876,6 +934,7 @@ impl<S: Shell> Controller<S> {
         self.panel.refused.clear();
         self.panel.stale = false;
         self.apply_theme();
+        self.show_in_settings();
         self.shell.show_settings();
         self.load_settings();
     }
@@ -959,6 +1018,11 @@ impl<S: Shell> Controller<S> {
                 self.shell.hide_settings();
             }
             settings::Event::Closed => self.panel.open = false,
+            settings::Event::CheckUpdates => self.check_updates(true),
+            settings::Event::ApplyUpdate => self.apply_update("manual"),
+            settings::Event::RollBack => self.roll_back(),
+            settings::Event::ViewLog => self.on_update_item("log"),
+            settings::Event::Reload => self.reload_checkout(),
         }
     }
 
@@ -978,6 +1042,7 @@ impl<S: Shell> Controller<S> {
     fn changed(&mut self, change: settings::Change, result: Result<Value, DtError>) {
         self.panel.writing = false;
         let key = change.key.clone();
+        let key_of_updates = key.starts_with("updates.");
         match result {
             Ok(reply) => {
                 if let Some(hash) = reply["base_hash"].as_str() {
@@ -1005,6 +1070,9 @@ impl<S: Shell> Controller<S> {
         }
         self.write_next();
         if !self.panel.writing {
+            if key_of_updates {
+                self.check_updates(false);
+            }
             // Everything that follows from the settings, at once.
             self.load_settings();
             self.load_config();
@@ -1025,7 +1093,9 @@ impl<S: Shell> Controller<S> {
 
     // --- answers from dt ---------------------------------------------------------
 
-    fn notify(&self, title: &str, body: &str) {
+    fn notify(&mut self, title: &str, body: &str) {
+        // A click opens what was said last.
+        self.updates.click = None;
         if self.prefs.notifications {
             self.shell.notify(title, body);
         }
@@ -1045,6 +1115,10 @@ impl<S: Shell> Controller<S> {
             Done::Settings(asked, loaded) => self.settings_loaded(asked, *loaded),
             Done::Changed(change, result) => self.changed(change, result),
             Done::BackedUp(result) => self.backed_up(result),
+            Done::UpdateStatus(asked, result) => self.update_status(asked, result),
+            Done::UpdateChecked(result) => self.update_checked(result),
+            Done::UpdateStarted(trigger, result) => self.update_started(trigger, result),
+            Done::UpdateChose(result) => self.update_chose(result),
             Done::Action(say, result) => match result {
                 Ok(_) => {
                     if let Some(say) = say {
@@ -1101,9 +1175,19 @@ impl<S: Shell> Controller<S> {
                 }
                 let matches = status["api_version"].as_u64() == Some(API_VERSION);
                 self.problem = (!matches).then(|| "The app and dt are different versions. Update both.".to_owned());
+                self.mismatch = !matches;
+                self.health.set_dt_ok(matches);
+                if let Some(read_only) = status["read_only"].as_bool() {
+                    self.read_only = read_only;
+                    self.queued = read_only.then(|| status["queued"].as_u64().unwrap_or(0));
+                }
                 self.status = status;
             }
-            Err(error) => self.problem = Some(told(&error)),
+            Err(error) => {
+                // `dt` answering with a refusal still means the two can talk.
+                self.health.set_dt_ok(!matches!(error.code.as_str(), "no_dt" | "bad_reply" | "timeout"));
+                self.problem = Some(told(&error));
+            }
         }
         if let Ok(todos) = polled.todos {
             self.todos = todos_from(&todos, self.status["date"].as_str().unwrap_or_default());
@@ -1115,11 +1199,16 @@ impl<S: Shell> Controller<S> {
         if self.capture_open {
             let (stamp, year) = self.stamp();
             let vault = self.vault.clone();
-            self.shell.capture(Box::new(move |s| (s.vault, s.stamp, s.year) = (vault, stamp, year)));
+            let (read_only, queued) = (self.read_only, self.queued.map(|n| n as usize));
+            self.shell.capture(Box::new(move |s| {
+                (s.vault, s.stamp, s.year) = (vault, stamp, year);
+                (s.read_only, s.queued) = (read_only, queued);
+            }));
         }
         if let (None, Some(Ok(due))) = (&self.problem, &polled.due) {
             self.prompt_from(due);
         }
+        self.notice_required();
         self.refresh_tray();
     }
 }

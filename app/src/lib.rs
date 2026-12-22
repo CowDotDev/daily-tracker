@@ -18,6 +18,7 @@ pub mod ipc;
 pub mod menu;
 pub mod settings;
 pub mod ui;
+pub mod update;
 
 /// The ID the desktop entry, the hotkey portal and notifications all use.
 pub const APP_ID: &str = "dev.dailytracker.app";

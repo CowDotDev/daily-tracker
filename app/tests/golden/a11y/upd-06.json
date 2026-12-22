@@ -22,17 +22,25 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Later",
               "role": "button"
             },
             {
-              "actions": [
-                "focus"
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus"
+                  ],
+                  "name": "Update now",
+                  "role": "button"
+                }
               ],
-              "name": "Update now",
-              "role": "button"
+              "key": "update-primary",
+              "role": "group"
             }
           ],
           "key": "shot",

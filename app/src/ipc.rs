@@ -2,15 +2,17 @@
 //! single instance only forwards a launch's arguments, so this sits beside it.
 
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::sync::Arc;
 use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
 
 use interprocess::local_socket::{GenericFilePath, Listener, ListenerOptions, Stream, prelude::*};
 use serde_json::{Value, json};
 
 use crate::controller::Msg;
 
-pub const API_VERSION: u64 = 2;
+pub const API_VERSION: u64 = 3;
+/// What `--version` and `hello` say this app is.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const MAX_LINE: u64 = 64 * 1024;
 
 /// Must match `platform/ipc.py`.
@@ -46,10 +48,50 @@ pub fn listen(path: &str) -> io::Result<Listener> {
     }
 }
 
+/// What an update asks a running app about, kept current by the controller.
+#[derive(Debug, Default)]
+pub struct Health {
+    state: Mutex<State>,
+}
+
+#[derive(Debug, Default)]
+struct State {
+    /// Why the app should not be restarted right now.
+    busy: Option<String>,
+    /// Whether this app and its `dt` understand each other; `None` until asked.
+    dt_ok: Option<bool>,
+}
+
+impl Health {
+    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub fn set_busy(&self, why: Option<&str>) {
+        self.state().busy = why.map(str::to_owned);
+    }
+
+    pub fn set_dt_ok(&self, ok: bool) {
+        self.state().dt_ok = Some(ok);
+    }
+}
+
 /// What one request means, and the answer to it.
-pub fn handle(line: &str) -> (Value, Option<Msg>) {
+pub fn handle(line: &str, health: &Health) -> (Value, Option<Msg>) {
     let refuse = |error: &str| (json!({"ok": false, "error": error, "api_version": API_VERSION}), None);
     let Ok(message) = serde_json::from_str::<Value>(line) else { return refuse("bad_message") };
+    // An update talks to the version it is replacing, and to the one it just installed,
+    // so these two are answered whatever `dt` speaks.
+    match message["cmd"].as_str() {
+        Some("hello") => {
+            let state = health.state();
+            let answer = json!({"ok": true, "api_version": API_VERSION, "version": VERSION,
+                                "pid": std::process::id(), "busy": state.busy, "dt_ok": state.dt_ok});
+            return (answer, None);
+        }
+        Some("quit") => return (json!({"ok": true, "api_version": API_VERSION}), Some(Msg::Quit)),
+        _ => {}
+    }
     if message["api_version"].as_u64() != Some(API_VERSION) {
         return refuse("api_version");
     }
@@ -64,7 +106,7 @@ pub fn handle(line: &str) -> (Value, Option<Msg>) {
     (json!({"ok": true, "api_version": API_VERSION}), Some(msg))
 }
 
-fn serve(mut stream: Stream, tx: &Sender<Msg>) -> io::Result<()> {
+fn serve(mut stream: Stream, tx: &Sender<Msg>, health: &Health) -> io::Result<()> {
     // Not every platform can time a read out; each client has its own thread regardless.
     let _ = stream.set_recv_timeout(Some(std::time::Duration::from_secs(2)));
     let mut line = String::new();
@@ -72,7 +114,7 @@ fn serve(mut stream: Stream, tx: &Sender<Msg>) -> io::Result<()> {
     if line.is_empty() {
         return Ok(()); // a liveness probe
     }
-    let (answer, msg) = if line.ends_with('\n') { handle(&line) } else { handle("") };
+    let (answer, msg) = if line.ends_with('\n') { handle(&line, health) } else { handle("", health) };
     stream.write_all(format!("{answer}\n").as_bytes())?;
     stream.flush()?;
     if let Some(msg) = msg {
@@ -82,8 +124,8 @@ fn serve(mut stream: Stream, tx: &Sender<Msg>) -> io::Result<()> {
 }
 
 /// Serves in the background until the process ends.
-pub fn serve_forever(listener: Listener, tx: Sender<Msg>) {
-    let tx = Arc::new(std::sync::Mutex::new(tx));
+pub fn serve_forever(listener: Listener, tx: Sender<Msg>, health: Arc<Health>) {
+    let tx = Arc::new(Mutex::new(tx));
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(stream) = stream else {
@@ -91,8 +133,9 @@ pub fn serve_forever(listener: Listener, tx: Sender<Msg>) {
                 continue;
             };
             let Ok(sender) = tx.lock().map(|t| t.clone()) else { continue };
+            let health = health.clone();
             std::thread::spawn(move || {
-                if let Err(error) = serve(stream, &sender) {
+                if let Err(error) = serve(stream, &sender, &health) {
                     eprintln!("ipc: {error}");
                 }
             });
@@ -106,19 +149,35 @@ mod tests {
 
     #[test]
     fn requests_are_checked_before_anything_happens() {
-        let (answer, msg) = handle(r#"{"cmd": "open_capture", "api_version": 2, "kind": "todo"}"#);
+        let health = Health::default();
+        let (answer, msg) = handle(r#"{"cmd": "open_capture", "api_version": 3, "kind": "todo"}"#, &health);
         assert_eq!(answer["ok"], true);
         assert!(matches!(msg, Some(Msg::OpenCapture(Some(kind))) if kind == "todo"));
         for (line, error) in [
-            (r#"{"cmd": "open_capture", "api_version": 3}"#, "api_version"),
-            (r#"{"cmd": "format_disk", "api_version": 2}"#, "unknown_cmd"),
-            (r#"{"cmd": "open_editor", "api_version": 2}"#, "unsupported"),
+            (r#"{"cmd": "open_capture", "api_version": 2}"#, "api_version"),
+            (r#"{"cmd": "format_disk", "api_version": 3}"#, "unknown_cmd"),
+            (r#"{"cmd": "open_editor", "api_version": 3}"#, "unsupported"),
             ("not json", "bad_message"),
         ] {
-            let (answer, msg) = handle(line);
+            let (answer, msg) = handle(line, &health);
             assert_eq!(answer["error"], error, "{line}");
             assert!(msg.is_none());
         }
+    }
+
+    #[test]
+    fn an_update_is_answered_whatever_version_asks() {
+        let health = Health::default();
+        let hello = |health: &Health| handle(r#"{"cmd": "hello", "api_version": 99}"#, health).0;
+        let first = hello(&health);
+        assert_eq!((&first["ok"], &first["version"]), (&json!(true), &json!(VERSION)));
+        assert_eq!((&first["busy"], &first["dt_ok"]), (&Value::Null, &Value::Null));
+        health.set_busy(Some("a check-in is open"));
+        health.set_dt_ok(true);
+        let second = hello(&health);
+        assert_eq!((&second["busy"], &second["dt_ok"]), (&json!("a check-in is open"), &json!(true)));
+        let (_, msg) = handle(r#"{"cmd": "quit", "api_version": 99}"#, &health);
+        assert!(matches!(msg, Some(Msg::Quit)));
     }
 
     #[cfg(unix)]

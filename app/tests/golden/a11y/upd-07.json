@@ -36,6 +36,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "View log",
@@ -43,17 +44,25 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Close",
               "role": "button"
             },
             {
-              "actions": [
-                "focus"
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus"
+                  ],
+                  "name": "Try again",
+                  "role": "button"
+                }
               ],
-              "name": "Try again",
-              "role": "button"
+              "key": "update-primary",
+              "role": "group"
             }
           ],
           "key": "shot",

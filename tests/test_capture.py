@@ -304,8 +304,11 @@ class Registry(Capturing):
 class Trouble(Capturing):
     def test_a_newer_vault_takes_no_captures(self):
         self.set_schema_version(2)
-        for args in (["x"], ["t: x"], ["m: x"], ["snip", "x"]):
-            self.refused("read_only", *args, stdin="y" if args[0] == "snip" else None)
+        before = self.snapshot()
+        for waiting, args in enumerate((["x"], ["t: x"], ["m: x"], ["snip", "x"]), 1):
+            data = self.ok(*args, stdin="y" if args[0] == "snip" else None)
+            self.assertEqual((data["queued"], data["path"]), (waiting, ""))
+        self.assertEqual(self.snapshot(), before)  # kept on this device, not in the vault
 
     def test_ledger_failure_does_not_lose_the_entry(self):
         with mock.patch.object(ledger, "append", side_effect=OSError("disk")):

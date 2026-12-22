@@ -23,6 +23,33 @@ pub struct TrayModel {
     pub paused: Option<String>,
     pub todos: Vec<Todo>,
     pub entries: u64,
+    pub update: UpdateItem,
+}
+
+/// What the menu says about updates (TRAY-03).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum UpdateItem {
+    #[default]
+    None,
+    Available {
+        version: String,
+    },
+    /// A checkout: how far behind it is.
+    Checkout {
+        label: String,
+        commits: u64,
+        blocked: bool,
+    },
+    Running,
+    /// Until "What's new" has been opened.
+    Updated {
+        version: String,
+    },
+    /// The vault or `dt` is newer than this app (§16.8).
+    Required {
+        by: Option<String>,
+        mismatch: bool,
+    },
 }
 
 const TODOS_SHOWN: usize = 10;
@@ -55,6 +82,16 @@ pub fn menu(model: &TrayModel) -> Vec<TrayItem> {
     let mut items = vec![off(vault)];
     if let Some(problem) = &model.problem {
         items.push(off(problem.clone()));
+    }
+    if let UpdateItem::Required { by, mismatch } = &model.update {
+        let why = match (mismatch, by) {
+            (true, _) => "Update required".to_owned(),
+            (false, by) => {
+                format!("Update required: your vault was upgraded by {}", by.as_deref().unwrap_or("another device"))
+            }
+        };
+        items.push(off(why));
+        items.push(item("update:apply", "Update now"));
     }
     if let Some(paused) = &model.paused {
         items.push(off(paused.clone()));
@@ -91,6 +128,40 @@ pub fn menu(model: &TrayModel) -> Vec<TrayItem> {
             "Pause check-ins",
             vec![item("pause:1h", "For 1 hour"), item("pause:today", "For the rest of today")],
         ));
+    }
+    let update = match &model.update {
+        UpdateItem::None | UpdateItem::Required { .. } => None,
+        UpdateItem::Available { version } => Some(submenu(
+            format!("Update available: v{version}"),
+            vec![
+                item("update:open", "What's new…"),
+                item("update:apply", "Update now"),
+                TrayItem::Separator,
+                item("update:skip", "Skip this version"),
+                item("update:tomorrow", "Remind me tomorrow"),
+            ],
+        )),
+        UpdateItem::Checkout { label, commits, blocked } if *commits > 0 => Some(submenu(
+            label.clone(),
+            vec![
+                off(label.clone()),
+                TrayItem::Separator,
+                // Greyed where a pull would be refused; the log says what there is.
+                if *blocked { off("Update") } else { item("update:apply", "Update") },
+                item("update:log", "View log"),
+                item("update:reload", "Reload from checkout"),
+            ],
+        )),
+        UpdateItem::Checkout { .. } => Some(item("update:reload", "Reload from checkout")),
+        UpdateItem::Running => Some(item("update:progress", "Updating…")),
+        UpdateItem::Updated { version } => {
+            // A release is a number; a checkout names a branch and commit.
+            let v = if version.starts_with(|c: char| c.is_ascii_digit()) && version.contains('.') { "v" } else { "" };
+            Some(item("update:done", format!("Updated to {v}{version}  ·  What's new")))
+        }
+    };
+    if let Some(update) = update {
+        items.extend([TrayItem::Separator, update]);
     }
     items.extend([
         TrayItem::Separator,
@@ -149,6 +220,30 @@ mod tests {
                 "Settings…",
                 "Quit",
             ]
+        );
+    }
+
+    #[test]
+    fn an_update_sits_above_today() {
+        let with = |update| labels(&menu(&TrayModel { update, ..TrayModel::default() }));
+        let found = with(UpdateItem::Available { version: "0.5.0".into() });
+        let at = found.iter().position(|l| l == "Update available: v0.5.0 >").expect("the item");
+        assert_eq!(
+            (found[at - 1].as_str(), found[at + 1].as_str(), found[at + 2].as_str()),
+            ("-", "-", "(Today: 0 entries)")
+        );
+        assert!(!with(UpdateItem::None).iter().any(|l| l.contains("pdat")));
+        let required = with(UpdateItem::Required { by: Some("Laptop B".into()), mismatch: false });
+        assert_eq!(required[1..3], ["(Update required: your vault was upgraded by Laptop B)", "Update now"]);
+        let dev = UpdateItem::Checkout { label: "3 new commits on main".into(), commits: 3, blocked: true };
+        assert!(with(dev).contains(&"3 new commits on main >".to_owned()));
+        assert!(
+            with(UpdateItem::Updated { version: "0.5.0".into() })
+                .contains(&"Updated to v0.5.0  ·  What's new".to_owned())
+        );
+        assert!(
+            with(UpdateItem::Updated { version: "main at 4d3412d".into() })
+                .contains(&"Updated to main at 4d3412d  ·  What's new".to_owned())
         );
     }
 

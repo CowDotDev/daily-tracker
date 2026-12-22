@@ -7,6 +7,7 @@ use daily_tracker_app::checkin::{self, CheckIn};
 use daily_tracker_app::controller::Msg;
 use daily_tracker_app::settings::{self, Change, Data, Scope, Settings};
 use daily_tracker_app::ui::Ui;
+use daily_tracker_app::update::{self, Update, View};
 use daily_tracker_theme::kit;
 use rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime};
 use serde_json::{Value, json};
@@ -482,4 +483,50 @@ fn custom_times_are_added_from_the_keyboard() {
     type_text(&mut rt, "13:30");
     press(&mut rt, Key::Enter, Mods::default());
     assert_eq!(asked(&rx), [vault("checkins.times", json!(["13:30"]))]);
+}
+
+// --- the update window -------------------------------------------------------------
+
+fn update_view(s: &Update, cx: &mut Cx<Update>) -> El {
+    let mut ui = ui();
+    let content = update::body(&mut ui, s, cx);
+    rune_kit::root(content, ui.layer)
+}
+
+fn update_asked(rx: &Receiver<Msg>) -> Vec<update::Event> {
+    rx.try_iter().filter_map(|msg| if let Msg::Update(event) = msg { Some(event) } else { None }).collect()
+}
+
+fn offer(tx: mpsc::Sender<Msg>) -> Runtime<Update> {
+    let view = View::Available {
+        version: "0.5.0".into(),
+        current: "0.4.2".into(),
+        notes: "- One thing".into(),
+        upgrades: false,
+    };
+    let state = Update { view: Some(view), ..Update::connected(tx) };
+    runtime(state, update_view, update::PRIMARY)
+}
+
+#[test]
+fn the_update_window_starts_on_update_now_and_escape_closes_it() {
+    let (tx, rx) = mpsc::channel();
+    let mut rt = offer(tx);
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(update_asked(&rx), [update::Event::Apply]);
+    press(&mut rt, Key::Escape, Mods::default());
+    assert_eq!(update_asked(&rx), [update::Event::Close]);
+}
+
+#[test]
+fn every_button_of_the_update_window_is_reached_with_tab() {
+    let (tx, rx) = mpsc::channel();
+    let mut rt = offer(tx);
+    // From Update now, round through the other two.
+    for _ in 0..2 {
+        press(&mut rt, Key::Tab, Mods::default());
+        press(&mut rt, Key::Enter, Mods::default());
+    }
+    let found = update_asked(&rx);
+    assert!(found.contains(&update::Event::Skip) && found.contains(&update::Event::Tomorrow), "{found:?}");
 }

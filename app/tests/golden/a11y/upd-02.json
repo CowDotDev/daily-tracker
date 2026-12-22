@@ -43,38 +43,72 @@
               "role": "label"
             },
             {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
               "children": [
                 {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
                   "children": [
                     {
-                      "key": "b0",
-                      "name": "Weekly rollup",
-                      "role": "label"
-                    }
-                  ],
-                  "key": "i0",
-                  "position": 1,
-                  "role": "list-item"
-                },
-                {
-                  "children": [
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "key": "b0",
+                          "name": "Weekly rollup",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "i0",
+                      "position": 1,
+                      "role": "list-item"
+                    },
                     {
-                      "key": "b0",
-                      "name": "Faster search",
-                      "role": "label"
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "key": "b0",
+                          "name": "Faster search",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "i1",
+                      "position": 2,
+                      "role": "list-item"
                     }
                   ],
-                  "key": "i1",
-                  "position": 2,
-                  "role": "list-item"
+                  "key": "b0",
+                  "role": "list",
+                  "setSize": 2
                 }
               ],
-              "key": "b0",
-              "role": "list",
-              "setSize": 2
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "states": [
+                "clips"
+              ]
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Skip this version",
@@ -82,17 +116,25 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Tomorrow",
               "role": "button"
             },
             {
-              "actions": [
-                "focus"
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus"
+                  ],
+                  "name": "Update now",
+                  "role": "button"
+                }
               ],
-              "name": "Update now",
-              "role": "button"
+              "key": "update-primary",
+              "role": "group"
             }
           ],
           "key": "shot",

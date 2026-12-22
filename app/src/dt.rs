@@ -27,6 +27,31 @@ pub trait Dt: Send + Sync {
     fn call(&self, args: &[&str], stdin: Option<&str>) -> Result<Value, DtError>;
 }
 
+/// The `dt` to run when the command line does not name one: `DT_BIN`, else the
+/// installer's stable path, which the desktop's PATH may not include, else `dt`.
+pub fn default_program() -> PathBuf {
+    program_from(|name| std::env::var_os(name).filter(|v| !v.is_empty()), |path| path.is_file())
+}
+
+fn program_from(
+    var: impl Fn(&str) -> Option<std::ffi::OsString>,
+    exists: impl Fn(&std::path::Path) -> bool,
+) -> PathBuf {
+    if let Some(set) = var("DT_BIN") {
+        return set.into();
+    }
+    // Must match `platform/layout.py`.
+    let stable = if cfg!(windows) {
+        var("LOCALAPPDATA").map(|local| PathBuf::from(local).join("Programs/daily-tracker/dt.exe"))
+    } else {
+        var("XDG_BIN_HOME")
+            .map(PathBuf::from)
+            .or_else(|| var("HOME").map(|home| PathBuf::from(home).join(".local/bin")))
+            .map(|folder| folder.join("dt"))
+    };
+    stable.filter(|path| exists(path)).unwrap_or_else(|| "dt".into())
+}
+
 pub struct Cli {
     program: PathBuf,
 }
@@ -108,6 +133,16 @@ mod tests {
         let failed = parse(r#"{"ok": false, "error": {"code": "locked", "message": "busy"}}"#, "");
         assert_eq!(failed, Err(DtError::new("locked", "busy")));
         assert_eq!(parse("", "Traceback\nboom\n"), Err(DtError::new("bad_reply", "boom")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_installed_dt_is_found_without_a_path() {
+        let vars = |name: &str| (name == "HOME").then(|| "/home/sam".into());
+        assert_eq!(program_from(vars, |_| true), PathBuf::from("/home/sam/.local/bin/dt"));
+        assert_eq!(program_from(vars, |_| false), PathBuf::from("dt"));
+        let set = |name: &str| (name == "DT_BIN").then(|| "/opt/dt".into());
+        assert_eq!(program_from(set, |_| true), PathBuf::from("/opt/dt"));
     }
 
     #[test]

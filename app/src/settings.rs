@@ -129,6 +129,14 @@ pub enum Event {
     Pause(&'static str),
     BackupNow,
     OpenNote(String),
+    /// Ask for a newer version now.
+    CheckUpdates,
+    /// Pull what is new into a checkout.
+    ApplyUpdate,
+    RollBack,
+    ViewLog,
+    /// Restart on what is in the checkout.
+    Reload,
     /// Hide the window.
     Close,
     /// The window was closed by its frame.
@@ -160,8 +168,6 @@ pub struct Later {
     pub holiday_names: BTreeMap<String, String>,
     /// Tag and how often it came up.
     pub suggestions: Vec<(String, String)>,
-    pub checked: Option<String>,
-    pub previous: Option<String>,
 }
 
 /// Takes the new global shortcut, or says why it cannot.
@@ -200,6 +206,12 @@ pub struct Settings {
     /// Auto has nothing to follow.
     pub theme_unknown: bool,
     pub backing_up: bool,
+    /// `dt update status`.
+    pub update: Value,
+    /// A check is with `dt`.
+    pub checking: bool,
+    /// An update, rollback or reload is running.
+    pub updating: bool,
     pub later: Later,
     pub out: Outbox,
     /// The field that has the focus.
@@ -231,6 +243,9 @@ impl Default for Settings {
             idle_available: true,
             theme_unknown: false,
             backing_up: false,
+            update: Value::Null,
+            checking: false,
+            updating: false,
             later: Later::default(),
             out: Outbox::default(),
             focused: None,
@@ -1191,23 +1206,41 @@ fn backup(ui: &mut Ui, s: &Settings) -> Vec<El> {
     out
 }
 
+/// `/home/sam/code/x` as `~/code/x`.
+fn tilde(path: &str, home: &str) -> String {
+    match path.strip_prefix(home) {
+        Some(rest) if !home.is_empty() && rest.starts_with(['/', '\\']) => format!("~{rest}"),
+        _ => path.to_owned(),
+    }
+}
+
+/// A button that asks the controller for something, off while an update runs.
+fn asks(ui: &Ui, s: &Settings, label: &str, press: Press, off: bool, event: Event) -> El {
+    if off || s.updating {
+        return ui.disabled(label, press);
+    }
+    ui.button(label, press).on_press(move |s: &mut Settings| s.ask(event.clone()))
+}
+
 fn updates(ui: &mut Ui, s: &Settings) -> Vec<El> {
     use Scope::Device;
+    let status = &s.update;
     let source = s.shown(Device, "updates.source");
-    let from = match source.strip_prefix("checkout:") {
-        Some(path) => format!("from checkout {path}"),
+    let checkout = status["checkout"].as_str().or_else(|| source.strip_prefix("checkout:"));
+    let from = match checkout {
+        Some(path) => format!("from checkout {}", tilde(path, &s.home)),
         None => "from releases".to_owned(),
     };
-    let version =
-        if s.live && !source.starts_with("checkout:") { s.version.clone() } else { format!("{} · {from}", s.version) };
-    let mut out = vec![heading(ui, "Version", false), ui.text(version)];
-    match &s.later.checked {
-        Some(checked) => out.push(ui.split(ui.muted(checked.clone()), ui.button("Check now", Press::Neutral))),
-        None => {
-            out.push(ui.split(ui.muted("Updates are not built yet."), ui.disabled("Check now", Press::Neutral)));
-            out.push(ui.caption("The two choices below are saved for when they are.").wrap());
-        }
+    let version = status["version"].as_str().unwrap_or(&s.version);
+    let mut out = vec![heading(ui, "Version", false), ui.text(format!("{version} · {from}"))];
+    let summary = if s.checking { "Checking…" } else { status["summary"].as_str().unwrap_or("Not checked yet") };
+    let check = asks(ui, s, "Check now", Press::Neutral, s.checking, Event::CheckUpdates);
+    out.push(ui.split(ui.muted(summary).shrink(), check));
+    if checkout.is_some() {
+        checkout_rows(ui, s, &mut out);
+        return out;
     }
+
     const CHANNELS: [&str; 2] = ["stable", "edge"];
     let channel = s.shown(Device, "updates.channel");
     let control = SegmentedControl::new(&["Stable", "Edge"], CHANNELS.iter().position(|c| *c == channel))
@@ -1224,14 +1257,37 @@ fn updates(ui: &mut Ui, s: &Settings) -> Vec<El> {
     let control =
         RadioGroup::new().item(radio("Tell me", "notify")).item(radio("Install automatically", "auto")).build(&ui.k);
     item(ui, s, &mut out, "updates.mode", "Updates", control.label("Updates"));
-    if let Some(previous) = &s.later.previous {
+    if let Some(previous) = status["previous"].as_str() {
+        let blocked = status["rollback_blocked"].as_str();
+        let label = format!("Roll back to {previous}");
+        let back = asks(ui, s, &label, Press::Neutral, blocked.is_some(), Event::RollBack);
         out.push(ui.divider());
-        out.push(ui.split(
-            ui.muted(format!("Previous version {previous}")),
-            ui.button(&format!("Roll back to {previous}"), Press::Neutral),
-        ));
+        out.push(ui.split(ui.muted(format!("Previous version {previous}")), back));
+        if let Some(reason) = blocked {
+            out.push(ui.caption(reason.to_owned()).wrap());
+        }
     }
     out
+}
+
+/// SET-12: a device that runs from a checkout.
+fn checkout_rows(ui: &mut Ui, s: &Settings, out: &mut Vec<El>) {
+    let dev = &s.update["dev"];
+    let behind = dev["commits"].as_u64().unwrap_or(0);
+    let blocked = dev["blocked"].is_string();
+    out.push(ui.buttons([
+        asks(ui, s, "Update", Press::Primary, blocked || behind == 0, Event::ApplyUpdate),
+        asks(ui, s, "View log", Press::Neutral, false, Event::ViewLog),
+        asks(ui, s, "Reload from checkout", Press::Neutral, false, Event::Reload),
+    ]));
+    if let Some(problem) = dev["problem"].as_str() {
+        let advice = match problem {
+            "Uncommitted changes" => "Update is off until the tree is clean.",
+            "Diverged from upstream" => "Update is off until the branch and upstream agree.",
+            _ => "Update is off until the branch follows one.",
+        };
+        out.push(Callout::warning().title(problem.to_owned()).description(advice).build(&ui.k));
+    }
 }
 
 /// A setting with no place of its own, drawn from its schema.

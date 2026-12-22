@@ -18,17 +18,22 @@ import sys
 from pathlib import Path
 
 from ..errors import DtError
+from . import layout
 
 NAME = "daily-tracker-fallback"
 DESCRIPTION = "daily-tracker scheduled summaries and backup"
 MINUTES = (5, 20, 35, 50)
 # The job starts without your shell, so these have to travel with it.
-_CARRIED = ("DT_CONFIG_DIR", "DT_STATE_DIR", "DT_LOG_DIR", "DT_TEST_ROOT",
+_CARRIED = ("DT_CONFIG_DIR", "DT_STATE_DIR", "DT_LOG_DIR", "DT_DATA_DIR",
+            "DT_TEST_ROOT",
             "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME")
 
 
 def command() -> list[str]:
     """This very installation of dt, by absolute path."""
+    if layout.managed():  # an update replaces the version folder, not the stable path
+        stable = layout.bin_dir() / "dtw.exe" if layout.windows() else layout.stable_dt()
+        return [str(stable), "due", "--headless"]
     python = Path(sys.executable)
     windowless = python.with_name("pythonw.exe")  # no console flashing up on Windows
     if sys.platform == "win32" and windowless.is_file():

@@ -171,6 +171,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Update now",
@@ -178,6 +179,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Queue",

@@ -44,9 +44,11 @@ class Sandbox(unittest.TestCase):
         environment = mock.patch.dict(os.environ)
         environment.start()
         self.addCleanup(environment.stop)
-        for name in ("DT_VAULT", "DT_VIA", "EDITOR", "VISUAL"):
+        for name in ("DT_VAULT", "DT_VIA", "EDITOR", "VISUAL", "XDG_BIN_HOME"):
             os.environ.pop(name, None)
         os.environ["DT_TEST_ROOT"] = str(self.root)
+        # Never the app that is running on this desktop.
+        os.environ["DT_SOCKET"] = str(self.root / "no-app.sock")
         # git must not pick up your name, hooks or signing setup.
         os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
         os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
@@ -74,6 +76,7 @@ class Sandbox(unittest.TestCase):
         os.environ["DT_CONFIG_DIR"] = str(home / "config")
         os.environ["DT_STATE_DIR"] = str(home / "state")
         os.environ["DT_LOG_DIR"] = str(home / "log")
+        os.environ["DT_DATA_DIR"] = str(home / "data")
 
     def folder(self, name: str = "Notes") -> Path:
         path = self.root / name

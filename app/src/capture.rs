@@ -181,6 +181,8 @@ pub enum Event {
     OpenNote(String),
     /// `Mod+,`.
     Settings,
+    /// On a read-only device.
+    UpdateNow,
 }
 
 pub struct Capture {
@@ -200,7 +202,7 @@ pub struct Capture {
     pub typed_prefix: Option<String>,
     pub draft_from: Option<String>,
     pub read_only: bool,
-    /// Entries waiting for an update, once `dt` can queue them (§16.8).
+    /// On a read-only device, the captures waiting for an update (§16.8).
     pub queued: Option<usize>,
     pub toast: Option<String>,
     /// Where meetings open: `app`, `obsidian` or `none`.
@@ -403,7 +405,8 @@ impl Capture {
 
     fn submit(&mut self, request: Option<Request>) {
         // A saved entry is still in the panel until it closes; it is not saved twice.
-        if self.read_only || matches!(self.phase, Phase::Saving { .. } | Phase::Saved(_)) {
+        // A read-only device saves only where `dt` queues for it.
+        if (self.read_only && self.queued.is_none()) || matches!(self.phase, Phase::Saving { .. } | Phase::Saved(_)) {
             return;
         }
         let Some(request) = request else { return };
@@ -513,7 +516,9 @@ pub fn saved(request: &Request, reply: &Value) -> Saved {
     let linked = reply["linked_in"].as_str().is_some();
     let link = request.kind.linked_in.as_deref().unwrap_or("Log");
     let and_linked = if linked { format!(", linked in {link}") } else { String::new() };
+    let waiting = reply["queued"].as_u64().unwrap_or(0) > 0;
     let mut line = match (section, request.kind.name.as_str(), reply["kind"].as_str()) {
+        _ if waiting => "Queued · written after you update".to_owned(),
         (Some(section), ..) => format!("Saved to {section} · {time}"),
         // A long entry becomes a note of its own.
         (None, _, Some("note")) if !request.kind.is_note => format!("Saved note{and_linked}"),
@@ -744,8 +749,11 @@ pub fn panel(ui: &mut Ui, s: &Capture) -> El {
                 .child(field(ui, s, true));
             match s.queued {
                 Some(queued) => ui.split(
-                    ui.caption(format!("{queued} entries queued")),
-                    ui.buttons([ui.button("Update now", Press::Neutral), ui.button("Queue", Press::Primary)]),
+                    ui.caption(if queued == 1 { "1 entry queued".into() } else { format!("{queued} entries queued") }),
+                    ui.buttons([
+                        ui.button("Update now", Press::Neutral).on_press(|s: &mut Capture| s.ask(Event::UpdateNow)),
+                        ui.button("Queue", Press::Primary).on_press(|s: &mut Capture| s.save(false)),
+                    ]),
                 ),
                 None => ui.split(ui.caption("Esc close"), ui.disabled(w.action, Press::Primary)),
             }

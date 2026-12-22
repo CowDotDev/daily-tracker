@@ -33,7 +33,7 @@
 - `dt doctor` prints the Hyprland bind for the hotkey.
 - A settings window (tray **Settings…**, `Ctrl+,` or `⌘,` from quick capture, or
   `daily-tracker-app --open settings`), drawn from `dt settings schema`. Changes apply at
-  once; AI, Agents and the updater are not built yet and say so.
+  once; AI and Agents are not built yet and say so.
 - The app and `dt` now speak `api_version` 2, so update both together. New for it:
   `dt conflicts`; `choices` in `dt settings schema --json`; `vault_values` and
   `device_values` in `dt settings get --json`; `base_hash` and `warnings` from
@@ -43,3 +43,21 @@
   `dt app install` follows the setting unless told `--login` or `--no-login`.
 - `dt settings set` refuses a check-in end at or before the start, and says what a bad
   value should look like.
+- Releases and updates (not yet tried against GitHub: nothing has been released):
+  - `install.sh` and `install.ps1` install without the repository, side by side in
+    version folders behind stable paths.
+  - `dt update check|apply|rollback|status` and `dt version`. A download is used only with
+    a build attestation and matching checksums; a version that fails its health check is
+    put back.
+  - `dt dev link|unlink|reload` runs a device from a checkout and updates it with
+    `git pull`. A checkout is never pulled on its own.
+  - The tray offers updates, an update window shows progress and release notes, and
+    Settings › Updates has Check now, channel, mode, rollback and checkout mode.
+  - On a device whose vault another device upgraded, captures are queued and written
+    after it updates.
+  - `dt doctor --quick`, `dt schedule install --if-changed`; `dt status --json` adds
+    `read_only`, `upgraded_by` and `queued`.
+  - The release workflow, `VERSION` with `scripts/sync_version.py`, licence notices for
+    the app, and CI checks for workflows, licences and fixtures.
+- The app and `dt` now speak `api_version` 3, so update both together.
+- New dependency: `sigstore` (and what it needs), to check attestations without `gh`.

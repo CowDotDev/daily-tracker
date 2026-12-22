@@ -5,6 +5,8 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
+# The other two programs here are the Windows launcher stubs.
+default-run = "daily-tracker-app"
 
 [dependencies]
 rune.workspace = true

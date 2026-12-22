@@ -6,9 +6,7 @@ use std::borrow::Cow;
 use daily_tracker_app::settings::{self, Data, Later, SELECT, Settings, field, frame, heading};
 use daily_tracker_theme::{space, window};
 use rune::{El, col, row};
-use rune_kit::{
-    Callout, Cell, Keybind, RadioGroup, RadioItem, Select, SelectAppearance, ShortcutRecorder, Table, TableColumn,
-};
+use rune_kit::{Cell, Keybind, RadioGroup, RadioItem, Select, SelectAppearance, ShortcutRecorder, Table, TableColumn};
 use serde_json::{Value, json};
 
 use crate::State;
@@ -179,23 +177,6 @@ fn agents(s: &State, ui: &mut Ui) -> Vec<El> {
 }
 
 /// Checkout mode, which the updater will bring.
-fn checkout(ui: &mut Ui) -> Vec<El> {
-    vec![
-        heading(ui, "Version", false),
-        ui.text("0.4.2 · from checkout ~/code/daily-tracker"),
-        ui.split(ui.muted("3 new commits on main"), ui.button("Check now", Press::Neutral)),
-        ui.buttons([
-            ui.disabled("Update", Press::Primary),
-            ui.button("View log", Press::Neutral),
-            ui.button("Reload from checkout", Press::Neutral),
-        ]),
-        Callout::warning()
-            .title("Uncommitted changes")
-            .description("Update is off until the tree is clean.")
-            .build(&ui.k),
-    ]
-}
-
 /// The window as `dt` would fill it for a made-up vault.
 fn sample(ui: &Ui, frame: u8) -> Settings {
     let schema: Value = serde_json::from_str(SCHEMA).expect("the schema is JSON");
@@ -237,8 +218,16 @@ fn sample(ui: &Ui, frame: u8) -> Settings {
         suggestions: [("caching", "4 entries this week"), ("rollback", "2 entries this week")]
             .map(|(tag, count)| (tag.to_owned(), count.to_owned()))
             .into(),
-        checked: Some("Checked today 12:00 · up to date".into()),
-        previous: Some("0.4.1".into()),
+    };
+    let update = if frame == 12 {
+        json!({
+            "version": "0.4.2",
+            "checkout": "/home/sample/code/daily-tracker",
+            "summary": "3 new commits on main",
+            "dev": {"commits": 3, "blocked": "dirty", "problem": "Uncommitted changes"},
+        })
+    } else {
+        json!({"version": "0.4.2", "summary": "Checked today 12:00 · up to date", "previous": "0.4.1"})
     };
     let mut s = Settings {
         tab: tab(frame),
@@ -247,6 +236,7 @@ fn sample(ui: &Ui, frame: u8) -> Settings {
         version: "0.4.2".into(),
         home: "/home/sample".into(),
         later,
+        update,
         stale: frame == 13,
         ..Settings::default()
     };
@@ -272,8 +262,7 @@ pub fn view(state: &State, ui: &mut Ui, frame_number: u8) -> El {
     let rows = match frame_number {
         5..=7 => ai(ui, frame_number),
         8 => agents(state, ui),
-        12 => checkout(ui),
-        1..=4 | 9..=11 | 13 => {
+        1..=4 | 9..=13 => {
             let s = sample(ui, frame_number);
             settings::rows(ui, &s)
         }

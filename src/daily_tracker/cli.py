@@ -19,6 +19,7 @@ import typer
 from typer.core import TyperGroup
 
 from . import device_config, discovery, markdown, settings, vault, yamlio
+from . import cli_updates
 from .ctx import Ctx, configured_vaults, open_ctx
 from .errors import DtError
 
@@ -199,16 +200,21 @@ def migrate(as_json: Json = False) -> None:
 
     with _responding(as_json) as response:
         result = migrations.migrate(response.open())
-        response.send(result, [f"Vault format {result['to']}: nothing to migrate."])
+        done = f"upgraded from {result['from']}" if result["applied"] else "nothing to migrate"
+        response.send(result, [f"Vault format {result['to']}: {done}."])
 
 
 @app.command()
-def doctor(as_json: Json = False) -> None:
+def doctor(
+    quick: Annotated[bool, typer.Option(
+        "--quick", help="Only whether this dt works; the check an update runs.")] = False,
+    as_json: Json = False,
+) -> None:
     """Check tools, settings and the vault."""
     from . import doctor as checks
 
     with _responding(as_json) as response:
-        result = checks.run(_options["vault"])
+        result = checks.quick() if quick else checks.run(_options["vault"])
         response.send(result, [
             f"{c['status']:4}  {c['name']}: {c['detail']}" for c in result["checks"]])
     if not result["healthy"]:
@@ -420,7 +426,9 @@ def _origin(via: str):
 
 def _captured(response: _Response, result, extra: dict | None = None) -> None:
     data = result.as_json() | (extra or {})
-    if result.section:
+    if result.queued:
+        lines = [f"Queued: written after you update ({result.queued} waiting)"]
+    elif result.section:
         lines = [f"Saved to {result.section} · {result.time}"]
     else:
         lines = [f"Created {result.path}" + (" (linked)" if result.linked_in else "")]
@@ -941,12 +949,18 @@ def pause(
 @app.command("status")
 def status(as_json: Json = False) -> None:
     """Today: check-ins, what was written, the last backup."""
-    from . import backup, device_state, schedule
+    from . import backup, capture_queue, device_state, schedule
     from .platform import ipc
 
     with _responding(as_json) as response:
         ctx = response.open()
+        waiting = capture_queue.flush(ctx)
         data = schedule.status(ctx)
+        marker = ctx.vault.marker()
+        data["read_only"] = marker.read_only
+        data["upgraded_by"] = marker.upgraded_by
+        data["queued"] = len(capture_queue.items(ctx))
+        data["warnings"] += waiting
         data["api_version"] = ipc.API_VERSION
         data["backup"] = backup.state(ctx)
         data["fallback_ran"] = device_state.load(ctx, "headless").get("at")
@@ -1005,6 +1019,8 @@ def run_backup(as_json: Json = False) -> None:
 def schedule_install(
     dry_run: Annotated[bool, typer.Option(
         "--dry-run", help="Show what would be written; change nothing.")] = False,
+    if_changed: Annotated[bool, typer.Option(
+        "--if-changed", help="Only rewrite a job that is installed and out of date.")] = False,
     as_json: Json = False,
 ) -> None:
     """Install the fallback job for this user."""
@@ -1018,6 +1034,12 @@ def schedule_install(
             response.send({"backend": name, "files": files},
                           [f"# {path}\n{text}" for path, text in files.items()])
             return
+        if if_changed:
+            found = scheduler.status()
+            if not found["installed"] or found["current"]:
+                response.send({"backend": found["backend"], "changed": False},
+                              ["Nothing to change"])
+                return
         result = scheduler.install()
         response.send(result, [
             f"Fallback job installed ({result['backend']})" if result["changed"]
@@ -1050,6 +1072,9 @@ def schedule_status(as_json: Json = False) -> None:
             line = "installed" + ("" if result["current"] else
                                   ", out of date; run `dt schedule install`")
         response.send(result, [f"{result['backend']}: {line}"])
+
+
+cli_updates.register(app, _responding)
 
 
 def main() -> None:

@@ -47,11 +47,18 @@
               "role": "label"
             },
             {
-              "actions": [
-                "focus"
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus"
+                  ],
+                  "name": "Cancel",
+                  "role": "button"
+                }
               ],
-              "name": "Cancel",
-              "role": "button"
+              "key": "update-primary",
+              "role": "group"
             }
           ],
           "key": "shot",

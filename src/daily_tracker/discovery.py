@@ -26,6 +26,7 @@ class Marker:
     schema_version: int
     settings: dict
     sha: str  # digest of vault.md's text, the base hash for settings changes
+    upgraded_by: str | None = None  # the device that ran the last migration
 
     @property
     def read_only(self) -> bool:
@@ -60,7 +61,8 @@ def read_marker(root: Path) -> Marker | None:
             raise
         settings = {}  # a newer format: still report it as read-only
     return Marker(vault_id, str(front.get("name") or root.name), version,
-                  settings if isinstance(settings, dict) else {}, text_digest(text))
+                  settings if isinstance(settings, dict) else {}, text_digest(text),
+                  str(front["upgraded_by"]) if front.get("upgraded_by") else None)
 
 
 def text_digest(text: str) -> str:
