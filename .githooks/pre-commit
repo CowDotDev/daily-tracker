@@ -1,0 +1,6 @@
+#!/bin/sh
+# Enabled by: git config core.hooksPath .githooks
+set -eu
+command -v gitleaks >/dev/null || { echo "pre-commit: gitleaks is not installed" >&2; exit 1; }
+gitleaks git --pre-commit --staged --redact --no-banner --log-level warn
+python3 scripts/denylist_scan.py --staged

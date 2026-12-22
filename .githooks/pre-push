@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+command -v gitleaks >/dev/null || { echo "pre-push: gitleaks is not installed" >&2; exit 1; }
+gitleaks git --redact --no-banner --log-level warn
+python3 scripts/denylist_scan.py --pre-push

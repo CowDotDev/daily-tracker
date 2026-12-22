@@ -1,0 +1,9 @@
+# Nothing interrupts you: no check-ins, no holidays.
+calendar:
+  holidays: none
+checkins:
+  enabled: false
+flows:
+  auto_plan: true
+  auto_wrapup: true
+  weekly_rollup: true

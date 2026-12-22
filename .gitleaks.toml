@@ -1,0 +1,4 @@
+title = "daily-tracker"
+
+[extend]
+useDefault = true

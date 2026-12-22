@@ -1,0 +1,12 @@
+# Real data and experiments never belong here (plan: private scratch repo)
+scratch/
+
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+target/
+*.log
+.env
+.env.*

@@ -1,0 +1,13 @@
+# Hourly check-ins on weekdays, 9 to 5. Change anything later with `dt settings`.
+calendar:
+  holidays: US
+checkins:
+  enabled: true
+  days: [mon, tue, wed, thu, fri]
+  start: "09:00"
+  end: "17:00"
+  every_minutes: 60
+flows:
+  auto_plan: true
+  auto_wrapup: true
+  weekly_rollup: true
