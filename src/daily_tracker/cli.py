@@ -19,7 +19,7 @@ import typer
 from typer.core import TyperGroup
 
 from . import device_config, discovery, markdown, settings, vault, yamlio
-from . import cli_llm, cli_updates
+from . import cli_harness, cli_llm, cli_updates
 from .ctx import Ctx, configured_vaults, open_ctx
 from .errors import DtError
 
@@ -1084,6 +1084,7 @@ def schedule_status(as_json: Json = False) -> None:
 
 cli_updates.register(app, _responding)
 cli_llm.register(app, _responding)
+cli_harness.register(app, _responding)
 
 
 def main() -> None:

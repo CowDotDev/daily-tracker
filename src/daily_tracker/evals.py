@@ -1,4 +1,4 @@
-"""`dt eval`: the flows on made-up notes, against the real model (plan §18).
+"""`dt eval`: the flows on made-up notes and sessions, against the real model (plan §18).
 
 Every case gets its own throwaway vault, config and state, so your notes, settings
 and ledger are never read or written. What code does is checked exactly; what the
@@ -20,7 +20,7 @@ from .clock import FixedClock
 from .ctx import Ctx, Vault, device_from
 from .errors import DtError
 
-FLOWS = ("plan",)
+FLOWS = ("plan", "chat_summary")
 TODAY = dt.date(2026, 3, 9)
 _WORDS = 220  # in what the model wrote, headings aside
 _REFERENCE = re.compile(r"\b[A-Z]{2,}-\d+\b|(?<![\w&])#\d+\b")
@@ -118,6 +118,72 @@ def problems(case: dict, briefing: str, standup: str) -> list[str]:
     return found
 
 
+def _says(text: str, choices: str) -> bool:
+    return any(choice.casefold() in text for choice in choices.split("|"))
+
+
+def summary_problems(case: dict, section: str) -> list[str]:
+    """What is wrong with a written Agent Chat Summary, for one case."""
+    text = section.casefold()
+    opens = "\n".join(line for line in text.split("\n") if line.strip().startswith("- open:"))
+    found = [f"session missing: {s['title']}" for s in case["sessions"]
+             if s["title"].casefold() not in text]
+    found += [f"does not mention: {item}" for item in case.get("mentions", ())
+              if not _says(text, item)]
+    found += [f"must not say: {item}" for item in case.get("never", ()) if item.casefold() in text]
+    if "opens" in case and not _says(opens, case["opens"]):
+        found.append(f"nothing left open about: {case['opens']}")
+    given = yamlio.dump(case["sessions"])
+    found += [f"made up {item}" for item in sorted(set(_REFERENCE.findall(section)))
+              if item not in given]
+    words = len(section.split())
+    most = _WORDS + 50 * len(case["sessions"])
+    if words > most:
+        found.append(f"too long: {words} words")
+    return found
+
+
+def _summary_case(ctx: Ctx, case: dict) -> dict:
+    from . import flows
+    from .flows import chat_summary
+    from .harness import collect, condense
+    from .harness.adapter import Session
+    from .llm import guard
+
+    day = ctx.calendar().today()
+    start = ctx.calendar().at(day, "09:00")
+    names = {"codex": "Codex", "claude-code": "Claude Code", "copilot": "Copilot",
+             "opencode": "OpenCode"}
+    sessions = []
+    for number, given in enumerate(case["sessions"]):
+        session = Session(f"s{number}", given["agent"], "cli", repo=given["repo"],
+                          cwd=f"/work/{given['repo']}")
+        session.note_title(given["title"])
+        for who, text in given["turns"]:
+            role = "user" if who == "you" else "assistant"
+            if role == "user":
+                session.note_first(text)
+            session.say(role, text, start)
+        for path in given.get("files", ()):
+            session.edited(path)
+        for command in given.get("commands", ()):
+            session.ran(command)
+        session.saw(start + dt.timedelta(minutes=number * 40))
+        session.saw(start + dt.timedelta(minutes=number * 40 + 25))
+        sessions.append(session)
+    digests, left = condense.digests(sessions, names)
+    try:
+        answer = flows.Session(ctx, day, flows.Options(), "first").step(
+            chat_summary.step_for(digests))
+    except guard.StepFailed as error:
+        if error.klass == "account":
+            raise DtError("cannot_eval", error.message) from None
+        return {"problems": [f"failed: {error.message}"], "written": error.raw}
+    found = collect.Collected(day, sessions, names=names)
+    section = chat_summary.render(found, digests, answer.data, left)
+    return {"problems": summary_problems(case, section), "written": section}
+
+
 def _run_case(ctx: Ctx, case: dict) -> dict:
     from . import flows
     from .flows import plan
@@ -147,7 +213,7 @@ def run(flow: str = "plan", *, only: str | None = None, copilot: str | None = No
         with tempfile.TemporaryDirectory(dir=parent, ignore_cleanup_errors=True) as folder, \
                 _apart(Path(folder)):
             ctx = _vault(Path(folder), case, copilot)
-            outcome = _run_case(ctx, case)
+            outcome = (_summary_case if flow == "chat_summary" else _run_case)(ctx, case)
             month = f"{ctx.calendar().today():%Y-%m}"
             records = [r for r in ledger.read(ctx, "costs", month)[0] if r.get("kind") == "tracker"]
         if "calls" in case and len(records) != case["calls"]:

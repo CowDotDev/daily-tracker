@@ -7,8 +7,10 @@ small desktop app for macOS, Linux and Windows.
 work out when to check in and back it up. The app has a tray menu, quick capture,
 check-ins, settings and updates; it has only run on Linux, its editor does not exist
 yet, and there is no stable release. The morning briefing and standup are written with
-GitHub Copilot, with costs tracked; the wrap-up is not built. See
-[docs/findings.md](docs/findings.md).
+GitHub Copilot, with costs tracked; the wrap-up is not built. It can already read your AI
+agents' session logs (`dt harness detect`, Settings › Agents) for the summary the wrap-up
+will write; only some agents have been tried against real logs. See
+[docs/findings.md](docs/findings.md) and [docs/harness-specs.md](docs/harness-specs.md).
 
 ## Install
 

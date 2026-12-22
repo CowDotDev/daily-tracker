@@ -153,7 +153,7 @@ impl Drop for App {
 }
 
 fn status() -> Value {
-    json!({"api_version": 5, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
+    json!({"api_version": 6, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
            "entries_today": 7, "paused_until": null, "plan_done": false, "wrapup_done": false})
 }
 
@@ -866,6 +866,33 @@ fn testing_copilot_shows_the_answer_and_loads_again() {
     }
     assert_eq!(app.dt.ran("llm test").len(), 1);
     assert!(app.dt.ran("llm status").len() > before);
+}
+
+#[test]
+fn testing_an_agent_shows_what_dt_read() {
+    let dt = settings_dt();
+    dt.reply(
+        "harness detect",
+        json!({"sources": [
+            {"id": "codex", "name": "Codex", "origin": "bundled", "enabled": true, "found": true, "supported": true,
+             "last_activity": "2026-03-09T13:40:00+00:00", "path": null, "problem": null},
+            {"id": "other", "name": "Elsewhere", "origin": "bundled", "enabled": true, "found": true,
+             "supported": false}]}),
+    );
+    dt.reply("harness test", json!({"sessions": [], "problem": null, "usage": null, "left_out": 0}));
+    let mut app = opened(dt);
+    {
+        let s = app.c.shell.settings.borrow();
+        let names: Vec<&str> = s.agents.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["Codex"], "one that cannot run here is not listed");
+    }
+    app.c.shell.settings.borrow_mut().tested_agent =
+        Some(settings::Tested { id: "codex".into(), name: "Codex".into(), reply: None });
+    app.send(Msg::Settings(settings::Event::TestAgent("codex".into())));
+    assert_eq!(app.dt.ran("harness test")[0].0, "harness test codex --day today");
+    let s = app.c.shell.settings.borrow();
+    let reply = s.tested_agent.as_ref().and_then(|t| t.reply.as_ref()).expect("an answer");
+    assert_eq!(reply["sessions"], json!([]));
 }
 
 #[test]

@@ -70,12 +70,14 @@ def _cost_lines(data: dict) -> list[str]:
     span = data["from"] if data["from"] == data["to"] else f"{data['from']} to {data['to']}"
     calls = lambda n: f"{n} call" + ("" if n == 1 else "s")  # noqa: E731
     lines = [f"{span}: {usd(data['usd'])} ({calls(data['calls'])})"]
-    for title, groups in (("by category", data["by_category"]), ("by device", data["by_device"]),
-                          ("agents", data["agents"])):
+    for title, groups in (("by category", data["by_category"]), ("by device", data["by_device"])):
         if groups:
             lines.append(title)
             lines += [f"  {group.get('name', key):16} {calls(group['calls']):9} {usd(group['usd'])}"
                       for key, group in groups.items()]
+    if data["agents"]:
+        lines.append("your agents (list prices, not part of the total)")
+        lines += [_agent_line(key, group) for key, group in data["agents"].items()]
     if data["extra"]:
         lines.append("of which")
         lines += [f"  {x['attempt']}: {calls(x['calls'])} · {x['model']} · {usd(x['usd'])}"
@@ -85,6 +87,25 @@ def _cost_lines(data: dict) -> list[str]:
     if data["unreadable"]:
         lines.append(f"warning: {data['unreadable']} unreadable ledger line(s)")
     return lines
+
+
+def short_count(value: int) -> str:
+    if value < 1000:
+        return str(value)
+    return f"{value / 1000:.1f}k" if value < 1_000_000 else f"{value / 1_000_000:.1f}M"
+
+
+def _agent_line(name: str, total: dict) -> str:
+    tokens = sum(total[key] for key in
+                 ("input_tokens", "cached_tokens", "cache_write_tokens", "output_tokens"))
+    sessions = total["sessions"]
+    said = f"  {name:16} {sessions} session{'s' * (sessions != 1)}"
+    if not tokens:
+        return f"{said}, usage not recorded"
+    said += f", {short_count(tokens)} tokens, {usd(total['usd'])}"
+    if total["unpriced_tokens"]:
+        said += f" ({short_count(total['unpriced_tokens'])} tokens with no known price)"
+    return said
 
 
 def _estimates(issue, values) -> dict:
@@ -205,7 +226,7 @@ def register(app: typer.Typer, responding) -> None:
 
     @app.command("eval")
     def evaluate(
-        flow: Annotated[str, typer.Argument(help="plan.")] = "plan",
+        flow: Annotated[str, typer.Argument(help="plan or chat_summary.")] = "plan",
         case: Annotated[Optional[str], typer.Option("--case", help="Only this one.")] = None,
         as_json: Json = False,
     ) -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 import unittest
 from unittest import mock
@@ -345,6 +346,20 @@ class Eval(Sandbox):
         self.fake.answer({"exit": 1, "stderr": SIGNED_OUT})
         with self.assertRaisesRegex(DtError, "signed out"):
             self.run_case("a normal day")
+
+    def test_a_summary_is_checked_the_same_way(self):
+        good = json.dumps({"sessions": [{"id": "S1", "goal": "Explain proration",
+                                         "outcome": "It splits the month by day", "open": ""}],
+                           "themes": []})
+        bad = good.replace("It splits the month by day", "Fixed DEMO-7 and deployed")
+        self.fake.answer(good, bad)
+        args = dict(only="a question and nothing done", copilot=str(self.fake.path),
+                    parent=self.root)
+        self.assertEqual(evals.run("chat_summary", **args)["passed"], 1)
+        [case] = evals.run("chat_summary", **args)["cases"]
+        self.assertEqual(case["problems"],
+                         ["must not say: deployed", "must not say: fixed", "made up DEMO-7"])
+        self.assertIn("### OpenCode", case["written"])
 
     def test_every_case_runs(self):
         data = evals.run(copilot=str(self.fake.path), parent=self.root)

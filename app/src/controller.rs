@@ -84,6 +84,8 @@ pub enum Done {
     BackedUp(Result<Value, DtError>),
     /// `dt llm test`.
     Tested(Result<Value, DtError>),
+    /// `dt harness test` for this agent.
+    AgentTested(String, Result<Value, DtError>),
     /// `dt update status`, and how many updates had been started when asked.
     UpdateStatus(u64, Result<Value, DtError>),
     UpdateChecked(Result<Value, DtError>),
@@ -112,6 +114,7 @@ pub struct Loaded {
     pub status: Result<Value, DtError>,
     pub conflicts: Result<Value, DtError>,
     pub llm: Result<Value, DtError>,
+    pub agents: Result<Value, DtError>,
 }
 
 /// An answer that was not saved, or not all of it.
@@ -314,6 +317,7 @@ fn read_settings(dt: &dyn Dt, schema: Option<Value>) -> Loaded {
         let status = ask(&["status"]);
         let conflicts = ask(&["conflicts"]);
         let llm = ask(&["llm", "status"]);
+        let agents = ask(&["harness", "detect"]);
         Loaded {
             schema,
             get: joined(get),
@@ -321,6 +325,7 @@ fn read_settings(dt: &dyn Dt, schema: Option<Value>) -> Loaded {
             status: joined(status),
             conflicts: joined(conflicts),
             llm: joined(llm),
+            agents: joined(agents),
         }
     })
 }
@@ -1134,6 +1139,8 @@ impl<S: Shell> Controller<S> {
             s.show_setup = false;
             s.stale = false;
             s.tested = Value::Null;
+            s.tested_agent = None;
+            s.path_for = None;
         }));
         self.panel.refused.clear();
         self.panel.stale = false;
@@ -1173,6 +1180,7 @@ impl<S: Shell> Controller<S> {
             status: loaded.status.unwrap_or_default(),
             conflicts,
             llm: loaded.llm.unwrap_or_else(|error| serde_json::json!({"error": {"message": told(&error)}})),
+            agents: loaded.agents.unwrap_or_else(|error| serde_json::json!({"error": {"message": told(&error)}})),
         };
         self.panel.schema = Some(schema);
         self.panel.base_hash.clone_from(&data.base_hash);
@@ -1235,6 +1243,10 @@ impl<S: Shell> Controller<S> {
                 }));
                 self.background(|dt| Done::Tested(dt.call(&["llm", "test"], None)));
             }
+            settings::Event::TestAgent(id) => self.background(move |dt| {
+                let reply = dt.call(&["harness", "test", &id, "--day", "today"], None);
+                Done::AgentTested(id, reply)
+            }),
         }
     }
 
@@ -1302,6 +1314,16 @@ impl<S: Shell> Controller<S> {
         self.load_settings();
     }
 
+    fn agent_tested(&mut self, id: String, result: Result<Value, DtError>) {
+        let reply = result.unwrap_or_else(|error| serde_json::json!({"error": {"message": told(&error)}}));
+        self.shell.settings(Box::new(move |s| {
+            // Another may have been asked for since.
+            if let Some(test) = s.tested_agent.as_mut().filter(|test| test.id == id) {
+                test.reply = Some(reply);
+            }
+        }));
+    }
+
     fn backed_up(&mut self, result: Result<Value, DtError>) {
         let failed = result.err().map(|e| told(&e));
         self.shell.settings(Box::new(move |s| {
@@ -1340,6 +1362,7 @@ impl<S: Shell> Controller<S> {
             Done::Changed(change, result) => self.changed(change, result),
             Done::BackedUp(result) => self.backed_up(result),
             Done::Tested(result) => self.tested(result),
+            Done::AgentTested(id, result) => self.agent_tested(id, result),
             Done::UpdateStatus(asked, result) => self.update_status(asked, result),
             Done::UpdateChecked(result) => self.update_checked(result),
             Done::UpdateStarted(trigger, result) => self.update_started(trigger, result),

@@ -545,6 +545,79 @@ fn every_button_of_the_update_window_is_reached_with_tab() {
     assert!(found.contains(&update::Event::Skip) && found.contains(&update::Event::Tomorrow), "{found:?}");
 }
 
+/// The Agents tab, with one agent that is there and one that is not.
+fn agents_tab() -> (Runtime<Settings>, Receiver<Msg>) {
+    let (mut rt, rx) = settings_on(5);
+    rt.update(|s, _| {
+        let mut data = s.data.clone().expect("loaded");
+        data.status = json!({"date": "2026-03-09"});
+        data.agents = json!({"sources": [
+            {"id": "codex", "name": "Codex", "enabled": true, "found": true,
+             "last_activity": "2026-03-09T13:40:00+00:00"},
+            {"id": "gemini-cli", "name": "Gemini CLI", "enabled": true, "found": false}]});
+        s.load(data);
+    });
+    draw(&mut rt);
+    (rt, rx)
+}
+
+fn device(key: &str, value: Option<Value>) -> settings::Event {
+    settings::Event::Change(Change { scope: Scope::Device, key: key.into(), value })
+}
+
+#[test]
+fn an_agent_is_switched_and_tested_from_the_keyboard() {
+    let (mut rt, rx) = agents_tab();
+    // From the sidebar: Codex's switch, then its Test.
+    press(&mut rt, Key::Tab, Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [device("harness.adapters.codex.enabled", Some(json!(false)))]);
+    press(&mut rt, Key::Tab, Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [settings::Event::TestAgent("codex".into())]);
+    assert_eq!(rt.state.tested_agent.as_ref().map(|t| t.name.as_str()), Some("Codex"));
+}
+
+#[test]
+fn a_path_is_typed_for_an_agent_that_was_not_found() {
+    let (mut rt, rx) = agents_tab();
+    focus(&mut rt, "settings-agent-path-gemini-cli");
+    press(&mut rt, Key::Enter, Mods::default());
+    type_text(&mut rt, "~/elsewhere/.gemini");
+    press(&mut rt, Key::Enter, Mods::default());
+    let key = "harness.adapters.gemini-cli.path";
+    assert_eq!(asked(&rx), [device(key, Some(json!("~/elsewhere/.gemini")))]);
+    // Saved empty, it goes back to the usual place.
+    focus(&mut rt, "settings-agent-path-gemini-cli");
+    press(&mut rt, Key::Enter, Mods::default());
+    for _ in 0..30 {
+        press(&mut rt, Key::Backspace, Mods::default());
+    }
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [device(key, None)]);
+}
+
+#[test]
+fn escape_leaves_the_path_field_without_saving() {
+    let (mut rt, rx) = agents_tab();
+    focus(&mut rt, "settings-agent-path-gemini-cli");
+    press(&mut rt, Key::Enter, Mods::default());
+    type_text(&mut rt, "/tmp/x");
+    press(&mut rt, Key::Escape, Mods::default());
+    assert_eq!((rt.state.adding.clone(), rt.state.path_for.clone()), (None, None));
+    assert_eq!(asked(&rx), []);
+}
+
+#[test]
+fn a_folder_is_excluded_from_the_keyboard() {
+    let (mut rt, rx) = agents_tab();
+    focus(&mut rt, "settings-add-harness.exclude_paths");
+    press(&mut rt, Key::Enter, Mods::default());
+    type_text(&mut rt, "~/code/private");
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [vault("harness.exclude_paths", json!(["~/code/private"]))]);
+}
+
 /// The AI tab of a signed-in device.
 fn ai_tab(vault: Value) -> (Runtime<Settings>, Receiver<Msg>) {
     let (mut rt, rx) = settings_on(4);

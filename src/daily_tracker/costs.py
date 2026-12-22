@@ -98,6 +98,23 @@ def _add(groups: dict, key: str, line: dict) -> None:
         group[name] += value if isinstance(value, int) else 0
 
 
+def _add_agent(agents: dict, line: dict) -> None:
+    """Agent usage, by agent and by device. A cost that is unknown is counted as such."""
+    empty = {"sessions": 0, "usd": 0.0, "unpriced_tokens": 0, **dict.fromkeys(_TOKENS, 0)}
+    agent = agents.setdefault(str(line.get("adapter", "unknown")),
+                              {**empty, "by_device": {}})
+    device = agent["by_device"].setdefault(str(line.get("device", "unknown")), dict(empty))
+    tokens = {name: line[name] if isinstance(line.get(name), int) else 0 for name in _TOKENS}
+    for total in (agent, device):
+        sessions = line.get("sessions")
+        total["sessions"] += sessions if isinstance(sessions, int) else 0
+        total["usd"] += _usd(line)
+        if line.get("est_usd") is None:
+            total["unpriced_tokens"] += sum(tokens.values())
+        for name, value in tokens.items():
+            total[name] += value
+
+
 def report(ctx: Ctx, first: dt.date, last: dt.date, device: str = "all") -> dict:
     """dt's own cost by category and device; the agents' usage apart from it."""
     found, unreadable = lines(ctx, first, last)
@@ -112,7 +129,7 @@ def report(ctx: Ctx, first: dt.date, last: dt.date, device: str = "all") -> dict
     for line in found:
         kind = line.get("kind", "tracker")
         if kind == "harness":
-            _add(agents, str(line.get("adapter", "unknown")), line)
+            _add_agent(agents, line)
             continue
         if kind != "tracker":
             continue
@@ -124,6 +141,9 @@ def report(ctx: Ctx, first: dt.date, last: dt.date, device: str = "all") -> dict
         if line.get("attempt") in EXTRA_ATTEMPTS:
             _add(extra, f"{line['attempt']} {line.get('model', '')}", line)
     names = {d["device_id"]: d.get("name") for d in discovery.list_devices(ctx.vault.root)}
+    for agent in agents.values():
+        agent["by_device"] = {key: {"name": names.get(key) or key, **value}
+                              for key, value in agent["by_device"].items()}
     return {
         "from": first.isoformat(), "to": last.isoformat(), "device": device, **total,
         "unpriced": unpriced, "unreadable": unreadable,

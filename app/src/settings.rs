@@ -5,6 +5,10 @@
 //! still shown, on the tab its `x-group` names. Nothing is checked here: `dt` accepts or
 //! refuses each change.
 
+mod agents;
+
+pub use agents::{Agent, Tested};
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
@@ -140,6 +144,8 @@ pub enum Event {
     Reload,
     /// Ask Copilot for one tiny answer.
     TestCopilot,
+    /// What one agent's logs give for today.
+    TestAgent(String),
     /// Hide the window.
     Close,
     /// The window was closed by its frame.
@@ -164,6 +170,8 @@ pub struct Data {
     pub conflicts: Vec<String>,
     /// `dt llm status`, or why it could not be had.
     pub llm: Value,
+    /// `dt harness detect`, or why it could not be had.
+    pub agents: Value,
 }
 
 /// Parts that are not built. Only the design renders fill this in.
@@ -215,6 +223,12 @@ pub struct Settings {
     pub testing: bool,
     /// What the last test said: `passed`, `seconds`, `usd`.
     pub tested: Value,
+    /// The agent sources, as last heard.
+    pub agents: Vec<Agent>,
+    /// The last agent tested.
+    pub tested_agent: Option<Tested>,
+    /// Whose path is being typed.
+    pub path_for: Option<String>,
     /// `dt update status`.
     pub update: Value,
     /// A check is with `dt`.
@@ -254,6 +268,9 @@ impl Default for Settings {
             backing_up: false,
             testing: false,
             tested: Value::Null,
+            agents: Vec::new(),
+            tested_agent: None,
+            path_for: None,
             update: Value::Null,
             checking: false,
             updating: false,
@@ -407,6 +424,7 @@ impl Settings {
         let typed = focused.as_ref().is_some_and(|(scope, key)| self.typed(*scope, key));
         let held = focused.as_ref().map(|(_, key)| key);
         self.edits.retain(|key, _| Some(key) == held || key.starts_with("add:"));
+        self.agents = agents::parse(&data.agents);
         self.data = Some(data);
         // A field that is only focused shows the new value.
         if let Some((scope, key)) = focused.filter(|(_, key)| !typed && !key.starts_with("add:")) {
@@ -513,7 +531,11 @@ impl Settings {
                 let adding = self.adding.take().unwrap_or_default();
                 self.edits.remove(&format!("add:{adding}"));
                 // Back on the button that opened the field.
-                tx.focus(add_button_key(&adding), true);
+                let back = match self.path_for.take() {
+                    Some(id) if adding == agents::PATH_FIELD => agents::path_button_key(&id),
+                    _ => add_button_key(&adding),
+                };
+                tx.focus(back, true);
             }
             Some((_, key)) => {
                 if let Some(edit) = self.edits.get_mut(&key) {
@@ -1274,10 +1296,6 @@ fn money(usd: f64) -> String {
     }
 }
 
-fn not_configured(ui: &Ui, title: &str, why: &str) -> Vec<El> {
-    vec![heading(ui, title, false), ui.pending("Not configured"), ui.muted(why)]
-}
-
 fn tags(ui: &mut Ui, s: &Settings) -> Vec<El> {
     use Scope::Vault;
     let key = "tags.vocabulary";
@@ -1532,7 +1550,7 @@ pub fn rows(ui: &mut Ui, s: &Settings) -> Vec<El> {
         CALENDAR => calendar(ui, s),
         FLOWS => flows(ui, s),
         AI => ai(ui, s),
-        AGENTS => not_configured(ui, "Agents found on this device", "Agent summaries are not built yet."),
+        AGENTS => agents::rows(ui, s),
         TAGS => tags(ui, s),
         BACKUP => backup(ui, s),
         UPDATES => updates(ui, s),

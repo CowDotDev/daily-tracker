@@ -82,6 +82,21 @@ AI, Agents and checkout mode (SET-05 to 08, 12) are still drawn by the gallery a
 | S13 | Enter presses buttons and opens lists, as Space does. In quick capture Enter saves. | A window with nothing to save. |
 | S14 | The window asks a tiling desktop to float it, and its rows narrow if it is tiled. | Not said. |
 
+## 2026-12-22 · Phase 8: where Settings › Agents differs from SET-08 (not yet approved)
+
+The app now draws the tab itself. SET-08 in `screens/` is still the gallery's mock, so the
+render check does not compare the two: the gallery draws with its own state type, which the
+table cannot be built from. Rendered by hand with SET-08's sample, the tab matched it apart
+from G1.
+
+| # | In the app | Why |
+|---|---|---|
+| G1 | **Exclude** has an **Add** button under its list, and says "none" when it is empty. **Include** lists its folders the same way once it has some. | SET-08 draws no way to add an excluded folder. |
+| G2 | **Set path** opens a field under the table ("Path for Gemini CLI"). Enter saves, Esc leaves, and saving it empty goes back to the usual place. A found agent's override can only be changed with `dt`. | The field is not drawn. |
+| G3 | A format check that fails shows its warning in the **Path** column. | The wireframe says "in the row". |
+| G4 | **Test** shows "Testing …" while `dt` reads, how many sessions were left out as private or filtered, and, in place of the list, why the logs cannot be read. | Not drawn. |
+| G5 | S3 and S12 no longer apply to Agents and `harness.*`. | They have controls now. |
+
 ## 2026-12-21 · Capture panel: keys and motion (tried on the desktop, approved)
 
 Behaviour the screens cannot show, settled while the owner used the panel.

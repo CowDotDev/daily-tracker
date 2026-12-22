@@ -60,3 +60,44 @@ Read on Linux, 2026-12-21. `~` is the user's home folder.
 | `session.shutdown` | `accountingSnapshot`: totals per model |
 
 Tool-call events were not seen (the sample sessions had tools off).
+
+## What the adapters assume beyond the above
+
+Not seen in a real log, so each may need a fix once one is read:
+
+- Codex: titles come from `~/.codex/session_index.jsonl` (`id`, `thread_name`); the
+  `originator` of the desktop app and the IDE extension contain `desktop` / `app` and
+  `vscode` / `jetbrains` / `xcode` / `cursor` / `_ide`.
+- Claude Code: `entrypoint` `claude-desktop` is the desktop Code tab (seen) and
+  `claude-vscode` and the like are IDE extensions (not seen). Desktop titles come from
+  the Claude app's `claude-code-sessions/**/*.json` (`cliSessionId`, `title`).
+- Copilot: each `session.usage_record` is one request's usage, not a running total; the
+  `client_name` of the desktop app contains `app` or `desktop`.
+
+## Gemini CLI (from the source of `google-gemini/gemini-cli`, 2026-12-22; no log seen)
+
+`~/.gemini/tmp/<project>/chats/session-<time>-<id>.jsonl`, or `.json` from older
+versions; subagents in `chats/<parent id>/<id>.jsonl`. `GEMINI_CLI_HOME` moves the home
+folder that `.gemini` is in.
+
+- First line: `sessionId`, `projectHash`, `startTime`, `lastUpdated`, `kind`, `summary`.
+- Messages: `id`, `timestamp`, `type` (`user`, `gemini`, `info`, …), `content`,
+  `displayContent`, `model`, `tokens` (`input` including `cached`, `output`, `thoughts`,
+  `tool`), `toolCalls[].name` / `.args`. A message is written again when it changes.
+- Updates: `$set` (`summary`), `$patch` (`updates`, `removeIds`), `$rewindTo`.
+- The working folder: `.project_root` in the project folder, or `projects.json`
+  (`projects`: path to folder name); `projectHash` is the SHA-256 of the path.
+- The first messages can be injected context (`<session_context>`,
+  `<environment_context>`), which is skipped.
+
+## Antigravity (from third-party descriptions, 2026-12-22; no file seen)
+
+`~/.gemini/antigravity` (desktop), `antigravity-ide` and `antigravity-cli`:
+
+- `history.jsonl`: `display` (what you asked), `timestamp`, `workspace`,
+  `conversationId` (may be missing on the first line of a conversation).
+- `annotations/<conversation>.pbtxt`: `title: "…"`.
+- `brain/<conversation>/*.md`: `task.md`, `implementation_plan.md`, `walkthrough.md`,
+  each rewritten as work goes on, so it has one time for all of it.
+- `conversations/*.pb` / `*.db`: not decoded. No token usage is kept locally.
+

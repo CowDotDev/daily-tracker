@@ -1,0 +1,30 @@
+# A made-up agent, to show what a spec can say (docs/harness-specs.md).
+id: example-agent
+name: Example Agent
+format: jsonl
+files: "*.jsonl"
+surface: cli
+paths:
+  linux: ["~/.example-agent/logs"]
+  darwin: ["~/Library/Application Support/example-agent/logs"]
+  win32: ["~/AppData/Roaming/example-agent/logs"]
+session: {id: sid, title: title, cwd: cwd, parent: parent}
+time: ts
+role: {field: role, user: [human], assistant: [bot]}
+text: content
+tool:
+  field: type
+  is: [tool_call]
+  name: tool.name
+  path: tool.args.path
+  command: tool.args.command
+  edit: [write]
+  shell: [sh]
+usage:
+  id: usage.id
+  model: usage.model
+  input: usage.input_tokens
+  cached: usage.cache_read
+  cache_write: usage.cache_write
+  output: usage.output_tokens
+  input_includes_cached: true

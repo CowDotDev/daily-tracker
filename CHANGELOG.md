@@ -93,3 +93,20 @@
 - The app and `dt` now speak `api_version` 5, so update both together.
 - Setting **Close prompt after** to 0 now keeps a check-in card open; it closed after 5
   seconds.
+- Agent sources, which the wrap-up's **Agent Chat Summary** will be written from (the
+  wrap-up itself is not built yet):
+  - `dt` reads the session logs of Claude Code, Codex, GitHub Copilot, OpenCode, Gemini
+    CLI and Antigravity, read-only. Gemini CLI, Antigravity and most desktop apps and IDE
+    extensions have not been tried against real logs.
+  - Sessions marked `#private` or `nolog`, `dt`'s own model calls and the folders you
+    exclude are left out. Subagents count as part of their session.
+  - `dt harness list|detect|test|add-spec`. Another agent that logs JSON can be described
+    in a YAML file, or read by a plugin ([docs/harness-specs.md](docs/harness-specs.md)).
+  - `dt cost` shows what your agents used, at list prices, apart from what `dt` spent.
+  - `dt doctor` warns when an agent's logs can no longer be read.
+  - `dt eval chat_summary` checks the summary's prompt on made-up sessions, with real
+    calls.
+  - Settings has an **Agents** tab: which agents are read, where, and the folders.
+  - [`integrations/`](integrations/README.md): optional files that let an agent add notes
+    when you ask it to.
+- The app and `dt` now speak `api_version` 6, so update both together.

@@ -84,6 +84,22 @@ def _check_copilot(ctx: Ctx, add) -> None:
         f"{len(open_issues)} need attention (dt issues)" if open_issues else "none")
 
 
+def _check_agents(ctx: Ctx, add) -> None:
+    """Whether the logs of each agent that is on can still be read."""
+    from .harness import report
+
+    readable, broken = [], []
+    for source in report.detect(ctx):
+        if not source["enabled"]:
+            continue
+        if source["problem"]:
+            broken.append(f"{source['name']}: {source['problem']} (dt harness test {source['id']})")
+        elif source["found"]:
+            readable.append(source["id"])
+    add("agents", "warn" if broken else "ok",
+        "; ".join(broken) or ", ".join(readable) or "no agent sessions found")
+
+
 def _check_schedule(add) -> None:
     try:
         found = scheduler.status()
@@ -229,6 +245,7 @@ def _check_vault(ctx: Ctx, add) -> None:
     _check_backup(ctx, values["backup.mode"], add)
     _check_schedule(add)
     _check_copilot(ctx, add)
+    _check_agents(ctx, add)
 
     try:
         app = json.loads((root / ".obsidian/app.json").read_text(encoding="utf-8-sig"))

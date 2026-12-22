@@ -104,6 +104,8 @@ jobs:
       contents: read
     env:
       DT_REQUIRE_DEPS: "1" # fail, do not skip, if a dependency is missing
+      # One job reads a 1 GB agent log, to prove memory stays bounded (tests/test_harness.py).
+      DT_BIG_TESTS: ${{ matrix.os == 'ubuntu-latest' && matrix.python == '3.14' && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

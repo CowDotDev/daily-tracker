@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::controller::Msg;
 
-pub const API_VERSION: u64 = 5;
+pub const API_VERSION: u64 = 6;
 /// What `--version` and `hello` say this app is.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const MAX_LINE: u64 = 64 * 1024;
@@ -150,13 +150,13 @@ mod tests {
     #[test]
     fn requests_are_checked_before_anything_happens() {
         let health = Health::default();
-        let (answer, msg) = handle(r#"{"cmd": "open_capture", "api_version": 5, "kind": "todo"}"#, &health);
+        let (answer, msg) = handle(r#"{"cmd": "open_capture", "api_version": 6, "kind": "todo"}"#, &health);
         assert_eq!(answer["ok"], true);
         assert!(matches!(msg, Some(Msg::OpenCapture(Some(kind))) if kind == "todo"));
         for (line, error) in [
             (r#"{"cmd": "open_capture", "api_version": 4}"#, "api_version"),
-            (r#"{"cmd": "format_disk", "api_version": 5}"#, "unknown_cmd"),
-            (r#"{"cmd": "open_editor", "api_version": 5}"#, "unsupported"),
+            (r#"{"cmd": "format_disk", "api_version": 6}"#, "unknown_cmd"),
+            (r#"{"cmd": "open_editor", "api_version": 6}"#, "unsupported"),
             ("not json", "bad_message"),
         ] {
             let (answer, msg) = handle(line, &health);
