@@ -189,6 +189,11 @@ struct Prompt {
     saved: bool,
 }
 
+/// How long a card waits for an answer: 0 keeps it open, anything else is at least 5 s.
+fn card_seconds(asked: u64) -> u32 {
+    if asked == 0 { 0 } else { asked.clamp(5, 3600) as u32 }
+}
+
 /// The settings the app itself acts on.
 struct Prefs {
     dark: Option<bool>,
@@ -539,7 +544,7 @@ impl<S: Shell> Controller<S> {
 
     fn second(&mut self) {
         let Some(prompt) = &mut self.prompt else { return };
-        if prompt.typing || prompt.hover || prompt.saving || prompt.saved {
+        if prompt.total == 0 || prompt.typing || prompt.hover || prompt.saving || prompt.saved {
             return;
         }
         prompt.seconds = prompt.seconds.saturating_sub(1);
@@ -778,7 +783,7 @@ impl<S: Shell> Controller<S> {
         let Some(found) = due["due"].as_array().and_then(|d| d.first()) else { return };
         let text = |name: &str| found[name].as_str().unwrap_or_default().to_owned();
         let question = Question::from_kind(&text("kind"));
-        let seconds = found["auto_dismiss_seconds"].as_u64().unwrap_or(120).clamp(5, 3600) as u32;
+        let seconds = card_seconds(found["auto_dismiss_seconds"].as_u64().unwrap_or(120));
         let (date, slot) = (text("date"), text("slot"));
         // The plan card asked for from the menu is the scheduled one too.
         if let Some(open) = &mut self.prompt
@@ -970,7 +975,7 @@ impl<S: Shell> Controller<S> {
         // A card that is being answered stays; the briefing is written all the same.
         if !self.prompt.as_ref().is_some_and(|p| p.typing || p.saving) {
             if !self.open_plan_card(&date) {
-                let seconds = self.prefs.auto_dismiss.clamp(5, 3600) as u32;
+                let seconds = card_seconds(self.prefs.auto_dismiss);
                 self.show_prompt(Question::Plan, date.clone(), String::new(), seconds);
             }
             self.shell.focus_check_in();

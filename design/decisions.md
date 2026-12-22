@@ -2,9 +2,9 @@
 
 Newest first. "Proposed" means drawn but not yet approved.
 
-## 2026-12-22 · Phase 7: the morning card and what it does (proposed)
+## 2026-12-22 · Phase 7: the morning card and what it does (approved)
 
-CHK-06 is now drawn by the app's own card, with the plan field live rather than read-only,
+The owner approved M1 to M9 on 2026-12-22. CHK-06 is now drawn by the app's own card, with the plan field live rather than read-only,
 so its accessibility golden was re-blessed, as was TRAY-05's (**Plan my day** now does
 something). The renders are unchanged. These are not drawn, or not said by the wireframes:
 
@@ -21,6 +21,10 @@ something). The renders are unchanged. These are not drawn, or not said by the w
 | M9 | A `#followup` or `#remind` line is listed for 14 days, until it is ticked or struck through. With nothing at all to summarise, no call is made. | The plan does not say how one is resolved. |
 
 This builds A2 below, and S4 is now true of wrap-ups only.
+
+Added the same day at the owner's request: with **Close prompt after** at 0 the card now stays
+until it is answered or skipped (it used to close after 5 s). It has no countdown ring, and
+no "paused" or "Closes in" words. That look is not drawn.
 
 ## 2026-12-22 · Phase 6: what the AI tab does beyond the screens (proposed)
 

@@ -334,6 +334,32 @@ fn an_answered_check_in_is_saved_and_recorded() {
 }
 
 #[test]
+fn a_card_set_to_0_seconds_stays_until_it_is_skipped() {
+    let dt = mock_dt();
+    let mut found = due("checkin");
+    found["due"][0]["auto_dismiss_seconds"] = json!(0);
+    dt.reply("due", found);
+    let mut app = App::new(dt);
+    app.wait(4000.0);
+    assert!(app.card_shown());
+    assert_eq!(app.acks(), ["shown"]);
+    app.send(Msg::CheckIn(daily_tracker_app::checkin::Event::Skip(String::new())));
+    assert!(!app.card_shown());
+    assert_eq!(app.acks(), ["shown", "ignored"]);
+}
+
+#[test]
+fn a_card_from_the_menu_stays_too_when_set_to_0() {
+    let dt = mock_dt();
+    dt.reply("settings get", json!({"values": {"checkins.auto_dismiss_seconds": 0}}));
+    dt.reply("plan --headless", written("ran"));
+    let mut app = App::new(dt);
+    app.send(Msg::Tray("plan".into()));
+    app.wait(4000.0);
+    assert!(app.card_shown());
+}
+
+#[test]
 fn an_unanswered_check_in_times_out() {
     let mut app = prompted("checkin");
     app.wait(60.0);

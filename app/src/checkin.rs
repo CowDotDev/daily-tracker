@@ -72,7 +72,7 @@ pub struct CheckIn {
     /// `Mon 9 Mar`
     pub day: String,
     pub text: TextEdit,
-    /// Seconds left, of `total`.
+    /// Seconds left, of `total`. A `total` of 0 keeps the card open.
     pub seconds: u32,
     pub total: u32,
     /// Typing has stopped the countdown.
@@ -161,6 +161,9 @@ impl CheckIn {
 
 /// The auto-dismiss countdown: a ring with the seconds beside it.
 fn countdown(ui: &Ui, s: &CheckIn) -> El {
+    if s.total == 0 {
+        return row();
+    }
     let k = &ui.k;
     let color = if s.seconds < 10 { k.c.warning.icon } else { k.c.bg_accent };
     row()
@@ -213,7 +216,7 @@ fn footer(ui: &Ui, s: &CheckIn) -> El {
         return ui.split(ui.busy(busy.clone()), buttons(ui, "Save"));
     } else if s.typing {
         format!("{} save · Esc skip", ui.keys("Enter"))
-    } else if s.seconds < 10 {
+    } else if s.total > 0 && s.seconds < 10 {
         format!("Closes in {} s", s.seconds)
     } else {
         format!("{} to type", s.hotkey)
@@ -260,7 +263,7 @@ pub fn card(ui: &mut Ui, s: &CheckIn) -> El {
         Question::Plan => format!("Plan · {}", s.day),
         Question::Wrapup => format!("Wrap-up · {}", s.day),
     };
-    let right = if s.typing {
+    let right = if s.typing && s.total > 0 {
         ui.caption("paused")
     } else if s.question == Question::Wrapup && s.can_wrap {
         let more = ui.button("⋯", Press::Ghost).label("More options");

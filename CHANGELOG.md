@@ -91,3 +91,5 @@
   - `dt eval plan` runs the prompt over synthetic cases and checks the results. It makes
     real, small calls.
 - The app and `dt` now speak `api_version` 5, so update both together.
+- Setting **Close prompt after** to 0 now keeps a check-in card open; it closed after 5
+  seconds.

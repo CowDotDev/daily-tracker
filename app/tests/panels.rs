@@ -118,6 +118,20 @@ fn answering_the_card_from_the_keyboard() {
 }
 
 #[test]
+fn a_card_that_stays_open_shows_no_countdown() {
+    // Few seconds left is when an ordinary card says the most about them.
+    let shown = |total| {
+        let state = CheckIn { seconds: total, total, ..CheckIn::default() };
+        let rt = runtime(state, card_view, checkin::ENTRY);
+        rune::rune_json::to_string_pretty(&rt.accessibility_json()).expect("a JSON tree")
+    };
+    let timed = shown(9);
+    assert!(timed.contains("Closes in 9 s") && timed.contains("9 seconds left"), "{timed}");
+    let open = shown(0);
+    assert!(!open.contains("Closes in") && !open.contains("seconds left"), "{open}");
+}
+
+#[test]
 fn a_title_prefix_keeps_the_keys_too() {
     let (tx, rx) = mpsc::channel();
     let mut rt = runtime(Capture::connected(tx), capture_view, capture::ENTRY);
