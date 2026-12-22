@@ -33,7 +33,8 @@ artifacts = ["src/daily_tracker/_release.json"]
 "defaults" = "daily_tracker/_data/defaults"
 "presets" = "daily_tracker/_data/presets"
 "prompts" = "daily_tracker/_data/prompts"
+"evals" = "daily_tracker/_data/evals"
 "pricing.yaml" = "daily_tracker/_data/pricing.yaml"
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "defaults", "presets", "prompts", "pricing.yaml", "tests", "scripts", "README.md", "LICENSE"]
+include = ["src", "defaults", "presets", "prompts", "evals", "pricing.yaml", "tests", "scripts", "README.md", "LICENSE"]

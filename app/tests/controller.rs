@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use daily_tracker_app::capture::{Capture, Phase};
-use daily_tracker_app::checkin::{CheckIn, Question};
+use daily_tracker_app::checkin::{Briefing, CheckIn, Question};
 use daily_tracker_app::controller::{Controller, Job, Msg, Shell};
 use daily_tracker_app::draft::Drafts;
 use daily_tracker_app::dt::{Dt, DtError, Value};
@@ -28,8 +28,6 @@ struct MockDt {
     calls: Mutex<Vec<Call>>,
     /// `(command prefix, reply)`; the latest match wins.
     replies: Mutex<Vec<(String, Result<Value, DtError>)>>,
-    /// Input that fails whatever the command.
-    bad_input: Mutex<Option<(String, DtError)>>,
 }
 
 impl MockDt {
@@ -39,10 +37,6 @@ impl MockDt {
 
     fn fail(&self, command: &str, code: &str, message: &str) {
         self.replies.lock().unwrap().push((command.into(), Err(DtError::new(code, message))));
-    }
-
-    fn fail_stdin(&self, input: &str, code: &str, message: &str) {
-        *self.bad_input.lock().unwrap() = Some((input.into(), DtError::new(code, message)));
     }
 
     /// The commands run so far that start with `prefix`, clearing nothing.
@@ -55,10 +49,6 @@ impl Dt for MockDt {
     fn call(&self, args: &[&str], stdin: Option<&str>) -> Result<Value, DtError> {
         let command = args.join(" ");
         self.calls.lock().unwrap().push((command.clone(), stdin.map(str::to_owned)));
-        let bad = self.bad_input.lock().unwrap().clone();
-        if let Some((_, error)) = bad.filter(|(input, _)| stdin == Some(input.as_str())) {
-            return Err(error);
-        }
         let replies = self.replies.lock().unwrap();
         let found = replies.iter().rev().find(|(prefix, _)| command.starts_with(prefix.as_str()));
         found.map_or_else(|| Ok(json!({})), |(_, reply)| reply.clone())
@@ -163,7 +153,7 @@ impl Drop for App {
 }
 
 fn status() -> Value {
-    json!({"api_version": 4, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
+    json!({"api_version": 5, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
            "entries_today": 7, "paused_until": null, "plan_done": false, "wrapup_done": false})
 }
 
@@ -180,6 +170,7 @@ fn mock_dt() -> Arc<MockDt> {
     dt.reply("due", json!({"due": []}));
     dt.reply("log", json!({"kind": "log", "section": "Log", "time": "14:05"}));
     dt.reply("todo --stdin", json!({"kind": "todo", "section": "Todos", "time": "14:05"}));
+    dt.reply("plan --answer", json!({"kind": "plan", "section": "Plan", "time": "14:05", "todos": 2, "queued": 0}));
     dt
 }
 
@@ -388,15 +379,18 @@ fn a_failed_answer_stays_in_the_card() {
 }
 
 #[test]
-fn the_plan_becomes_todos() {
+fn the_plan_answer_goes_to_dt_as_it_was_typed() {
     let mut app = prompted("plan");
     assert_eq!(app.c.shell.card.borrow().question, Question::Plan);
     assert_eq!(app.c.shell.card.borrow().day, "Mon 9 Mar");
     app.type_card("Finish DEMO-142; review PR #412; ");
     app.save_card();
-    let texts: Vec<_> = app.dt.ran("todo --stdin").into_iter().filter_map(|(_, stdin)| stdin).collect();
-    assert_eq!(texts, ["Finish DEMO-142", "review PR #412"]);
-    assert_eq!(app.c.shell.card.borrow().saved.as_deref(), Some("Saved 2 todos · 14:05"));
+    assert_eq!(
+        app.dt.ran("plan --answer"),
+        [("plan --answer --via prompt".to_owned(), Some("Finish DEMO-142; review PR #412;".to_owned()))]
+    );
+    assert_eq!(app.c.shell.card.borrow().saved.as_deref(), Some("Saved to Plan · 2 todos"));
+    assert!(app.dt.ran("todo --stdin").is_empty());
 }
 
 #[test]
@@ -610,14 +604,153 @@ fn words_from_a_skipped_card_do_not_replace_a_draft() {
 }
 
 #[test]
-fn a_plan_that_fails_half_way_keeps_only_the_rest() {
+fn a_plan_that_cannot_be_saved_stays_in_the_card() {
     let mut app = prompted("plan");
-    app.dt.fail_stdin("two", "vault_locked", "the vault is locked");
-    app.type_card("one; two; three");
+    app.dt.fail("plan --answer", "vault_locked", "the vault is locked");
+    app.type_card("one; two");
     app.save_card();
     let s = app.c.shell.card.borrow();
-    assert_eq!(s.text.text, "two; three", "saving again must not repeat the first");
+    assert_eq!(s.text.text, "one; two");
     assert_eq!(s.error.as_deref(), Some("The vault is locked"));
+}
+
+// --- the morning flow ----------------------------------------------------------
+
+/// What `dt due` says at the plan time on a device that writes the briefing.
+fn plan_due(role: &str) -> Value {
+    let mut due = due("plan");
+    due["flows"] = json!([{"kind": "plan", "date": "2026-03-09", "role": role}]);
+    due
+}
+
+fn written(status: &str) -> Value {
+    let standup = json!({"yesterday": "Retry wrapper merged", "today": "DEMO-142", "blockers": "none"});
+    json!({"status": status, "date": "2026-03-09", "path": "Daily/2026/2026-03-09.md", "standup": standup})
+}
+
+/// The app with the plan card up and `dt plan` still at work.
+fn writing(reply: Value) -> App {
+    let dt = mock_dt();
+    dt.reply("plan --headless", reply);
+    let mut app = App::new(dt.clone());
+    dt.reply("due", plan_due("primary"));
+    app.hold();
+    app.wait(60.0);
+    // The poll itself, and not yet the flow it asks for.
+    let jobs = std::mem::take(&mut *app.jobs.lock().unwrap());
+    for job in jobs {
+        job();
+    }
+    app.pump();
+    app
+}
+
+impl App {
+    fn standup(&self) -> Option<Briefing> {
+        self.c.shell.card.borrow().briefing.clone()
+    }
+
+    fn busy(&self) -> Option<String> {
+        self.c.shell.card.borrow().busy.clone()
+    }
+
+    fn notified(&self) -> Vec<String> {
+        self.c.shell.log.borrow().iter().filter(|line| line.starts_with("notify")).cloned().collect()
+    }
+}
+
+#[test]
+fn the_card_shows_the_briefing_being_written_and_then_ready() {
+    let mut app = writing(written("ran"));
+    assert!(app.card_shown());
+    assert_eq!(app.busy().as_deref(), Some("Writing your briefing…"));
+    app.release();
+    assert_eq!(app.busy(), None);
+    assert_eq!(
+        app.standup(),
+        Some(Briefing::Ready {
+            yesterday: "Retry wrapper merged".into(),
+            today: "DEMO-142".into(),
+            blockers: "none".into()
+        })
+    );
+    assert_eq!(app.dt.ran("plan --headless"), [("plan --headless --date 2026-03-09 --if-not-done".to_owned(), None)]);
+    app.send(Msg::CheckIn(daily_tracker_app::checkin::Event::Open));
+    assert_eq!(app.dt.ran("edit --"), [("edit -- Daily/2026/2026-03-09.md".to_owned(), None)]);
+    assert!(app.notified().is_empty(), "the card says it");
+}
+
+#[test]
+fn the_plan_can_be_answered_while_the_briefing_is_written() {
+    let mut app = writing(written("ran"));
+    app.type_card("release notes");
+    app.save_card();
+    app.release();
+    assert_eq!(app.dt.ran("plan --answer").len(), 1);
+    assert_eq!(app.dt.ran("plan --headless").len(), 1);
+}
+
+#[test]
+fn a_briefing_that_is_ready_after_the_card_left_is_said() {
+    let mut app = writing(written("ran"));
+    app.c.shell.card.borrow_mut().skip();
+    app.pump();
+    app.wait(0.1);
+    assert_eq!(app.hello()["busy"], "the briefing is being written", "an update waits");
+    app.release();
+    app.wait(0.1);
+    assert_eq!(app.hello()["busy"], Value::Null);
+    assert_eq!(app.notified(), ["notify: Briefing ready / Sample · Mon 9 Mar"]);
+    app.send(Msg::NotificationClicked);
+    assert_eq!(app.dt.ran("edit --").len(), 1);
+}
+
+#[test]
+fn a_briefing_is_started_once_and_again_only_when_dt_says_retry() {
+    let mut app = writing(json!({"status": "retry_later", "message": "couldn't reach Copilot"}));
+    app.release();
+    assert_eq!(app.standup(), Some(Briefing::Note("Couldn't reach Copilot. Trying again by itself.".into())));
+    app.wait(61.0);
+    assert_eq!(app.dt.ran("plan --headless").len(), 1);
+    app.dt.reply("due", plan_due("retry"));
+    app.wait(61.0);
+    assert_eq!(app.dt.ran("plan --headless").len(), 2);
+}
+
+#[test]
+fn a_failed_briefing_points_at_the_note() {
+    let mut reply = written("issue");
+    reply["standup"] = Value::Null;
+    reply["message"] = json!("the answer failed its checks");
+    let mut app = writing(reply);
+    app.release();
+    assert_eq!(app.standup(), Some(Briefing::Attention("The answer failed its checks".into())));
+    assert!(app.card_shown(), "the question is still to be answered");
+}
+
+#[test]
+fn a_flow_that_is_due_runs_with_no_card() {
+    let dt = mock_dt();
+    dt.reply("plan --headless", written("ran"));
+    dt.reply("due", json!({"due": [], "flows": [{"kind": "plan", "date": "2026-03-09", "role": "after_grace"}]}));
+    let app = App::new(dt);
+    assert!(!app.card_shown());
+    assert_eq!(app.dt.ran("plan --headless").len(), 1);
+    assert_eq!(app.notified(), ["notify: Briefing ready / Sample · Mon 9 Mar"]);
+}
+
+#[test]
+fn plan_my_day_writes_it_again_and_asks() {
+    let dt = mock_dt();
+    dt.reply("plan --headless", written("ran"));
+    let mut app = App::new(dt);
+    app.send(Msg::Tray("plan".into()));
+    assert!(app.card_shown());
+    assert_eq!(app.c.shell.card.borrow().question, Question::Plan);
+    assert_eq!(app.dt.ran("plan --headless"), [("plan --headless --date 2026-03-09".to_owned(), None)]);
+    assert!(matches!(app.standup(), Some(Briefing::Ready { .. })));
+    assert!(app.acks().is_empty(), "no slot was answered");
+    assert!(app.c.shell.log.borrow().contains(&"focus card".to_owned()));
 }
 
 #[test]

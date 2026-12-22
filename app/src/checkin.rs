@@ -51,6 +51,19 @@ pub enum Event {
     Save(String),
     /// Skip or Esc, with whatever was typed.
     Skip(String),
+    /// Show the note the briefing is in.
+    Open,
+}
+
+/// How the morning flow ended, as the plan card says it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Briefing {
+    /// The standup, one line for each part.
+    Ready { yesterday: String, today: String, blockers: String },
+    /// There is an issue in the note.
+    Attention(String),
+    /// Nothing was written, and why.
+    Note(String),
 }
 
 pub struct CheckIn {
@@ -67,8 +80,9 @@ pub struct CheckIn {
     /// The toast that replaces the card once saved.
     pub saved: Option<String>,
     pub error: Option<String>,
-    /// Shown while a flow writes something (Phases 7 and 9).
+    /// Shown while a flow writes something. The question can be answered meanwhile.
     pub busy: Option<String>,
+    pub briefing: Option<Briefing>,
     /// Whether answering the wrap-up also writes it (Phase 9).
     pub can_wrap: bool,
     pub hotkey: String,
@@ -92,6 +106,7 @@ impl Default for CheckIn {
             saved: None,
             error: None,
             busy: None,
+            briefing: None,
             can_wrap: false,
             hotkey: default_hotkey(cfg!(target_os = "macos")).into(),
             mac: cfg!(target_os = "macos"),
@@ -124,7 +139,7 @@ impl CheckIn {
     }
 
     pub fn save(&mut self) {
-        if self.busy.is_none() && !self.text.text.trim().is_empty() {
+        if !self.text.text.trim().is_empty() {
             self.ask(Event::Save(self.text.text.trim().to_owned()));
         }
     }
@@ -206,6 +221,35 @@ fn footer(ui: &Ui, s: &CheckIn) -> El {
     ui.split(ui.caption(hint), buttons(ui, "Save"))
 }
 
+/// What the morning flow left, above the question (CHK-06).
+fn briefing(ui: &Ui, found: &Briefing) -> Vec<El> {
+    let open = || ui.button("Open", Press::Neutral).on_press(|s: &mut CheckIn| s.ask(Event::Open));
+    let lines = match found {
+        Briefing::Ready { yesterday, today, blockers } => {
+            let line = |label: &str, value: &str| {
+                let value = ui.text(value.to_owned()).truncate();
+                row()
+                    .w_full()
+                    .gap(space::MD)
+                    .child(col().w(72.0).child(ui.caption(label)))
+                    .child(col().w(Ui::inner(WIDTH) - 72.0 - space::MD).child(value))
+            };
+            vec![
+                ui.split(ui.ok("Briefing and standup are ready"), open()),
+                ui.divider(),
+                line("Yesterday", yesterday),
+                line("Today", today),
+                line("Blockers", blockers),
+            ]
+        }
+        Briefing::Attention(message) => {
+            vec![ui.split(ui.warn("Briefing needs attention"), open()), ui.muted(message.clone())]
+        }
+        Briefing::Note(message) => vec![ui.muted(message.clone())],
+    };
+    lines.into_iter().chain([ui.divider()]).collect()
+}
+
 /// The card, or the toast that follows a save. The design gallery draws exactly this.
 pub fn card(ui: &mut Ui, s: &CheckIn) -> El {
     if let Some(saved) = &s.saved {
@@ -224,7 +268,11 @@ pub fn card(ui: &mut Ui, s: &CheckIn) -> El {
     } else {
         countdown(ui, s)
     };
-    let mut body = col().w_full().gap(space::SM).child(ui.text(s.question.text())).child(entry(ui, s));
+    let mut body = col().w_full().gap(space::SM);
+    if let Some(found) = &s.briefing {
+        body = body.children(briefing(ui, found));
+    }
+    body = body.child(ui.text(s.question.text())).child(entry(ui, s));
     if s.question == Question::Plan && !s.text.text.is_empty() {
         body = body.child(ui.caption("Separate items with ; to make them todos."));
     }

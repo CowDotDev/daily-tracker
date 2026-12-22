@@ -2,6 +2,26 @@
 
 Newest first. "Proposed" means drawn but not yet approved.
 
+## 2026-12-22 · Phase 7: the morning card and what it does (proposed)
+
+CHK-06 is now drawn by the app's own card, with the plan field live rather than read-only,
+so its accessibility golden was re-blessed, as was TRAY-05's (**Plan my day** now does
+something). The renders are unchanged. These are not drawn, or not said by the wireframes:
+
+| # | As built | Why |
+|---|---|---|
+| M1 | A failed briefing shows **Briefing needs attention** with **Open** (the note) and a line saying why; one that cannot be written now is that line alone. | CHK-10 is drawn for the wrap-up only, and the Issue panel is Phase 9. |
+| M2 | With no card open, a notification says "Briefing ready" or "Briefing needs attention"; clicking it opens the note. "Couldn't write the briefing" only when you asked. | Not drawn. |
+| M3 | The card's countdown starts again when the briefing arrives. | So there is time to read it. |
+| M4 | After an answer: "Saved to Plan · N todos", or "Queued until you update". | Not said. |
+| M5 | **Plan my day** (tray and fallback window) opens the card with the keyboard and writes the briefing again. | The wireframe does not say. |
+| M6 | A long standup line is cut with "…". | The card is one line each. |
+| M7 | No plan card on a day whose `## Plan` already has something, or once the fallback job has written the briefing. | It was answered, or is written. |
+| M8 | Answering the card does not set `plan_done`; only the briefing does. | So an answer does not stop the briefing. |
+| M9 | A `#followup` or `#remind` line is listed for 14 days, until it is ticked or struck through. With nothing at all to summarise, no call is made. | The plan does not say how one is resolved. |
+
+This builds A2 below, and S4 is now true of wrap-ups only.
+
 ## 2026-12-22 · Phase 6: what the AI tab does beyond the screens (proposed)
 
 SET-05 to 07 are now drawn by the window's own code, and the renders are unchanged. Their

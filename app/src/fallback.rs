@@ -39,7 +39,7 @@ pub fn page(ui: &mut Ui, s: &Fallback, live: bool) -> El {
         .gap(space::MD)
         .child(pair(
             action(ui, "Quick capture", Press::Primary, Some("capture")),
-            later(ui, "Plan my day", Press::Neutral),
+            action(ui, "Plan my day", Press::Neutral, Some("plan")),
         ))
         .child(pair(later(ui, "Wrap up", Press::Neutral), action(ui, "Today's note", Press::Neutral, Some("edit"))))
         .child(ui.divider())

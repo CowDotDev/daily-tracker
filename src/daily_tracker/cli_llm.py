@@ -1,9 +1,13 @@
-"""`dt llm …`, `dt cost` and `dt issues …` (plan §6.1, §8). `cli.py` registers them."""
+"""`dt plan`, `dt standup`, `dt llm …`, `dt cost` and `dt issues …` (plan §6.1, §8, §9).
+
+`cli.py` registers them.
+"""
 
 from __future__ import annotations
 
 import datetime as dt
 import re
+import sys
 from typing import Annotated, Optional
 
 import typer
@@ -38,7 +42,7 @@ def _status_lines(data: dict) -> list[str]:
             f"spent today {usd(spent['today'])}, this week {usd(spent['week'])}"]
 
 
-def _day(text: str | None, today: dt.date) -> dt.date:
+def _day(text: str | None, today: dt.date, option: str = "--day") -> dt.date:
     if text in (None, "today"):
         return today
     if text == "yesterday":
@@ -46,7 +50,7 @@ def _day(text: str | None, today: dt.date) -> dt.date:
     try:
         return dt.date.fromisoformat(text)
     except ValueError:
-        raise DtError("bad_date", "--day is YYYY-MM-DD, today or yesterday") from None
+        raise DtError("bad_date", f"{option} is YYYY-MM-DD, today or yesterday") from None
 
 
 def _week(text: str, today: dt.date) -> tuple[dt.date, dt.date]:
@@ -100,11 +104,128 @@ def _issue_line(issue) -> str:
     return f"{issue.id}  {issue.flow} · {issue.klass}  {issue.message}"
 
 
+_PLAN_QUESTION = "What's the plan today? (; between items, Enter to skip)"
+_NOT_WRITTEN = ("issue", "retry_later", "unavailable", "failed")
+
+
+def _plan_lines(data: dict, briefing: str, standup: str) -> list[str]:
+    said = {"ran": f"Briefing written: {data['path']}",
+            "skipped": "Already written. `dt plan --refresh` writes it again.",
+            "retry_later": f"{data.get('message')}. dt tries again by itself.",
+            "issue": f"The briefing needs attention: {data.get('message')}"}
+    lines = [said.get(data["status"]) or data.get("message") or data["status"]]
+    if data["status"] == "ran":
+        lines += ["", briefing, "", "## Standup", standup]
+    return lines
+
+
+def _plan(response, *, date: str | None, options, headless: bool) -> None:
+    """Write the briefing and standup, then ask for the plan at a terminal."""
+    from . import capture, flows, schedule
+    from .capture_log import Origin
+    from .flows import plan as morning
+    from .platform import launch
+
+    ctx = response.open()
+    today = ctx.calendar().today()
+    day = _day(date, today, "--date")
+    result = flows.execute(ctx, "plan", day, options)
+    path, body, parts = morning.standup(ctx, day)
+    data = result | {"date": day.isoformat(), "path": path, "standup": parts}
+    response.send(data, _plan_lines(data, morning.briefing(ctx, day), body))
+    if (not headless and not response.json and day == today and launch.interactive()
+            and not schedule.planned(ctx, day)):
+        answer = typer.prompt(_PLAN_QUESTION, default="", show_default=False)
+        if capture.plan_items(answer):
+            _, count = capture.capture_plan(ctx, answer, origin=Origin("cli"))
+            typer.echo(f"Saved to Plan, and {count} todo{'s' * (count > 1)}")
+    if result["status"] in _NOT_WRITTEN:
+        raise typer.Exit(1)
+
+
 def register(app: typer.Typer, responding) -> None:
     llm_app = typer.Typer(no_args_is_help=True, help="GitHub Copilot, which writes summaries.")
     issues_app = typer.Typer(help="Summaries that need attention.")
     app.add_typer(llm_app, name="llm")
     app.add_typer(issues_app, name="issues")
+
+    @app.command("plan")
+    def plan(
+        date: Annotated[Optional[str], typer.Option(help="YYYY-MM-DD, today or yesterday.")] = None,
+        refresh: Annotated[bool, typer.Option("--refresh", help="Write it again.")] = False,
+        fresh: Annotated[bool, typer.Option("--fresh", help="Ignore kept results.")] = False,
+        model: Model = None,
+        headless: Annotated[bool, typer.Option("--headless", help="Ask nothing.")] = False,
+        if_not_done: Annotated[bool, typer.Option(
+            "--if-not-done", help="Nothing to do if the day is already written.")] = False,
+        answer: Annotated[bool, typer.Option(
+            "--answer", help="Only save your plan, read from stdin. No model.")] = False,
+        via: Annotated[str, typer.Option(
+            "--via", envvar="DT_VIA", help="Who is answering: cli, prompt or app.")] = "cli",
+        as_json: Json = False,
+    ) -> None:
+        """Write today's briefing and standup, then ask for your plan."""
+        from . import capture, flows
+        from .capture_log import Origin
+
+        with responding(as_json) as response:
+            if answer:
+                if refresh or fresh or model or if_not_done or date:
+                    raise DtError("bad_option", "--answer only saves today's plan")
+                text = sys.stdin.buffer.read(capture.MAX_INPUT * 4 + 1).decode("utf-8-sig",
+                                                                               "replace")
+                ctx = response.open()
+                saved, count = capture.capture_plan(ctx, text, origin=Origin(via))
+                said = (f"Queued: written after you update ({saved.queued} waiting)"
+                        if saved.queued else
+                        f"Saved to Plan, and {count} todo{'s' * (count > 1)}")
+                response.send(saved.as_json() | {"todos": count},
+                              [said, *(f"warning: {w}" for w in saved.warnings)])
+                return
+            options = flows.Options(model=model, regenerate=refresh, fresh=fresh,
+                                    if_not_done=if_not_done)
+            _plan(response, date=date, options=options, headless=headless)
+
+    @app.command("standup")
+    def standup(
+        date: Annotated[Optional[str], typer.Option(help="YYYY-MM-DD, today or yesterday.")] = None,
+        as_json: Json = False,
+    ) -> None:
+        """Print the standup `dt plan` wrote."""
+        from .flows import plan as morning
+
+        with responding(as_json) as response:
+            ctx = response.open()
+            day = _day(date, ctx.calendar().today(), "--date")
+            path, body, parts = morning.standup(ctx, day)
+            if parts is None:
+                raise DtError("no_standup", f"no standup for {day.isoformat()}; run `dt plan`")
+            response.send({"date": day.isoformat(), "path": path, "standup": parts, "text": body},
+                          [body])
+
+    @app.command("eval")
+    def evaluate(
+        flow: Annotated[str, typer.Argument(help="plan.")] = "plan",
+        case: Annotated[Optional[str], typer.Option("--case", help="Only this one.")] = None,
+        as_json: Json = False,
+    ) -> None:
+        """Check the summaries on made-up notes, with real calls. Costs a little."""
+        from . import device_config, evals
+
+        with responding(as_json) as response:
+            config = device_config.load()
+            data = evals.run(flow, only=case,
+                             copilot=config and config["settings"].get("copilot.path"))
+            lines = []
+            for found in data["cases"]:
+                lines.append(f"{'ok  ' if found['passed'] else 'FAIL'} {found['name']}")
+                lines += [f"       {problem}" for problem in found["problems"]]
+            lines.append(f"{data['passed']}/{data['total']} passed · {data['calls']} calls · "
+                         f"{data['input_tokens']} tokens in, {data['output_tokens']} out · "
+                         f"{usd(data['usd'])}")
+            response.send(data, lines)
+        if data["passed"] < data["total"]:
+            raise typer.Exit(1)
 
     @llm_app.command("status")
     def status(as_json: Json = False) -> None:

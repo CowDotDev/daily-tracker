@@ -11,7 +11,7 @@ use std::thread::ScopedJoinHandle;
 use std::time::{Duration, Instant};
 
 use crate::capture::{self, Capture, Request};
-use crate::checkin::{self, CheckIn, Question};
+use crate::checkin::{self, Briefing, CheckIn, Question};
 use crate::clock::{Moment, VaultClock};
 use crate::draft::{Draft, Drafts};
 use crate::dt::{Dt, DtError, Value};
@@ -75,6 +75,8 @@ pub enum Done {
     Saved(Box<Request>, Result<Value, DtError>),
     Clipboard(Result<Value, DtError>),
     Answered(Result<String, Unsaved>),
+    /// `dt plan` came back, however long it took.
+    Planned(Writing, Result<Value, DtError>),
     Action(Option<String>, Result<Value, DtError>),
     /// What the settings window shows, and how many changes had been made when asked.
     Settings(u64, Box<Loaded>),
@@ -90,6 +92,16 @@ pub enum Done {
     /// Skipped or put off.
     UpdateChose(Result<Value, DtError>),
 }
+
+/// A briefing `dt` is writing for this app.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Writing {
+    pub date: String,
+    /// Asked for from the menu, so say how it ended even when nothing was written.
+    pub asked: bool,
+}
+
+const WRITING: &str = "Writing your briefing…";
 
 #[derive(Debug)]
 pub struct Loaded {
@@ -170,6 +182,7 @@ struct Prompt {
     date: String,
     slot: String,
     seconds: u32,
+    total: u32,
     typing: bool,
     hover: bool,
     saving: bool,
@@ -182,11 +195,19 @@ struct Prefs {
     open_meetings_in: String,
     skip_when_idle: bool,
     notifications: bool,
+    /// How long a card asked for from the menu waits.
+    auto_dismiss: u64,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { dark: None, open_meetings_in: "app".into(), skip_when_idle: true, notifications: true }
+        Prefs {
+            dark: None,
+            open_meetings_in: "app".into(),
+            skip_when_idle: true,
+            notifications: true,
+            auto_dismiss: 120,
+        }
     }
 }
 
@@ -211,6 +232,13 @@ pub struct Controller<S: Shell> {
     todos: Vec<Todo>,
     problem: Option<String>,
     prompt: Option<Prompt>,
+    writing: Option<Writing>,
+    /// The day the app last started the briefing on schedule. `dt` says when to try again.
+    briefed: Option<String>,
+    /// The note a click on the last notification opens.
+    note_click: Option<String>,
+    /// The note the plan card's **Open** shows.
+    briefing_note: String,
     capture_open: bool,
     /// A save from the panel is with `dt`.
     saving: bool,
@@ -292,16 +320,26 @@ fn read_settings(dt: &dyn Dt, schema: Option<Value>) -> Loaded {
     })
 }
 
+/// `Mon 9 Mar` for `2026-03-09`.
+fn day_label(date: &str) -> String {
+    Moment::parse(&format!("{date}T00:00:00")).map(Moment::day_label).unwrap_or_else(|| date.to_owned())
+}
+
+/// With its first letter raised, as a sentence on screen starts.
+fn sentence(text: &str) -> String {
+    let mut text = text.to_owned();
+    if let Some(first) = text.get_mut(0..1) {
+        first.make_ascii_uppercase();
+    }
+    text
+}
+
 fn texts(list: &Value) -> Vec<String> {
     list.as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_owned)).collect()
 }
 
 fn told(error: &DtError) -> String {
-    let mut message = error.message.clone();
-    if let Some(first) = message.get_mut(0..1) {
-        first.make_ascii_uppercase();
-    }
-    message
+    sentence(&error.message)
 }
 
 /// `due today`, `overdue`, `due 03-12`.
@@ -357,6 +395,10 @@ impl<S: Shell> Controller<S> {
             todos: Vec::new(),
             problem: None,
             prompt: None,
+            writing: None,
+            briefed: None,
+            note_click: None,
+            briefing_note: String::new(),
             capture_open: false,
             saving: false,
             windowed: false,
@@ -462,6 +504,8 @@ impl<S: Shell> Controller<S> {
             Some("quick capture is open")
         } else if self.panel.writing {
             Some("settings are being saved")
+        } else if self.writing.is_some() {
+            Some("the briefing is being written")
         } else {
             None
         };
@@ -526,7 +570,10 @@ impl<S: Shell> Controller<S> {
             Msg::NotificationClicked => match (&self.prompt, self.updates.click) {
                 (Some(_), _) => self.shell.focus_check_in(),
                 (None, Some(showing)) => self.open_update_window(showing),
-                (None, None) => self.open_capture(None),
+                (None, None) => match self.note_click.take() {
+                    Some(path) => self.open_note(path),
+                    None => self.open_capture(None),
+                },
             },
             Msg::SystemTheme(dark) => {
                 self.system_dark = dark;
@@ -733,15 +780,32 @@ impl<S: Shell> Controller<S> {
         let question = Question::from_kind(&text("kind"));
         let seconds = found["auto_dismiss_seconds"].as_u64().unwrap_or(120).clamp(5, 3600) as u32;
         let (date, slot) = (text("date"), text("slot"));
+        // The plan card asked for from the menu is the scheduled one too.
+        if let Some(open) = &mut self.prompt
+            && open.question == Question::Plan
+            && question == Question::Plan
+            && open.date == date
+            && open.slot.is_empty()
+            && !open.saved
+        {
+            open.slot = slot;
+            self.ack("shown");
+            return;
+        }
         // A card being answered is not replaced, and the same slot never starts over.
         if self.prompt.as_ref().is_some_and(|p| p.typing || p.saving || (p.date == date && p.slot == slot)) {
             return;
         }
+        self.show_prompt(question, date, slot, seconds);
+    }
+
+    fn show_prompt(&mut self, question: Question, date: String, slot: String, seconds: u32) {
         self.prompt = Some(Prompt {
             question,
             date: date.clone(),
-            slot: slot.clone(),
+            slot,
             seconds,
+            total: seconds,
             typing: false,
             hover: false,
             saving: false,
@@ -750,12 +814,14 @@ impl<S: Shell> Controller<S> {
         self.cancel(Timer::HideCheckIn);
         // Recorded as soon as it shows, so a restart does not ask twice.
         self.ack("shown");
-        let day = Moment::parse(&format!("{date}T00:00:00")).map(Moment::day_label).unwrap_or(date);
+        let busy = (question == Question::Plan && self.writing.as_ref().is_some_and(|w| w.date == date))
+            .then(|| WRITING.to_owned());
+        let day = day_label(&date);
         let (vault, dark) = (self.vault.clone(), self.dark());
         let hotkey = self.hotkey.clone();
         self.shell.check_in(Box::new(move |s| {
             let out = s.out.clone();
-            *s = CheckIn { question, vault, day, dark, seconds, total: seconds, out, ..CheckIn::default() };
+            *s = CheckIn { question, vault, day, dark, seconds, total: seconds, busy, out, ..CheckIn::default() };
             if let Some(hotkey) = hotkey {
                 s.hotkey = hotkey;
             }
@@ -766,7 +832,8 @@ impl<S: Shell> Controller<S> {
     }
 
     fn ack(&self, result: &'static str) {
-        let Some(prompt) = &self.prompt else { return };
+        // A card asked for from the menu has no slot to answer.
+        let Some(prompt) = self.prompt.as_ref().filter(|p| !p.slot.is_empty()) else { return };
         let (slot, date) = (prompt.slot.clone(), prompt.date.clone());
         self.background(move |dt| {
             Done::Action(None, dt.call(&["ack", "--slot", &slot, "--date", &date, "--result", result], None))
@@ -807,6 +874,10 @@ impl<S: Shell> Controller<S> {
         match event {
             checkin::Event::Clicked => self.shell.focus_check_in(),
             checkin::Event::Typed => prompt.typing = true,
+            checkin::Event::Open => {
+                let path = self.briefing_note.clone();
+                self.open_note(path);
+            }
             checkin::Event::Hover(over) => prompt.hover = over,
             checkin::Event::Skip(_) if prompt.saving => {}
             checkin::Event::Skip(text) => self.dismiss(text),
@@ -847,6 +918,120 @@ impl<S: Shell> Controller<S> {
         }
     }
 
+    // --- the morning flow --------------------------------------------------------
+
+    /// Writes what `dt due` says this device should write now.
+    fn run_due(&mut self, due: &Value) {
+        let flows = due["flows"].as_array().into_iter().flatten();
+        for flow in flows.filter(|flow| flow["kind"] == "plan") {
+            let date = flow["date"].as_str().unwrap_or_default().to_owned();
+            // Once a day; a failure that can pass comes back as a retry when its time is up.
+            if date.is_empty() || (flow["role"] != "retry" && self.briefed.as_ref() == Some(&date)) {
+                continue;
+            }
+            self.briefed = Some(date.clone());
+            self.write_briefing(Writing { date, asked: false });
+        }
+    }
+
+    /// Starts `dt plan` off to one side: it asks the model and may take minutes.
+    fn write_briefing(&mut self, writing: Writing) {
+        if self.writing.is_some() {
+            return;
+        }
+        self.writing = Some(writing.clone());
+        if self.open_plan_card(&writing.date) {
+            self.shell.check_in(Box::new(|s| {
+                s.busy = Some(WRITING.into());
+                s.briefing = None;
+            }));
+        }
+        self.background(move |dt| {
+            let mut args = vec!["plan", "--headless", "--date", writing.date.as_str()];
+            // Asking from the menu writes it again; the schedule writes it once.
+            if !writing.asked {
+                args.push("--if-not-done");
+            }
+            let result = dt.call_long(&args);
+            Done::Planned(writing, result)
+        });
+    }
+
+    fn open_plan_card(&self, date: &str) -> bool {
+        self.prompt.as_ref().is_some_and(|p| p.question == Question::Plan && p.date == date && !p.saved)
+    }
+
+    /// **Plan my day**: the briefing and the question, on this device, now.
+    fn plan_my_day(&mut self) {
+        let date = self.status["date"].as_str().unwrap_or_default().to_owned();
+        if date.is_empty() || self.read_only || self.mismatch {
+            return;
+        }
+        // A card that is being answered stays; the briefing is written all the same.
+        if !self.prompt.as_ref().is_some_and(|p| p.typing || p.saving) {
+            if !self.open_plan_card(&date) {
+                let seconds = self.prefs.auto_dismiss.clamp(5, 3600) as u32;
+                self.show_prompt(Question::Plan, date.clone(), String::new(), seconds);
+            }
+            self.shell.focus_check_in();
+        }
+        self.write_briefing(Writing { date, asked: true });
+    }
+
+    fn planned(&mut self, writing: Writing, result: Result<Value, DtError>) {
+        self.writing = None;
+        let reply = match result {
+            Ok(reply) => reply,
+            Err(error) => serde_json::json!({"status": "failed", "message": told(&error)}),
+        };
+        let status = reply["status"].as_str().unwrap_or_default();
+        let path = reply["path"].as_str().unwrap_or_default().to_owned();
+        let message = sentence(reply["message"].as_str().unwrap_or_default());
+        let parts = &reply["standup"];
+        let line = |name: &str| parts[name].as_str().unwrap_or_default().to_owned();
+        let found = match status {
+            "ran" | "skipped" => parts.is_object().then(|| Briefing::Ready {
+                yesterday: line("yesterday"),
+                today: line("today"),
+                blockers: line("blockers"),
+            }),
+            "issue" => Some(Briefing::Attention(message.clone())),
+            "retry_later" => Some(Briefing::Note(format!("{message}. Trying again by itself."))),
+            _ => Some(Briefing::Note(message.clone())),
+        };
+        if self.open_plan_card(&writing.date) {
+            self.briefing_note.clone_from(&path);
+            // Time to read it before the card leaves.
+            if let Some(prompt) = &mut self.prompt {
+                prompt.seconds = prompt.total;
+            }
+            self.shell.check_in(Box::new(move |s| {
+                s.busy = None;
+                s.briefing = found;
+                s.seconds = s.total;
+            }));
+        } else {
+            let day = format!("{} · {}", self.vault, day_label(&writing.date));
+            let said = match status {
+                "ran" => Some(("Briefing ready", day)),
+                "issue" => Some(("Briefing needs attention", "Open today's note.".to_owned())),
+                "unavailable" | "failed" if writing.asked => Some(("Couldn't write the briefing", message)),
+                _ => None,
+            };
+            if let Some((title, body)) = said {
+                self.notify(title, &body);
+                self.note_click = (!path.is_empty()).then_some(path);
+            }
+        }
+        self.poll(false);
+    }
+
+    fn open_note(&self, path: String) {
+        if !path.is_empty() {
+            self.action(None, vec!["edit".into(), "--".into(), path]);
+        }
+    }
+
     // --- tray --------------------------------------------------------------------
 
     fn action_quietly(&self, args: &[&str]) {
@@ -864,6 +1049,7 @@ impl<S: Shell> Controller<S> {
     fn on_tray(&mut self, id: &str) {
         let run = |args: &[&str]| args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
         match id.split_once(':').unwrap_or((id, "")) {
+            ("plan", _) => self.plan_my_day(),
             ("capture", "") => self.open_capture(None),
             ("capture", kind) => self.open_capture(Some(kind.into())),
             ("edit", _) => self.action(None, run(&["edit", "today"])),
@@ -909,6 +1095,7 @@ impl<S: Shell> Controller<S> {
             paused,
             todos: self.todos.clone(),
             entries: self.status["entries_today"].as_u64().unwrap_or(0),
+            can_plan: !self.vault.is_empty() && !self.read_only && !self.mismatch,
             update: self.update_item(),
         };
         self.shell.tray(model, icon);
@@ -1126,6 +1313,7 @@ impl<S: Shell> Controller<S> {
     fn notify(&mut self, title: &str, body: &str) {
         // A click opens what was said last.
         self.updates.click = None;
+        self.note_click = None;
         if self.prefs.notifications {
             self.shell.notify(title, body);
         }
@@ -1142,6 +1330,7 @@ impl<S: Shell> Controller<S> {
                 self.shell.capture(Box::new(move |s| s.clipboard = Some(text)));
             }
             Done::Answered(result) => self.answered(result),
+            Done::Planned(writing, result) => self.planned(writing, result),
             Done::Settings(asked, loaded) => self.settings_loaded(asked, *loaded),
             Done::Changed(change, result) => self.changed(change, result),
             Done::BackedUp(result) => self.backed_up(result),
@@ -1186,6 +1375,7 @@ impl<S: Shell> Controller<S> {
                 open_meetings_in: values["meeting.open_in"].as_str().unwrap_or("app").to_owned(),
                 skip_when_idle: values["checkins.skip_when_idle"].as_bool().unwrap_or(true),
                 notifications: values["notifications"].as_bool().unwrap_or(true),
+                auto_dismiss: values["checkins.auto_dismiss_seconds"].as_u64().unwrap_or(120),
             };
             // Where the app holds the shortcut itself, the tray and the card name it.
             if let Some(keys) = values["hotkey"].as_str()
@@ -1238,6 +1428,7 @@ impl<S: Shell> Controller<S> {
         }
         if let (None, Some(Ok(due))) = (&self.problem, &polled.due) {
             self.prompt_from(due);
+            self.run_due(due);
         }
         self.notice_required();
         self.refresh_tray();
@@ -1247,17 +1438,15 @@ impl<S: Shell> Controller<S> {
 /// Saves an answer to a prompt and returns the line to confirm it with.
 fn answer(dt: &dyn Dt, question: Question, kinds: &[capture::Kind], text: &str) -> Result<String, Unsaved> {
     let save = |name: &str, text: &str| dt.call(&[name, "--stdin", "--via", "prompt"], Some(text));
-    // The plan is a list of things to do, split at ";".
+    // `dt` splits the plan into its items: Plan, and a todo each.
     if question == Question::Plan {
-        let items: Vec<&str> = text.split(';').map(str::trim).filter(|t| !t.is_empty()).collect();
-        let mut time = String::new();
-        for (done, item) in items.iter().enumerate() {
-            let reply = save("todo", item)
-                .map_err(|error| Unsaved { error, left: (done > 0).then(|| items[done..].join("; ")) })?;
-            time = reply["time"].as_str().unwrap_or_default().to_owned();
-        }
-        let plural = if items.len() == 1 { "todo" } else { "todos" };
-        return Ok(format!("Saved {} {plural} · {time}", items.len()));
+        let reply = dt.call(&["plan", "--answer", "--via", "prompt"], Some(text))?;
+        let count = reply["todos"].as_u64().unwrap_or_default();
+        let plural = if count == 1 { "todo" } else { "todos" };
+        return Ok(match reply["queued"].as_u64() {
+            Some(0) | None => format!("Saved to Plan · {count} {plural}"),
+            Some(_) => "Queued until you update".into(),
+        });
     }
     // Prefixes work here too.
     let (tab, rest) = match capture::split_prefix(kinds, text) {

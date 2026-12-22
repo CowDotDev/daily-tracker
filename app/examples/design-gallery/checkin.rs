@@ -1,43 +1,14 @@
 //! The check-in overlay (CHK). The frames of what is built are the app's own card; the
 //! flow states of later phases are drawn here.
 
-use daily_tracker_app::checkin::{CheckIn, Question, card as app_card};
+use daily_tracker_app::checkin::{Briefing, CheckIn, Question, card as app_card};
 use daily_tracker_theme::{space, window};
-use rune::{El, TextEdit, col, row};
-use rune_kit::{Callout, ProgressCircle};
+use rune::{El, TextEdit, col};
+use rune_kit::Callout;
 
 use crate::ui::{Press, Ui};
 
 const WIDTH: f32 = window::CHECK_IN_WIDTH;
-
-/// The auto-dismiss countdown: a ring with the seconds beside it.
-fn countdown(ui: &Ui, seconds: u32) -> El {
-    let k = &ui.k;
-    let color = if seconds < 10 { k.c.warning.icon } else { k.c.bg_accent };
-    row()
-        .gap(space::XS)
-        .center_y()
-        .child(
-            ProgressCircle::new(seconds as f32 / 120.0)
-                .size(16.0)
-                .color(color)
-                .label(format!("{seconds} seconds left"))
-                .build(k),
-        )
-        .child(ui.caption(seconds.to_string()))
-}
-
-fn entry(ui: &Ui, value: &str, focused: bool) -> El {
-    ui.input("Entry", value, "Type here…", Ui::inner(WIDTH), focused)
-}
-
-fn skip_save(ui: &Ui) -> El {
-    ui.buttons([ui.button("Skip", Press::Ghost), ui.button("Save", Press::Primary)])
-}
-
-fn open_footer(ui: &Ui) -> El {
-    ui.split(ui.caption(format!("{} to type", ui.hotkey())), skip_save(ui))
-}
 
 fn card(ui: &Ui, title: &str, right: El, body: El, footer: El) -> El {
     ui.panel(WIDTH, Some(ui.split(ui.caption(title), right)), body, Some(footer))
@@ -67,6 +38,15 @@ fn fixture(ui: &Ui, frame: u8) -> CheckIn {
             s.text = TextEdit::new("Finish DEMO-142; review PR #412");
             s.busy = Some("Writing your briefing…".into());
         }
+        6 => {
+            s.question = Question::Plan;
+            s.seconds = 87;
+            s.briefing = Some(Briefing::Ready {
+                yesterday: "Retry wrapper merged".into(),
+                today: "DEMO-142, release notes".into(),
+                blockers: "none".into(),
+            });
+        }
         7 => {
             s.question = Question::Wrapup;
             s.can_wrap = true;
@@ -77,37 +57,14 @@ fn fixture(ui: &Ui, frame: u8) -> CheckIn {
 }
 
 pub fn view(ui: &mut Ui, frame: u8) -> El {
-    if matches!(frame, 1..=5 | 7) {
+    if matches!(frame, 1..=7) {
         let state = fixture(ui, frame);
         let content = app_card(ui, &state);
         return ui.shot(content);
     }
     let none = || rune::el();
-    let plan = "Plan · Mon 9 Mar";
     let wrap = "Wrap-up · Mon 9 Mar";
     let shot = match frame {
-        6 => {
-            let standup = |label: &str, value: &str| {
-                row().gap(space::MD).child(col().w(72.0).child(ui.caption(label))).child(ui.text(value))
-            };
-            card(
-                ui,
-                plan,
-                countdown(ui, 87),
-                col()
-                    .w_full()
-                    .gap(space::SM)
-                    .child(ui.split(ui.ok("Briefing and standup are ready"), ui.button("Open", Press::Neutral)))
-                    .child(ui.divider())
-                    .child(standup("Yesterday", "Retry wrapper merged"))
-                    .child(standup("Today", "DEMO-142, release notes"))
-                    .child(standup("Blockers", "none"))
-                    .child(ui.divider())
-                    .child(ui.text("What's the plan today?"))
-                    .child(entry(ui, "", false)),
-                open_footer(ui),
-            )
-        }
         8 => card(
             ui,
             wrap,

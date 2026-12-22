@@ -87,9 +87,9 @@ class Headless(test_schedule.Scheduled):
         self.assertEqual(self.run_headless(plan=self.runner)["flows"], [])
         self.assertEqual(self.ran, [dt.date(2026, 12, 21)])
 
-    def test_without_the_llm_layer_it_is_only_reported(self):
+    def test_without_copilot_it_is_only_reported(self):
         data = self.dt_json("due", "--headless")[1]
-        self.assertEqual(data["vaults"][0]["flows"][0]["status"], "not_available")
+        self.assertEqual(data["vaults"][0]["flows"][0]["status"], "unavailable")
         self.assertEqual(self.dt_json("status")[1]["fallback_ran"][:16], "2026-12-21T10:00")
 
     def test_a_failure_is_recorded_and_tried_again(self):

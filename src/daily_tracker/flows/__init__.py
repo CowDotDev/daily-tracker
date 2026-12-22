@@ -5,7 +5,8 @@ same for all of them: write the sections on success, and on failure either wait
 and try again, or leave an issue in the note. It never blocks capture: nothing
 here is on that path.
 
-The flows themselves arrive with their own phases and call `register`.
+Each flow is a module here that calls `register`; importing this package loads
+them, so every path that can run a flow has them.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import datetime as dt
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .. import coordination, issues, llm, markdown, registry, vault
+from .. import coordination, issues, llm, markdown, registry, schedule, vault
 from ..ctx import Ctx
 from ..errors import DtError
 from ..llm import guard
@@ -28,6 +29,7 @@ class Options:
     step: str | None = None  # the step `model` is for; None: every step
     regenerate: bool = False
     fresh: bool = False
+    if_not_done: bool = False  # leave a day alone that is written or has an issue
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,7 @@ class Flow:
 
 
 FLOWS: dict[str, Flow] = {}
+_WAIT = 300.0
 
 
 def register(flow: Flow) -> None:
@@ -74,10 +77,17 @@ def _clean(body: str) -> str:
 def execute(ctx: Ctx, name: str, day: dt.date, options: Options = Options()) -> dict:
     """Run one flow for one day. The status says how it ended."""
     flow = _flow(name)
-    with fs.locked(ctx.state_dir / "flows.lock"):
+    # Long enough to wait out another dt that is writing the same thing.
+    with fs.locked(ctx.state_dir / "flows.lock", timeout=_WAIT):
         current = issues.for_flow(ctx, name, day)
         if options.issue_id and (current is None or current.id != options.issue_id):
             raise issues.gone(ctx, options.issue_id)
+        if options.if_not_done:
+            if current is not None:
+                return {"status": "issue", "issue": current.as_json(),
+                        "class": current.klass, "message": current.message}
+            if flow.flag and schedule.day_flags(ctx, day)[0].get(flow.flag):
+                return {"status": "skipped", "message": "already written"}
         if llm.program(ctx) is None:
             # No issue: another device may well be able to run it.
             message = llm.copilot.message_for("not_installed", "")
@@ -158,3 +168,6 @@ def dismiss(ctx: Ctx, issue_id: str) -> issues.Issue:
         issues.resolved(ctx, issue.id, "dismissed")
     issues.stop_retrying(ctx, issue.flow, dt.date.fromisoformat(issue.date))
     return issue
+
+
+from . import plan  # noqa: E402,F401  registers the morning flow

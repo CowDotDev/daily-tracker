@@ -77,3 +77,17 @@
   - Settings has an **AI** tab: Copilot status and Test, the escalation choice, model and
     daily cap, approved per-flow models, and what was spent.
 - The app and `dt` now speak `api_version` 4, so update both together.
+- The morning flow, the first that writes with Copilot:
+  - `dt plan` writes `## Morning Briefing` (your open todos, meeting action items and
+    follow-ups as they stand, and a few heads-up points) and `## Standup` from your last
+    workday, then asks what the plan is. What you type goes to `## Plan`, and each part
+    between `;` or on its own line becomes a todo. The plan is not asked for again that
+    day, on any device.
+  - `dt standup` shows today's Yesterday, Today and Blockers.
+  - In the app, the morning card shows the briefing as it is written, the tray and the
+    fallback window have **Plan my day**, and a notification says when a briefing is ready
+    without a card open. The primary device writes it first; others step in after the
+    grace period. The fallback job writes it when the app is closed.
+  - `dt eval plan` runs the prompt over synthetic cases and checks the results. It makes
+    real, small calls.
+- The app and `dt` now speak `api_version` 5, so update both together.

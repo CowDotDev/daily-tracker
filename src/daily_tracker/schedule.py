@@ -10,7 +10,7 @@ import datetime as dt
 import re
 from dataclasses import dataclass
 
-from . import device_state, markdown, registry, vault
+from . import device_state, discovery, markdown, registry, vault
 from .clock import VaultCalendar
 from .ctx import Ctx
 from .errors import DtError
@@ -141,6 +141,27 @@ def entries_today(ctx: Ctx, calendar: VaultCalendar) -> int:
     return sum(bool(_LOG_LINE.match(line)) for line in lines[span[0] + 1:span[1]]) if span else 0
 
 
+def planned(ctx: Ctx, day: dt.date) -> bool:
+    """Whether the day's Plan already says something, here or on another device."""
+    types = registry.load(ctx.vault.root)
+    if "daily" not in types.note_types:
+        return False
+
+    def lines_of(text: str | None) -> set[str]:
+        lines = markdown.split_lines(text or "")
+        span = markdown.find_section(lines, "Plan")
+        body = lines[span[0] + 1:span[1]] if span else []
+        return {line.strip() for line in body if line.strip(" \t\r\n-*")}
+
+    try:
+        written = lines_of(_note(ctx, types, "daily", day))
+        # What your template puts there is not a plan.
+        template = f"{discovery.TEMPLATES}/{types.note_type('daily').template}"
+        return bool(written - lines_of(vault.read(ctx, template)))
+    except DtError:
+        return False
+
+
 # --- acks and pause: this device only ----------------------------------------------
 
 
@@ -257,6 +278,8 @@ def due(ctx: Ctx, idle_seconds: float | None = None) -> dict:
     flags, warnings = day_flags(ctx, today)
     if slot.kind == "plan" and flags["plan_done"]:
         return no("plan_done", slot)
+    if slot.kind == "plan" and planned(ctx, today):
+        return no("planned", slot)
     if slot.kind == "wrapup" and flags["wrapup_done"]:
         return no("wrapup_done", slot)
     if slot.kind == "checkin":

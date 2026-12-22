@@ -1100,7 +1100,7 @@ fn flows(ui: &mut Ui, s: &Settings) -> Vec<El> {
     let listed: Vec<El> = listed.collect();
     let mut out = vec![heading(ui, "Automatic flows", true), group(switches)];
     if s.live {
-        out.push(ui.caption("Briefings and wrap-ups are not built yet. These apply when they are.").wrap());
+        out.push(ui.caption("Wrap-ups are not built yet. Their settings apply when they are.").wrap());
     }
     out.extend([group(runs), ui.divider(), ui.strong("Devices"), group(listed)]);
     out

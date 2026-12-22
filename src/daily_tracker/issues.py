@@ -155,6 +155,14 @@ def get(ctx: Ctx, issue_id: str) -> Issue:
     raise gone(ctx, issue_id)
 
 
+def without_blocks(body: str) -> str:
+    """A section's text with no issue placeholder in it: that is not content."""
+    lines = markdown.split_lines(body)
+    for start, stop, _ in reversed(list(_spans(lines, 0, len(lines)))):
+        del lines[start:stop]
+    return "".join(lines)
+
+
 # --- writing the note ------------------------------------------------------------
 
 

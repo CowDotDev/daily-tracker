@@ -9,6 +9,9 @@ pub use serde_json::Value;
 
 /// How long a command may take before the app gives up on it.
 const TIMEOUT: Duration = Duration::from_secs(30);
+/// A flow asks the model, up to three times at two minutes each, and may first wait for
+/// another `dt` that is writing the same thing.
+const LONG_TIMEOUT: Duration = Duration::from_secs(12 * 60);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DtError {
@@ -25,6 +28,11 @@ impl DtError {
 /// `dt --json <args>`. Text from the user goes on stdin, never on the command line.
 pub trait Dt: Send + Sync {
     fn call(&self, args: &[&str], stdin: Option<&str>) -> Result<Value, DtError>;
+
+    /// The same, for a command that writes a briefing and so takes as long as it takes.
+    fn call_long(&self, args: &[&str]) -> Result<Value, DtError> {
+        self.call(args, None)
+    }
 }
 
 /// The `dt` to run when the command line does not name one: `DT_BIN`, else the
@@ -91,6 +99,16 @@ fn drain(pipe: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<St
 
 impl Dt for Cli {
     fn call(&self, args: &[&str], stdin: Option<&str>) -> Result<Value, DtError> {
+        self.run(args, stdin, TIMEOUT)
+    }
+
+    fn call_long(&self, args: &[&str]) -> Result<Value, DtError> {
+        self.run(args, None, LONG_TIMEOUT)
+    }
+}
+
+impl Cli {
+    fn run(&self, args: &[&str], stdin: Option<&str>, timeout: Duration) -> Result<Value, DtError> {
         let mut command = Command::new(&self.program);
         command.arg("--json").args(args);
         command.stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() });
@@ -111,7 +129,7 @@ impl Dt for Cli {
         }
         let started = Instant::now();
         while child.try_wait().map_err(|e| DtError::new("no_dt", e.to_string()))?.is_none() {
-            if started.elapsed() > TIMEOUT {
+            if started.elapsed() > timeout {
                 let _ = child.kill();
                 let _ = child.wait();
                 return Err(DtError::new("timeout", "dt did not answer"));

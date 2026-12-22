@@ -23,6 +23,8 @@ pub struct TrayModel {
     pub paused: Option<String>,
     pub todos: Vec<Todo>,
     pub entries: u64,
+    /// There is a vault this device can write a briefing into.
+    pub can_plan: bool,
     pub update: UpdateItem,
 }
 
@@ -122,7 +124,8 @@ pub fn menu(model: &TrayModel) -> Vec<TrayItem> {
     }
     items.push(submenu(format!("Open todos ({})", model.todos.len()), todos));
 
-    items.extend([TrayItem::Separator, off("Plan my day"), off("Wrap up"), submenu("Regenerate", Vec::new())]);
+    let plan = if model.can_plan { item("plan", "Plan my day") } else { off("Plan my day") };
+    items.extend([TrayItem::Separator, plan, off("Wrap up"), submenu("Regenerate", Vec::new())]);
     if model.paused.is_none() {
         items.push(submenu(
             "Pause check-ins",
@@ -195,6 +198,7 @@ mod tests {
             vault: "Sample".into(),
             todos: vec![Todo { id: "a1".into(), text: "Review PR #412".into(), note: "due today".into() }],
             entries: 7,
+            can_plan: true,
             ..TrayModel::default()
         };
         assert_eq!(
@@ -211,7 +215,7 @@ mod tests {
                 "Open today in Obsidian",
                 "Open todos (1) >",
                 "-",
-                "(Plan my day)",
+                "Plan my day",
                 "(Wrap up)",
                 "(Regenerate >)",
                 "Pause check-ins >",

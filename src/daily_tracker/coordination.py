@@ -7,8 +7,8 @@ period. A flow you start yourself does not come through here.
 A flow with an open issue is left alone until someone retries or dismisses it, on
 any device. One that failed for a passing reason waits its turn (plan §8.4).
 
-The flows themselves arrive with their own phases (`flows.register`). Until then
-there are no runners and a due flow is only reported.
+Importing `flows` registers the runners. A kind of flow that is due and has none
+yet is only reported.
 """
 
 from __future__ import annotations
@@ -93,7 +93,10 @@ def backup_wanted(ctx: Ctx) -> bool:
 
 def run_headless(ctx: Ctx, runners: dict[str, Runner] | None = None) -> dict:
     """What the scheduler's fallback job does (plan §9.7). No prompts."""
-    runners = RUNNERS if runners is None else runners
+    if runners is None:
+        from . import flows  # noqa: F401  registers them
+
+        runners = RUNNERS
     result = {"flows": [], "backup": None}
     try:
         with fs.locked(ctx.state_dir / "flows.lock", timeout=1):
