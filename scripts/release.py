@@ -9,7 +9,7 @@
     release.py manifest --dist dist --version V --channel C --repo OWNER/NAME
     release.py installers --dist dist --repo OWNER/NAME --tag T --channel C
     release.py checksums --dist dist
-    release.py notes --version V
+    release.py notes --version V      (needs the full history and its tags)
     release.py stale --keep 10        (tags on stdin; prints the edge ones to delete)
 
 Standard library only: it runs before anything is installed.
@@ -38,6 +38,7 @@ ARCH = {"linux": "x86_64", "macos": "aarch64", "windows": "x86_64"}
 NOTICES = "THIRD_PARTY_NOTICES.txt"
 _NOTES_LIMIT = 20_000
 _STABLE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+_GROUPS = ("### Application Changes", "### CLI Changes")
 
 
 def parts(version: str) -> tuple[int, int, int]:
@@ -88,7 +89,8 @@ def released_changelog(text: str, version: str, date: str) -> str:
     """`## Unreleased` becomes this version's section, with an empty one above it."""
     if "## Unreleased\n" not in text:
         raise SystemExit("CHANGELOG.md has no '## Unreleased' section")
-    return text.replace("## Unreleased\n", f"## Unreleased\n\n## {version} - {date}\n", 1)
+    empty = "".join(f"{group}\n\n" for group in _GROUPS)
+    return text.replace("## Unreleased\n", f"## Unreleased\n\n{empty}## {version} - {date}\n", 1)
 
 
 def section(text: str, title: str) -> str:
@@ -97,12 +99,69 @@ def section(text: str, title: str) -> str:
     return found.group(1).strip() if found else ""
 
 
-def notes(text: str, version: str) -> str:
+def entries(text: str) -> list[tuple[str, str]]:
+    """Each top-level bullet, with the `###` heading it sits under."""
+    found: list[tuple[str, str]] = []
+    group, open_ = "", False
+    for line in text.splitlines():
+        if line.startswith("#"):
+            group, open_ = line if line.startswith("### ") else "", False
+        elif line.startswith("- "):
+            found.append((group, line))
+            open_ = True
+        elif open_ and line.startswith(" "):
+            found[-1] = (group, f"{found[-1][1]}\n{line}")
+        elif line:
+            open_ = False
+    return found
+
+
+def notes(text: str, version: str, before: str = "") -> str:
+    """What this release changed: the bullets the last one, `before`, did not have."""
     stable = bool(_STABLE.match(version))
     found = (section(text, version) if stable else "") or section(text, "Unreleased")
+    seen = {bullet for _, bullet in entries(before)}
+    lines: list[str] = []
+    last = ""
+    for group, bullet in entries(found):
+        if bullet in seen:
+            continue
+        if group != last:
+            lines += [""] * bool(lines) + [group, ""]
+            last = group
+        lines.append(bullet)
+    found = "\n".join(lines).strip()
     if len(found) > _NOTES_LIMIT:
         found = found[:_NOTES_LIMIT].rsplit("\n", 1)[0] + "\n- …"
-    return found or "No notes."
+    return found or "No notable changes."
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True,
+                          encoding="utf-8").stdout.strip()
+
+
+def previous_changelog(version: str) -> str:
+    """CHANGELOG.md as of the release this one is compared with.
+
+    An edge build follows the nearest release behind it, edge or stable. A stable one
+    follows the stable release before it, so it lists everything since then.
+    """
+    if _git("rev-parse", "--is-shallow-repository") == "true":
+        raise SystemExit("release notes need the full history: check out with fetch-depth: 0")
+    tags = _git("tag", "--list").split()
+    if _STABLE.match(version):
+        older = [t for t in tags if t.startswith("v") and _STABLE.match(t[1:])
+                 and parts(t[1:]) < parts(version)]
+        tag = max(older, key=lambda t: parts(t[1:]), default="")
+    else:
+        own = f"edge-{re.search(r'-dev\.(\d+)', version).group(1)}"
+        behind = [t for t in _git("tag", "--merged", "HEAD").split()
+                  if t != own and re.match(r"^(edge-\d+|v\d+\.\d+\.\d+)$", t)]
+        # The one with the fewest commits since.
+        tag = min(behind, key=lambda t: int(_git("rev-list", "--count", f"{t}..HEAD")),
+                  default="")
+    return _git("show", f"{tag}:CHANGELOG.md") if tag else ""
 
 
 def _read(name: str) -> str:
@@ -227,7 +286,7 @@ def artifacts(dist: Path, version: str) -> dict[str, Path]:
 
 
 def manifest(dist: Path, *, version: str, channel: str, repo: str, moved_to: str = "",
-             breaking: str = "", partial: bool = False) -> dict:
+             breaking: str = "", partial: bool = False, before: str = "") -> dict:
     files = artifacts(dist, version)
     missing = [s for s, a in ARCH.items() if f"app-{s}-{a}" not in files]
     if missing and not partial:
@@ -244,7 +303,7 @@ def manifest(dist: Path, *, version: str, channel: str, repo: str, moved_to: str
         "max_vault_schema": schema,
         "requires_migration": schema > 1,
         "breaking_notes": breaking,
-        "notes": notes(_read("CHANGELOG.md"), version),
+        "notes": notes(_read("CHANGELOG.md"), version, before),
         "artifacts": {key: {"name": path.name, "size": path.stat().st_size,
                             "sha256": sha256(path)} for key, path in files.items()},
     }
@@ -328,13 +387,15 @@ def main(argv: list[str] | None = None) -> int:
         print(package(args.os, Path(args.bin), Path(args.out), args.version))
     elif args.command == "manifest":
         manifest(Path(args.dist), version=args.version, channel=args.channel, repo=args.repo,
-                 moved_to=args.moved_to, breaking=args.breaking, partial=args.partial)
+                 moved_to=args.moved_to, breaking=args.breaking, partial=args.partial,
+                 before=previous_changelog(args.version))
     elif args.command == "installers":
         installers(Path(args.dist), repo=args.repo, tag=args.tag, channel=args.channel)
     elif args.command == "checksums":
         checksums(Path(args.dist))
     elif args.command == "notes":
-        print(notes(_read("CHANGELOG.md"), args.version))
+        print(notes(_read("CHANGELOG.md"), args.version,
+                    previous_changelog(args.version)))
     elif args.command == "stale":
         for tag in stale_edges(sys.stdin.read().split(), int(args.keep)):
             print(tag)

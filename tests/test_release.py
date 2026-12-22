@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import support  # noqa: F401 (skips without the dependencies, and finds src/)
@@ -76,8 +77,63 @@ class Changelog(unittest.TestCase):
 
     def test_a_release_closes_the_section(self):
         text = release.released_changelog(self.TEXT, "0.2.0", "2026-02-02")
-        self.assertEqual((release.section(text, "0.2.0"), release.section(text, "Unreleased")),
-                         ("- new", ""))
+        self.assertEqual(release.section(text, "0.2.0"), "- new")
+        self.assertEqual(release.entries(release.section(text, "Unreleased")), [])
+
+    def test_only_what_changed_since_the_release_before(self):
+        app, cli = "### Application Changes", "### CLI Changes"
+        before = f"## Unreleased\n\n{app}\n\n- old\n\n{cli}\n\n- `dt old`\n"
+        now = (f"## Unreleased\n\n{app}\n\n- old\n- new,\n  wrapped\n\n"
+               f"{cli}\n\n- `dt old`\n")
+        self.assertEqual(release.notes(now, "0.1.0-dev.2+abc", before),
+                         f"{app}\n\n- new,\n  wrapped")
+        self.assertEqual(release.notes(before, "0.1.0-dev.2+abc", before), "No notable changes.")
+        self.assertEqual(release.notes(now, "0.1.0"),
+                         f"{app}\n\n- old\n- new,\n  wrapped\n\n{cli}\n\n- `dt old`")
+
+    def test_the_changelog_is_grouped_with_the_application_first(self):
+        text = (ROOT / "CHANGELOG.md").read_text("utf-8")
+        found = release.section(text, "Unreleased")
+        groups = [line for line in found.splitlines() if line.startswith("### ")]
+        self.assertEqual(groups, ["### Application Changes", "### CLI Changes"])
+        self.assertTrue(all(group for group, _ in release.entries(found)))
+
+
+@unittest.skipUnless(shutil.which("git"), "needs git")
+class Previous(unittest.TestCase):
+    """Which earlier release the notes are compared with, in a throwaway repository."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.repo = Path(folder.name)
+        self.git("init", "-q")
+        patched = unittest.mock.patch.object(release, "ROOT", self.repo)
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def git(self, *args: str) -> None:
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                        "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false",
+                        "-c", "core.hooksPath=none", *args],
+                       cwd=self.repo, check=True, capture_output=True)
+
+    def commit(self, text: str, *tags: str) -> None:
+        (self.repo / "CHANGELOG.md").write_text(text, "utf-8")
+        self.git("add", "CHANGELOG.md")
+        self.git("commit", "-q", "-m", text)
+        for tag in tags:
+            self.git("tag", tag)
+
+    def test_edge_follows_the_nearest_release_and_stable_the_last_stable(self):
+        self.assertEqual((self.commit("- a", "edge-1"), release.previous_changelog(
+            "0.1.0-dev.1+abc"))[1], "")
+        self.commit("- b", "v0.1.0", "edge")
+        self.commit("- c", "edge-9")
+        self.commit("- d", "edge-10")
+        self.assertEqual(release.previous_changelog("0.1.1-dev.10+abc"), "- c")
+        self.assertEqual(release.previous_changelog("0.2.0"), "- b")
+        self.assertEqual(release.previous_changelog("0.1.0"), "")
 
 
 class Files(unittest.TestCase):
