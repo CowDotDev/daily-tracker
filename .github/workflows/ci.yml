@@ -71,3 +71,23 @@ jobs:
       - run: uv sync --locked
 
       - run: uv run python -m unittest discover -s tests
+
+  rust:
+    # Linux only: the accessibility goldens come from Linux, and macOS and Windows are
+    # untried. The renders are not compared here (design/render-screens.sh --check).
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned toolchain
+        run: rustup toolchain install # version and components from rust-toolchain.toml
+
+      - run: cargo fmt --check
+
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - run: cargo test --locked --workspace
