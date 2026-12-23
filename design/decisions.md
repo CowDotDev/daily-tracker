@@ -344,3 +344,10 @@ For the core phases; not needed for the design gallery, which uses mock data.
 - A cost estimate for regenerating any section, not only for open issues (EDT-04).
 - A redaction count in the capture result (CAP-05).
 - Cancelling an update before it installs (UPD-03).
+
+## 2026-12-23 · Native windows on macOS and Windows (seen on a Mac)
+
+| What | Decision |
+|---|---|
+| macOS title bar | The system's own title bar, above the content. This replaces "traffic lights over the content" in `DESIGN.md` §11: nothing made room for them, so they covered what was under them. |
+| Quick capture window | Where it is a native window, the panel fills it, square and without a shadow, and the window is as tall as the panel. An open list makes it 420 tall. The Wayland overlay is unchanged. |

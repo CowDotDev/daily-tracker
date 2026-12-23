@@ -695,6 +695,25 @@ fn footer_hint(ui: &Ui, s: &Capture) -> String {
 
 /// The panel. The design gallery draws exactly this.
 pub fn panel(ui: &mut Ui, s: &Capture) -> El {
+    layout(ui, s, true)
+}
+
+/// Quick capture as the whole of a native window, where there are no overlays. The window
+/// is as tall as what this lays out, so nothing here may stretch to fill it.
+pub fn window(mut ui: Ui, s: &Capture) -> El {
+    let content = layout(&mut ui, s, false);
+    let mut page = col().w_full().fill(ui.k.c.bg_base).child(keeps_keys::<Capture>(content));
+    if s.list_open() {
+        // A list is drawn over the window and can't reach past it, so make room. A click
+        // anywhere in that room closes it.
+        page = page.min_h(window::CAPTURE_MAX_HEIGHT).hit();
+    }
+    // Not `rune_kit::root`, which fills the window.
+    rune::el().w_full().child(page).children(ui.layer)
+}
+
+/// `floating` draws the card over other windows; otherwise it is the window itself.
+fn layout(ui: &mut Ui, s: &Capture, floating: bool) -> El {
     let w = words(s.kind());
     let mut body = col().w_full().gap(space::SM);
     let picker = (!s.read_only).then(|| saves_on_enter(tabs(ui, s)).animated_changes());
@@ -790,11 +809,15 @@ pub fn panel(ui: &mut Ui, s: &Capture) -> El {
     }
     let body = body.child(rest);
     let footer = col().w_full().child(footer.instant_changes());
-    let panel = ui.panel(WIDTH, Some(header(ui, s)), body, Some(footer)).hit().time_scale(PACE);
-    let panel = panel.on_key_preview(|s: &mut Capture, event, tx| s.key(event, tx));
+    let head = Some(header(ui, s));
+    let panel =
+        if floating { ui.panel(WIDTH, head, body, Some(footer)) } else { ui.sheet(WIDTH, head, body, Some(footer)) };
+    let panel = panel.hit().time_scale(PACE).on_key_preview(|s: &mut Capture, event, tx| s.key(event, tx));
     let mut out = col().gap(space::MD).child(panel);
     if let Some(toast) = &s.toast {
-        out = out.child(Toast::new("saved", toast.clone()).build(&ui.k).hit());
+        let toast = Toast::new("saved", toast.clone()).build(&ui.k).hit();
+        // A window has no margin around the card for the toast to sit in.
+        out = out.child(if floating { toast } else { col().padding(space::MD).pt(0.0).child(toast) });
     }
     keeps_keys::<Capture>(out)
 }

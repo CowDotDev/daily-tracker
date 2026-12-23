@@ -25,7 +25,7 @@ use daily_tracker_app::idle::Idle;
 use daily_tracker_app::issue::{self, IssuePanel};
 use daily_tracker_app::menu::{TrayModel, menu};
 use daily_tracker_app::settings::{self, Settings, default_accelerator};
-use daily_tracker_app::ui::{Ui, keeps_keys};
+use daily_tracker_app::ui::{FRAME, Ui, keeps_keys};
 use daily_tracker_app::update::{self, Update};
 use daily_tracker_app::watch::{self, Watch};
 use daily_tracker_app::{APP_ID, ipc};
@@ -38,12 +38,11 @@ use rune::{
 
 const NAME: &str = "daily-tracker";
 const FALLBACK: (f32, f32) = (460.0, 360.0);
-/// Surfaces leave room around the panel for its shadow.
-const CAPTURE_WINDOW: (f32, f32) = (window::CAPTURE.0 + 2.0 * space::XL, 470.0);
-/// The overlay keeps one size, tall enough for any tab with a list open. A compositor
-/// animates a layer surface that changes size, stretching what is in it. Only the panel
-/// takes the pointer, so the empty part below it clicks through.
-const CAPTURE_SURFACE: (f32, f32) = (CAPTURE_WINDOW.0, 640.0);
+/// The overlay leaves room around the panel for its shadow, and keeps one size, tall enough
+/// for any tab with a list open. A compositor animates a layer surface that changes size,
+/// stretching what is in it. Only the panel takes the pointer, so the empty part below it
+/// clicks through.
+const CAPTURE_SURFACE: (f32, f32) = (window::CAPTURE.0 + 2.0 * space::XL, 640.0);
 const CHECK_IN_SURFACE: (f32, f32) = (window::CHECK_IN_WIDTH + 2.0 * space::XL, 330.0);
 const SETTINGS_SMALLEST: (f32, f32) = (640.0, 420.0);
 
@@ -76,8 +75,8 @@ fn capture_view(s: &Capture, cx: &mut Cx<Capture>) -> El {
 
 /// The main window: capture where there are no overlays, and the tray's stand-in.
 fn main_view(s: &Capture, cx: &mut Cx<Capture>) -> El {
-    let Some(found) = &s.fallback else { return capture_view(s, cx) };
     let mut ui = ui(cx, s.dark, s.mac);
+    let Some(found) = &s.fallback else { return capture::window(ui, s) };
     ui.compact = false;
     let page = fallback::page(&mut ui, found, s.fallback_more, true);
     let page = rune::col().w_full().h_full().fill(ui.k.c.bg_base).child(page);
@@ -418,11 +417,15 @@ fn main() {
 
     // Wayland can't place a window, so quick capture is a layer-shell panel there.
     let wayland = cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_some();
-    let size = if wayland { FALLBACK } else { CAPTURE_WINDOW };
+    let size = if wayland { FALLBACK } else { window::CAPTURE };
     let spec = AppSpec { fonts: FONTS, families: FAMILIES, ..AppSpec::new(NAME, size, Capture::default, main_view) };
     let mac = cfg!(target_os = "macos");
     let accelerator = hotkey.clone().unwrap_or_else(|| default_accelerator(mac).into());
-    let mut app = App::new(spec).with_state(Capture::connected(tx.clone())).windowless();
+    let mut app = App::new(spec).with_state(Capture::connected(tx.clone())).chrome(FRAME).windowless();
+    // Elsewhere this window is quick capture, which is only as tall as what it shows.
+    if !wayland {
+        app = app.fit_content_height();
+    }
     // On Wayland the portal takes it once, and the compositor decides the keys.
     if wayland {
         app = app.global_shortcut_named(&accelerator, "capture", "Quick capture", |_: &mut Capture, _: &mut Tx| {
@@ -493,7 +496,7 @@ fn main() {
             take_hotkey(&app, &held, keys)
         }));
     }
-    let page = App::new(spec).with_state(state).windowless().float_on_open().on_close_request(
+    let page = App::new(spec).with_state(state).chrome(FRAME).windowless().float_on_open().on_close_request(
         |_: &mut Settings, _: &mut Tx| {
             send(Msg::Settings(settings::Event::Closed));
             CloseResponse::Close
@@ -506,12 +509,15 @@ fn main() {
         families: FAMILIES,
         ..AppSpec::new("Update — daily-tracker", window::UPDATE, Update::default, update_view)
     };
-    let page = App::new(spec).with_state(Update::connected(tx.clone())).windowless().float_on_open().on_close_request(
-        |_: &mut Update, _: &mut Tx| {
+    let page = App::new(spec)
+        .with_state(Update::connected(tx.clone()))
+        .chrome(FRAME)
+        .windowless()
+        .float_on_open()
+        .on_close_request(|_: &mut Update, _: &mut Tx| {
             send(Msg::Update(update::Event::Closed));
             CloseResponse::Close
-        },
-    );
+        });
     let (updates, _) = app.window(WindowSpec::from_app("update", page));
 
     let spec = AppSpec {
@@ -519,13 +525,15 @@ fn main() {
         families: FAMILIES,
         ..AppSpec::new("Needs attention — daily-tracker", window::ISSUE, IssuePanel::default, issue_view)
     };
-    let page =
-        App::new(spec).with_state(IssuePanel::connected(tx.clone())).windowless().float_on_open().on_close_request(
-            |_: &mut IssuePanel, _: &mut Tx| {
-                send(Msg::Issue(issue::Event::Closed));
-                CloseResponse::Close
-            },
-        );
+    let page = App::new(spec)
+        .with_state(IssuePanel::connected(tx.clone()))
+        .chrome(FRAME)
+        .windowless()
+        .float_on_open()
+        .on_close_request(|_: &mut IssuePanel, _: &mut Tx| {
+            send(Msg::Issue(issue::Event::Closed));
+            CloseResponse::Close
+        });
     let (issues, _) = app.window(WindowSpec::from_app("issue", page));
 
     let spec = AppSpec {
@@ -534,7 +542,7 @@ fn main() {
         min_size: Some(window::EDITOR_MIN),
         ..AppSpec::new("daily-tracker", window::EDITOR, Editor::default, editor_view)
     };
-    let page = App::new(spec).with_state(Editor::connected(tx.clone())).windowless().on_close_request(
+    let page = App::new(spec).with_state(Editor::connected(tx.clone())).chrome(FRAME).windowless().on_close_request(
         |_: &mut Editor, _: &mut Tx| {
             send(Msg::Editor(editor::Event::Closed));
             CloseResponse::Close
