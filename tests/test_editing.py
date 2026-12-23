@@ -277,7 +277,8 @@ class OpenInTheApp(Sandbox):
 
     def test_without_an_app_your_editor_opens(self):
         self.assertEqual(self.edit()["opened"], "system")
-        self.assertEqual(self.opened, [[str(self.vault / "Notes/plan.md")]])
+        # macOS asks `open -t`; the note is last on every system.
+        self.assertEqual([command[-1] for command in self.opened], [str(self.vault / "Notes/plan.md")])
 
     def test_another_vaults_note_opens_in_your_editor(self):
         self.serve({"ok": False, "error": "other_vault"})
