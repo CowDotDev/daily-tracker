@@ -27,7 +27,60 @@ fetch() { # url file sha256
     [ "$(checksum "$2")" = "$3" ] || fail "$1 does not match its checksum"
 }
 
+# Where uv's installer puts uv: the same choices, in the same order.
+uv_folder() {
+    forced=${UV_INSTALL_DIR:-${UV_UNMANAGED_INSTALL:-}}
+    if [ -n "$forced" ]; then
+        echo "$forced"
+    elif [ -n "${XDG_BIN_HOME:-}" ]; then
+        echo "$XDG_BIN_HOME"
+    elif [ -n "${XDG_DATA_HOME:-}" ]; then
+        echo "$XDG_DATA_HOME/../bin"
+    else
+        echo "$HOME/.local/bin"
+    fi
+}
+
+# `dt` is no use if your shell cannot find it: say what to add, and where. Only say it;
+# your shell's files are yours to edit.
+path_hint() { # folder path
+    case ":$2:" in
+    *":$1:"* | *":$1/:"*) return ;;
+    esac
+    folder=$1
+    case $folder in
+    "$HOME"/*) folder="\$HOME${folder#"$HOME"}" ;;
+    esac
+    line="export PATH=\"$folder:\$PATH\""
+    shell=${SHELL:-}
+    case ${shell##*/} in
+    zsh) file=${ZDOTDIR:-$HOME}/.zshrc ;;
+    bash)
+        file=$HOME/.bashrc
+        # A Mac's terminal starts a login shell, which reads the first of these it finds.
+        if [ "$(uname -s)" = Darwin ]; then
+            file=$HOME/.bash_profile
+            for found in "$HOME/.profile" "$HOME/.bash_login" "$HOME/.bash_profile"; do
+                [ ! -f "$found" ] || file=$found
+            done
+        fi
+        ;;
+    fish)
+        file=${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish
+        line="fish_add_path \"$folder\""
+        ;;
+    *) file=$HOME/.profile ;;
+    esac
+    case $file in
+    "$HOME"/*) file="~${file#"$HOME"}" ;;
+    esac
+    printf '\n%s is not on your PATH, so your terminal will not find dt.\n' "$1"
+    printf 'Add this line to %s, then open a new terminal:\n\n    %s\n\n' "$file" "$line"
+}
+
 main() {
+    # What your shell searches. This script adds to its own PATH further down.
+    started_path=$PATH
     repo='@REPO@'
     channel=${DT_CHANNEL:-@CHANNEL@}
     case $channel in stable | edge) ;; *) fail "DT_CHANNEL is stable or edge" ;; esac
@@ -45,10 +98,11 @@ main() {
     from="$base/releases/download/@TAG@"
 
     if ! command -v uv >/dev/null 2>&1; then
-        PATH="$HOME/.local/bin:$PATH"
+        PATH="$(uv_folder):$HOME/.local/bin:$PATH"
         if ! command -v uv >/dev/null 2>&1; then
             echo "Installing uv (https://docs.astral.sh/uv/)"
-            curl -LsSf https://astral.sh/uv/install.sh | sh
+            # Your shell's files are yours to edit; uv's installer is told the same.
+            curl -LsSf https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 sh
         fi
     fi
 
@@ -81,11 +135,8 @@ main() {
     "$dt" app start || true
     "$dt" doctor || true
 
-    case ":$PATH:" in
-    *":${XDG_BIN_HOME:-$HOME/.local/bin}:"*) ;;
-    *) echo "Add ${XDG_BIN_HOME:-$HOME/.local/bin} to your PATH to use dt." ;;
-    esac
     echo "Installed. The app also starts each time you sign in."
+    path_hint "${XDG_BIN_HOME:-$HOME/.local/bin}" "$started_path"
 }
 
 main "$@"

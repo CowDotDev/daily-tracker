@@ -71,6 +71,10 @@ app in your user folders, starts the app and has it start when you sign in, asks
 (press Enter to do that yourself, [below](#set-up-your-notes)), and ends with
 `dt doctor`. The download is checked against a build attestation before it is used.
 
+On Linux and macOS `dt` goes in `~/.local/bin` (or `$XDG_BIN_HOME`). If your shell does
+not search that folder, as on a new Mac, the installer ends with the line to add to your
+shell's startup file.
+
 Once there are notes, a fallback job is also set up (by the installer or by `dt init`):
 it writes summaries and backs up when the app is closed. `dt schedule uninstall` removes
 it.
