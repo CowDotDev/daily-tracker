@@ -1,14 +1,14 @@
-# Releases (plan §16.3). Every push to main that passes CI becomes an edge build; raising
-# VERSION, or the "Run workflow" button, makes a stable one. The work that can be tried
-# on a desk is in scripts/release.py.
+# Releases (plan §16.3). Pushes to main that pass CI become an edge build, one for all that
+# arrive close together; raising VERSION, or the "Run workflow" button, makes a stable one.
+# The work that can be tried on a desk is in scripts/release.py.
 #
 # The updater trusts exactly this workflow on refs/heads/main (src/daily_tracker/attest.py):
 # renaming the file or releasing from a tag trigger would make every build refused.
 name: release
 
 on:
-  # zizmor: what runs is a commit already on main of this repository, after CI passed on
-  # it: the `plan` job refuses anything else.
+  # zizmor: what runs is the head of main of this repository, after CI passed on it: the
+  # `settle` job picks nothing else.
   workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [ci]
     types: [completed]
@@ -23,18 +23,55 @@ on:
 
 permissions: {}
 
+# One release at a time. GitHub keeps only the newest waiting run, which loses nothing: each
+# releases the head of main. Runs that release nothing (the weekly scan's, a fork's) stay
+# out of the queue, so they never replace one that would.
 concurrency:
-  group: release
+  group: >-
+    ${{ (github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push')
+    && 'release' || github.run_id }}
   cancel-in-progress: false
 
+env:
+  # A push is released once main has had nothing new for this long. CI alone takes about
+  # this much of it. The button does not wait.
+  QUIET_MINUTES: "15"
+
 jobs:
-  plan:
-    # Never for a fork's run, and the button only counts on main.
+  settle:
+    # Never for a fork's run, and the button only counts on main. A failed CI run still
+    # gets here: it may have replaced a waiting run for commits that can be released.
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
+      (github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read # whether CI passed, and whether the button is waiting
+    outputs:
+      sha: ${{ steps.settle.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: settle
+        shell: bash # for pipefail: tee must not hide a failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          else
+            python3 scripts/release.py settle --repo "$GITHUB_REPOSITORY" \
+              --quiet-minutes "$QUIET_MINUTES" | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  plan:
+    needs: settle
+    if: needs.settle.outputs.sha != ''
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -47,13 +84,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ needs.settle.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - id: plan
+        shell: bash # for pipefail: tee must not hide a failure
         env:
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          SHA: ${{ needs.settle.outputs.sha }}
           EVENT: ${{ github.event_name == 'workflow_dispatch' && 'dispatch' || 'push' }}
           BUMP: ${{ inputs.bump || 'none' }}
         run: |
@@ -199,12 +237,29 @@ jobs:
           python3 scripts/release.py checksums --dist dist
           python3 scripts/release.py notes --version "$VERSION" > notes.md
 
+      # GitHub answers 403 to a release of a commit whose workflows differ from main's, as
+      # this token may not be allowed to change workflows. After a push, the newer commit
+      # has a run of its own, which releases both.
+      - id: current
+        run: |
+          git fetch --quiet origin main
+          if git diff --quiet "$SHA" FETCH_HEAD -- .github/workflows; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "::error::main changed its workflows during this build. Run it again."
+            exit 1
+          else
+            echo "::notice::main changed its workflows during this build; the next run releases it"
+          fi
+
       - id: attest
+        if: steps.current.outputs.publish == 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*
 
       - name: Publish
+        if: steps.current.outputs.publish == 'true'
         env:
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
@@ -219,7 +274,7 @@ jobs:
           fi
 
       - name: Move the rolling edge release
-        if: needs.plan.outputs.channel == 'edge'
+        if: needs.plan.outputs.channel == 'edge' && steps.current.outputs.publish == 'true'
         run: |
           rolling=(dist/manifest.json dist/attestation.sigstore.json dist/install.sh dist/install.ps1)
           if ! gh release view edge >/dev/null 2>&1; then
@@ -229,7 +284,7 @@ jobs:
           gh release upload edge "${rolling[@]}" --clobber
 
       - name: Keep the last ten edge builds
-        if: needs.plan.outputs.channel == 'edge'
+        if: needs.plan.outputs.channel == 'edge' && steps.current.outputs.publish == 'true'
         run: |
           gh release list --limit 100 --json tagName --jq '.[].tagName' |
             python3 scripts/release.py stale --keep 10 |

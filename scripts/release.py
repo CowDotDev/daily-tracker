@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """What the release workflow does, apart from building and uploading (plan §16.3).
 
+    release.py settle --repo OWNER/NAME --quiet-minutes 15     (prints sha=, empty: none)
     release.py plan --sha SHA --run N [--event push|dispatch] [--bump patch|minor|major]
     release.py bump --version X.Y.Z
     release.py stamp --version V --repo OWNER/NAME --channel stable|edge --commit SHA
@@ -28,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -78,6 +80,30 @@ def plan(current: str, tags: list[str], *, sha: str, run: int, event: str = "pus
     coming = bumped(current, "patch") if taken else current
     return {"channel": "edge", "version": f"{coming}-dev.{run}+{sha[:7]}",
             "tag": f"edge-{run}", "bumped": False}
+
+
+def settle(quiet: int, *, head, released, passed, button_waiting, now=time.time,
+           sleep=time.sleep) -> tuple[str, str]:
+    """The commit a push releases once merging stops: (sha, "") or ("", why none).
+
+    Always the head of main, whichever push started the run: CI finishes out of order, and
+    GitHub refuses the workflow's token a release of an older commit with other workflows.
+    `quiet` is in seconds. `head` gives (sha, when it was committed).
+    """
+    while True:
+        # GitHub keeps one run waiting per group, so this one must not hold it up.
+        if button_waiting():
+            return "", "a release asked for with the button is waiting; it takes these commits"
+        sha, committed = head()
+        left = committed + quiet - now()
+        if left <= 0:
+            break
+        sleep(min(left, 60))
+    if released(sha):
+        return "", f"{sha[:7]} is already released"
+    if not passed(sha):
+        return "", f"CI has not passed on {sha[:7]}; the run that follows its CI releases it"
+    return sha, ""
 
 
 def stale_edges(tags: list[str], keep: int) -> list[str]:
@@ -139,6 +165,34 @@ def notes(text: str, version: str, before: str = "") -> str:
 def _git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True,
                           encoding="utf-8").stdout.strip()
+
+
+def _gh(path: str, jq: str) -> str:
+    return subprocess.run(["gh", "api", path, "--jq", jq], check=True, capture_output=True,
+                          encoding="utf-8").stdout.strip()
+
+
+def _head(repo: str) -> tuple[str, float]:
+    sha, date = _gh(f"repos/{repo}/commits/main", '.sha + " " + .commit.committer.date').split()
+    return sha, dt.datetime.fromisoformat(date.replace("Z", "+00:00")).timestamp()
+
+
+def _released(sha: str) -> bool:
+    tags = _git("ls-remote", "--tags", "origin").splitlines()
+    return any(line.startswith(sha) and re.search(r"refs/tags/(edge-\d+|v\d+\.\d+\.\d+)(\^\{\})?$",
+                                                  line) for line in tags)
+
+
+def _passed(repo: str, sha: str) -> bool:
+    path = (f"repos/{repo}/actions/workflows/ci.yml/runs"
+            f"?head_sha={sha}&branch=main&event=push&per_page=1")
+    return _gh(path, ".workflow_runs[0].conclusion") == "success"
+
+
+def _button_waiting(repo: str) -> bool:
+    path = f"repos/{repo}/actions/workflows/release.yml/runs?event=workflow_dispatch&per_page=10"
+    found = _gh(path, ".workflow_runs[].status").split()
+    return any(status in ("queued", "pending", "requested", "waiting") for status in found)
 
 
 def previous_changelog(version: str) -> str:
@@ -347,6 +401,7 @@ def main(argv: list[str] | None = None) -> int:
             added.add_argument(f"--{option}", required=True)
         return added
 
+    command("settle", "repo", "quiet-minutes")
     planned = command("plan", "sha", "run")
     planned.add_argument("--event", default="push", choices=["push", "dispatch"])
     planned.add_argument("--bump", default="none", choices=["none", "patch", "minor", "major"])
@@ -364,7 +419,15 @@ def main(argv: list[str] | None = None) -> int:
     command("stale", "keep")
     args = parser.parse_args(argv)
 
-    if args.command == "plan":
+    if args.command == "settle":
+        repo = args.repo
+        sha, why = settle(int(args.quiet_minutes) * 60, head=lambda: _head(repo),
+                          released=_released, passed=lambda sha: _passed(repo, sha),
+                          button_waiting=lambda: _button_waiting(repo))
+        print(f"sha={sha}")
+        if why:
+            print(f"::notice::No release from this run: {why}", file=sys.stderr)
+    elif args.command == "plan":
         tags = subprocess.run(["git", "tag", "--list"], cwd=ROOT, check=True,
                               capture_output=True, text=True).stdout.split()
         found = plan(_read("VERSION").strip(), tags, sha=args.sha, run=int(args.run),

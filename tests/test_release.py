@@ -67,6 +67,46 @@ class Planning(unittest.TestCase):
         self.assertEqual(release.stale_edges(tags, 10), ["edge-2", "edge-1"])
 
 
+class Settling(unittest.TestCase):
+    """When a push releases, and what (the clock only moves when it sleeps)."""
+
+    def settle(self, merges, *, released=(), failed=(), button_at=None):
+        clock = [0]
+
+        def head():
+            when, sha = max(m for m in merges if m[0] <= clock[0])
+            return sha, when
+
+        def sleep(seconds):
+            clock[0] += seconds
+
+        sha, why = release.settle(
+            900, head=head, released=lambda s: s in released, passed=lambda s: s not in failed,
+            button_waiting=lambda: button_at is not None and clock[0] >= button_at,
+            now=lambda: clock[0], sleep=sleep)
+        return sha, why, clock[0]
+
+    def test_it_waits_for_merging_to_stop_and_takes_the_last(self):
+        self.assertEqual(self.settle([(0, "a")]), ("a", "", 900))
+        # Each merge starts the wait again; one run releases all three.
+        self.assertEqual(self.settle([(0, "a"), (600, "b"), (1200, "c")]), ("c", "", 2100))
+
+    def test_no_release(self):
+        for found, why in ((self.settle([(0, "a")], released={"a"}), "already released"),
+                           (self.settle([(0, "a")], failed={"a"}), "CI has not passed"),
+                           (self.settle([(0, "a")], button_at=120), "the button")):
+            self.assertEqual(found[0], "")
+            self.assertIn(why, found[1])
+        self.assertEqual(found[2], 120)  # it makes way at once, not after the wait
+
+    def test_only_release_tags_count_as_released(self):
+        listed = ("aaa\trefs/tags/edge-3\nbbb\trefs/tags/v1.0.0^{}\n"
+                  "ccc\trefs/tags/edge\nddd\trefs/tags/mine")
+        with unittest.mock.patch.object(release, "_git", return_value=listed):
+            self.assertEqual([release._released(s) for s in ("aaa", "bbb", "ccc", "ddd", "eee")],
+                             [True, True, False, False, False])
+
+
 class Changelog(unittest.TestCase):
     TEXT = "# Changelog\n\n## Unreleased\n\n- new\n\n## 0.1.0 - 2026-01-01\n\n- first\n"
 
