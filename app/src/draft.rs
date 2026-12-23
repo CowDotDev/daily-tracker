@@ -13,6 +13,20 @@ pub struct Draft {
     pub time: String,
 }
 
+/// A note's unsaved text, and the hash of the file it was typed over.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoteDraft {
+    pub base_hash: String,
+    pub front: String,
+    pub body: String,
+}
+
+/// A short, stable file name for a note's path (FNV-1a).
+fn note_name(path: &str) -> String {
+    let hash = path.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
+    format!("editor-{hash:016x}.json")
+}
+
 pub struct Drafts {
     folder: PathBuf,
 }
@@ -44,6 +58,12 @@ impl Drafts {
         plain.then(|| self.folder.join(format!("{vault_id}.draft.json")))
     }
 
+    /// Another file the app keeps for a vault, beside its draft.
+    pub fn beside(&self, vault_id: &str, name: &str) -> Option<PathBuf> {
+        self.path(vault_id)?;
+        Some(self.folder.join(format!("{vault_id}.{name}")))
+    }
+
     pub fn load(&self, vault_id: &str) -> Option<Draft> {
         let value: Value = serde_json::from_slice(&std::fs::read(self.path(vault_id)?).ok()?).ok()?;
         let field = |name: &str| value[name].as_str().map(str::to_owned);
@@ -57,6 +77,32 @@ impl Drafts {
         let temporary = path.with_extension("new");
         write_private(&temporary, body.as_bytes())?;
         std::fs::rename(temporary, path)
+    }
+
+    /// The unsaved text of the note at `path`, if any.
+    pub fn load_note(&self, vault_id: &str, path: &str) -> Option<NoteDraft> {
+        let file = self.beside(vault_id, &note_name(path))?;
+        let value: Value = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+        let field = |name: &str| value[name].as_str().map(str::to_owned);
+        if field("path")? != path {
+            return None;
+        }
+        Some(NoteDraft { base_hash: field("base_hash")?, front: field("front")?, body: field("body")? })
+    }
+
+    pub fn save_note(&self, vault_id: &str, path: &str, draft: &NoteDraft) -> std::io::Result<()> {
+        let Some(file) = self.beside(vault_id, &note_name(path)) else { return Ok(()) };
+        std::fs::create_dir_all(&self.folder)?;
+        let body = json!({"path": path, "base_hash": draft.base_hash, "front": draft.front, "body": draft.body});
+        let temporary = file.with_extension("new");
+        write_private(&temporary, body.to_string().as_bytes())?;
+        std::fs::rename(temporary, file)
+    }
+
+    pub fn clear_note(&self, vault_id: &str, path: &str) {
+        if let Some(file) = self.beside(vault_id, &note_name(path)) {
+            let _ = std::fs::remove_file(file);
+        }
     }
 
     pub fn clear(&self, vault_id: &str) {

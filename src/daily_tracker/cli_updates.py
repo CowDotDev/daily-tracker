@@ -228,7 +228,8 @@ def register(app: typer.Typer, responding) -> None:
         with responding(as_json) as response:
             done = updates.bootstrap(repo, channel, login=login, say=_say(response.json))
             response.send(done, [f"Installed {done['version']}", f"  dt   {done['dt']}",
-                                 f"  app  {done['app']}"])
+                                 f"  app  {done['app']}"]
+                          + [f"warning: {w}" for w in done["warnings"]])
 
     @dev_app.command("link")
     def link(path: Annotated[str, typer.Argument(help="The checkout.")],

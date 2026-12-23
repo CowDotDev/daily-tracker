@@ -31,6 +31,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Copy",
@@ -54,6 +55,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Dismiss",
@@ -61,17 +63,25 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Open sign-in help",
               "role": "button"
             },
             {
-              "actions": [
-                "focus"
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus"
+                  ],
+                  "name": "Retry",
+                  "role": "button"
+                }
               ],
-              "name": "Retry",
-              "role": "button"
+              "key": "issue-primary",
+              "role": "group"
             }
           ],
           "key": "shot",

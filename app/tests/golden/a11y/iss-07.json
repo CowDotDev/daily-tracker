@@ -17,14 +17,22 @@
               "role": "label"
             },
             {
-              "actions": [
-                "focus"
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus"
+                  ],
+                  "name": "Cancel",
+                  "role": "button"
+                }
               ],
-              "name": "Cancel",
-              "role": "button"
+              "key": "issue-primary",
+              "role": "group"
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Use Sonnet 5.5",

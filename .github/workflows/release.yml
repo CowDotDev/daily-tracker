@@ -182,6 +182,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.sha }}
+          fetch-depth: 0 # the notes are compared with the release before
           persist-credentials: false
 
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -220,12 +221,12 @@ jobs:
       - name: Move the rolling edge release
         if: needs.plan.outputs.channel == 'edge'
         run: |
-          rolling="dist/manifest.json dist/attestation.sigstore.json dist/install.sh dist/install.ps1"
+          rolling=(dist/manifest.json dist/attestation.sigstore.json dist/install.sh dist/install.ps1)
           if ! gh release view edge >/dev/null 2>&1; then
             gh release create edge --target "$SHA" --prerelease --latest=false \
               --title "Latest edge build" --notes "Where devices on the edge channel look."
           fi
-          gh release upload edge $rolling --clobber
+          gh release upload edge "${rolling[@]}" --clobber
 
       - name: Keep the last ten edge builds
         if: needs.plan.outputs.channel == 'edge'

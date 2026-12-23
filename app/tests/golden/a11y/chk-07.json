@@ -9,11 +9,23 @@
               "role": "label"
             },
             {
-              "actions": [
-                "focus"
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "expand"
+                  ],
+                  "hasPopup": "menu",
+                  "name": "More options",
+                  "role": "button",
+                  "states": [
+                    "collapsed"
+                  ]
+                }
               ],
-              "name": "More options",
-              "role": "button"
+              "key": "wrapup-more-trigger",
+              "role": "group"
             },
             {
               "name": "120 seconds left",

@@ -10,6 +10,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Bold",
@@ -17,6 +18,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Italic",
@@ -24,6 +26,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Inline code",
@@ -31,6 +34,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Link",
@@ -38,6 +42,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Checkbox",
@@ -45,50 +50,99 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Code block",
               "role": "button"
             },
             {
-              "actions": [
-                "focus"
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "expand"
+                  ],
+                  "hasPopup": "menu",
+                  "name": "More",
+                  "role": "button",
+                  "states": [
+                    "collapsed"
+                  ]
+                }
               ],
-              "name": "More",
-              "role": "button"
-            },
-            {
-              "name": "▸ Properties",
-              "role": "label"
-            },
-            {
-              "name": "meeting · 2026-03-09 14:00",
-              "role": "label"
+              "key": "more-trigger",
+              "role": "group"
             },
             {
               "actions": [
-                "click"
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
               ],
-              "name": "Note",
-              "role": "multiline-text-input",
-              "selection": [
-                10,
-                0,
-                10,
-                0
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Properties",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "meeting · 2026-03-09 14:00",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "set-value",
+                    "replace-selected-text",
+                    "set-text-selection",
+                    "scroll-into-view"
+                  ],
+                  "key": "editor",
+                  "name": "Note",
+                  "role": "multiline-text-input",
+                  "selection": [
+                    3,
+                    0,
+                    3,
+                    0
+                  ],
+                  "value": "Sprint planning\nAgenda\n\nNotes\n\nDecisions\n\nAction Items\n☐\n"
+                }
+              ],
+              "key": "editor-scroll",
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
               ],
               "states": [
-                "read-only"
-              ],
-              "value": "Sprint planning\nAgenda\n\nNotes\n\nDecisions\n\nAction Items\n☐\n"
+                "clips"
+              ]
             },
             {
               "name": "Meetings/2026/2026-03-09 Sprint planning.md",
               "role": "label"
             },
             {
-              "name": "Saved 14:00",
-              "role": "label"
+              "children": [
+                {
+                  "name": "Ln 7 · Saved 14:00",
+                  "role": "label"
+                }
+              ],
+              "key": "save-state",
+              "role": "group"
             }
           ],
           "key": "shot",

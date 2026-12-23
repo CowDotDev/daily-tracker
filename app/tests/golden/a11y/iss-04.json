@@ -39,7 +39,9 @@
             },
             {
               "actions": [
-                "focus"
+                "click",
+                "focus",
+                "expand"
               ],
               "key": "trigger",
               "name": "Show details",
@@ -50,6 +52,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Dismiss",
@@ -57,17 +60,25 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Open note",
               "role": "button"
             },
             {
-              "actions": [
-                "focus"
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus"
+                  ],
+                  "name": "Retry",
+                  "role": "button"
+                }
               ],
-              "name": "Retry",
-              "role": "button"
+              "key": "issue-primary",
+              "role": "group"
             }
           ],
           "key": "shot",

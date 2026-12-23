@@ -10,6 +10,7 @@ import datetime as dt
 import json
 import os
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -65,7 +66,9 @@ class Updating(Sandbox):
         elif layout.mac():
             from daily_tracker.platform import app_install
 
-            self.patch(app_install.subprocess, "run", mock.Mock(return_value=mock.Mock(returncode=0)))
+            # Only app_install's: the developer-mode tests run a real git.
+            self.patch(app_install, "subprocess",
+                       mock.Mock(run=mock.Mock(return_value=mock.Mock(returncode=0))))
         self.moment = dt.datetime(2026, 12, 21, 12, 0).astimezone()
         self.patch(update_state, "now", lambda: self.moment)
 
@@ -437,6 +440,36 @@ class Installing(Updating):
         self.assertEqual(theirs.read_text(), "someone else's")
         self.assertEqual(self.server.requests, [])
 
+    def scheduled(self) -> bool:
+        return any(c[1:] == ["schedule", "install"] for c in self.programs.ran)
+
+    def test_the_fallback_job_is_installed_once_there_is_a_vault(self):
+        self.server.publish("0.1.0")
+        updates.bootstrap(REPO, "stable")
+        self.assertFalse(self.scheduled())  # `dt init` will do it
+        self.init()
+        done = updates.bootstrap(REPO, "stable")
+        self.assertTrue(self.scheduled())
+        self.assertEqual(done["warnings"], [])
+
+    def test_the_installed_app_is_started_once(self):
+        self.fails("no_app", processes.open_app)
+        self.server.publish("0.1.0")
+        updates.bootstrap(REPO, "stable")
+        os.environ["WAYLAND_DISPLAY"] = "wayland-1"
+        self.assertTrue(processes.open_app())
+        self.assertFalse(processes.open_app())
+        self.assertEqual(self.app.started, ["0.1.0"])
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "only Linux can lack a desktop")
+    def test_the_app_is_not_started_without_a_desktop(self):
+        self.server.publish("0.1.0")
+        updates.bootstrap(REPO, "stable")
+        for name in ("DISPLAY", "WAYLAND_DISPLAY"):
+            os.environ.pop(name, None)
+        self.fails("no_desktop", processes.open_app)
+        self.assertEqual(self.app.started, [])
+
     def test_no_release_yet(self):
         self.fails("no_release", updates.bootstrap, REPO, "stable")
 
@@ -596,8 +629,10 @@ class DevMode(Updating):
         self.built.clear()
 
     def test_linking(self):
+        self.init()
         done = devmode.link(str(self.checkout))
         self.assertEqual(done["warnings"], [])
+        self.assertTrue(any(c[1:] == ["schedule", "install"] for c in self.programs.ran))
         self.assertEqual(self.in_use(), ("0.1.0", "0.1.0"))
         self.assertEqual(self.git(self.checkout, "config", "core.hooksPath"), ".githooks")
         found = updates.status()

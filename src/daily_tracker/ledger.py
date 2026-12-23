@@ -5,6 +5,7 @@ Only the owning device writes its file, so sync never has to merge one.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 
@@ -54,6 +55,41 @@ def append(ctx: Ctx, kind: str, record: dict) -> vault.Written:
     path = f"{folder(kind, month)}/{ctx.device.device_id}.md"
     return vault.edit(ctx, path, lambda text, eol: _add_line(text, line, eol),
                       lambda: _new_file(ctx, kind, month))
+
+
+def _harness_line(raw: str, day: str, adapters: set[str]) -> bool:
+    try:
+        record = json.loads(raw)
+        return (record.get("kind") == "harness" and record.get("day") == day
+                and record.get("adapter") in adapters)
+    except (ValueError, AttributeError, TypeError):
+        return False
+
+
+def replace_harness(ctx: Ctx, day: dt.date, adapters: set[str],
+                    records: list[tuple[dict, dt.datetime]]) -> vault.Written:
+    """Write this device's agent-usage lines for one day again, for these adapters.
+
+    Each record comes with the time of its last activity, which becomes its `ts`.
+    Every other line of the file is kept as it is.
+    """
+    month = f"{day:%Y-%m}"
+    lines = []
+    for record, when in records:
+        entry = {"ts": when.isoformat(timespec="seconds"), "vault_id": ctx.vault.vault_id,
+                 **record, "device": ctx.device.device_id}
+        lines.append(json.dumps(entry, ensure_ascii=False, separators=(",", ":")))
+
+    def rewrite(text: str, eol: str) -> str:
+        kept = [raw for raw in markdown.split_lines(text)
+                if not _harness_line(raw.strip(), day.isoformat(), adapters)]
+        text = "".join(kept)
+        for line in lines:
+            text = _add_line(text, line, eol)
+        return text
+
+    path = f"{folder('costs', month)}/{ctx.device.device_id}.md"
+    return vault.edit(ctx, path, rewrite, lambda: _new_file(ctx, "costs", month))
 
 
 def read(ctx: Ctx, kind: str, month: str) -> tuple[list[dict], int]:

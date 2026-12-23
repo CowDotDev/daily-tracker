@@ -812,8 +812,26 @@ def bootstrap(repo: str, channel: str, *, login: bool = True, say=None) -> dict:
 
         files = app_install.register(layout.stable_dt(), login=login)
         record(folder, manifest["version"], manifest)
+    problem = install_schedule()
     return {"version": manifest["version"], "dt": str(layout.stable_dt()),
-            "app": str(layout.stable_app()), "files": files}
+            "app": str(layout.stable_app()), "files": files,
+            "warnings": [problem] if problem else []}
+
+
+def install_schedule() -> str | None:
+    """The fallback job, written by the installed dt once there is a vault for it (§15.2).
+
+    Returns what went wrong: an install does not fail over it. Without a vault,
+    `dt init` installs the job.
+    """
+    if not active_config():
+        return None
+    done = processes.run([str(layout.stable_dt()), "schedule", "install"], None, timeout=60)
+    if not done.returncode:
+        return None
+    problem = f"the fallback job was not installed: {done.stderr.strip()}"
+    update_state.log(problem)
+    return problem
 
 
 def active_config() -> bool:

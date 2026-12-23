@@ -215,7 +215,8 @@ def link(target: str, *, say=None) -> dict:
     from .platform import app_install
 
     app_install.register(layout.stable_dt(), login=_login())
-    warnings = []
+    problem = updates.install_schedule()
+    warnings = [problem] if problem else []
     if (path / ".githooks").is_dir():
         # The hooks keep secrets and private terms out of what gets pushed (§16.11.2).
         try:

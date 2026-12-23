@@ -233,6 +233,7 @@
                 },
                 {
                   "actions": [
+                    "click",
                     "focus",
                     "scroll-into-view"
                   ],
@@ -241,6 +242,7 @@
                 },
                 {
                   "actions": [
+                    "click",
                     "focus",
                     "scroll-into-view"
                   ],

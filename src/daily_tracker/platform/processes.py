@@ -5,8 +5,10 @@ Every call that starts something goes through here, so tests can stand in for it
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -32,6 +34,43 @@ def run(command: list[str], environment: dict | None, *, timeout: float,
         return subprocess.CompletedProcess(command, 124, "", f"{command[0]} did not finish")
     except OSError as error:
         return subprocess.CompletedProcess(command, 127, "", str(error))
+
+
+def _kill_tree(process: subprocess.Popen) -> None:
+    if sys.platform == "win32":
+        run(["taskkill", "/T", "/F", "/PID", str(process.pid)], None, timeout=10)
+        return
+    with contextlib.suppress(OSError):
+        os.killpg(process.pid, signal.SIGKILL)
+
+
+def run_tree(command: list[str], environment: dict, *, cwd: Path, input: str,
+             timeout: float) -> tuple[int | None, str, str]:
+    """Run with `input` on stdin. (exit code, stdout, stderr); the code is None on timeout.
+
+    On a timeout everything it started goes too, or a child could keep the pipes open.
+    """
+    options: dict = {}
+    if sys.platform == "win32":
+        options["creationflags"] = subprocess.CREATE_NO_WINDOW
+    else:
+        options["start_new_session"] = True
+    process = subprocess.Popen(command, env=environment, cwd=cwd, stdin=subprocess.PIPE,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               encoding="utf-8", errors="replace", **options)
+    try:
+        out, err = process.communicate(input, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _kill_tree(process)
+        try:
+            out, err = process.communicate(timeout=5)
+        except (subprocess.TimeoutExpired, ValueError, OSError):
+            out, err = "", ""
+        return None, out, err
+    except BaseException:
+        _kill_tree(process)
+        raise
+    return process.returncode, out, err
 
 
 def _own_unit(name: str) -> list[str]:
@@ -121,6 +160,25 @@ def start_app() -> None:
     if not launcher.exists():
         return
     detach([str(launcher), "--dt", str(layout.stable_dt())], f"app-{_APP_ID}")
+
+
+def open_app(timeout: float = 10) -> bool:
+    """Start the installed app unless one is running. True if this started it."""
+    if hello() is not None:
+        return False
+    if not layout.stable_app_binary().exists():
+        raise DtError("no_app", "the app is not installed")
+    if sys.platform.startswith("linux") and not (os.environ.get("DISPLAY")
+                                                 or os.environ.get("WAYLAND_DISPLAY")):
+        raise DtError("no_desktop", "there is no desktop session here; "
+                                    "the app starts when you sign in")
+    start_app()
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if hello() is not None:  # so that `dt doctor`, run next, finds it
+            return True
+        time.sleep(0.2)
+    raise DtError("app_not_started", "the app did not start; run daily-tracker-app to see why")
 
 
 def await_app(version: str, timeout: float) -> None:

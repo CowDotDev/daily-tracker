@@ -118,6 +118,20 @@ fn answering_the_card_from_the_keyboard() {
 }
 
 #[test]
+fn a_card_that_stays_open_shows_no_countdown() {
+    // Few seconds left is when an ordinary card says the most about them.
+    let shown = |total| {
+        let state = CheckIn { seconds: total, total, ..CheckIn::default() };
+        let rt = runtime(state, card_view, checkin::ENTRY);
+        rune::rune_json::to_string_pretty(&rt.accessibility_json()).expect("a JSON tree")
+    };
+    let timed = shown(9);
+    assert!(timed.contains("Closes in 9 s") && timed.contains("9 seconds left"), "{timed}");
+    let open = shown(0);
+    assert!(!open.contains("Closes in") && !open.contains("seconds left"), "{open}");
+}
+
+#[test]
 fn a_title_prefix_keeps_the_keys_too() {
     let (tx, rx) = mpsc::channel();
     let mut rt = runtime(Capture::connected(tx), capture_view, capture::ENTRY);
@@ -127,6 +141,35 @@ fn a_title_prefix_keeps_the_keys_too() {
     let mut words: Vec<String> = command(expected).into_iter().take(6).collect();
     words.push("Sprint planning".into());
     assert_eq!(saves(&rx), [(words, None, false)]);
+}
+
+#[test]
+fn the_expand_shortcut_opens_titled_notes_only() {
+    let expand = |typed: &str| {
+        let (tx, rx) = mpsc::channel();
+        let mut rt = runtime(Capture::connected(tx), capture_view, capture::ENTRY);
+        type_text(&mut rt, typed);
+        press(&mut rt, Key::Command('e'), Mods { cmd: true, shift: true, ..Mods::default() });
+        saves(&rx).into_iter().map(|(args, _, _)| args.join(" ")).collect::<Vec<_>>()
+    };
+    assert_eq!(expand("m: Sync"), ["meeting --via app --open app -- Sync"]);
+    assert_eq!(expand("n: Idea"), ["note --via app --editor -- Idea"]);
+    assert_eq!(expand("s: Retry"), ["snip --via app --editor -- Retry"]);
+    // An entry has nothing to open, and a note needs its title first.
+    assert!(expand("t: buy milk").is_empty());
+    assert!(expand("m: ").is_empty());
+}
+
+#[test]
+fn an_expanded_snippet_takes_the_copied_code_with_it() {
+    let (tx, rx) = mpsc::channel();
+    let mut rt = runtime(Capture::connected(tx), capture_view, capture::ENTRY);
+    type_text(&mut rt, "s: Retry");
+    rt.update(|s, _| s.clipboard = Some("retry()".into()));
+    draw(&mut rt);
+    press(&mut rt, Key::Command('e'), Mods { cmd: true, shift: true, ..Mods::default() });
+    let sent: Vec<_> = saves(&rx).into_iter().map(|(args, stdin, _)| (args.join(" "), stdin)).collect();
+    assert_eq!(sent, [("snip --via app --editor -- Retry".to_owned(), Some("retry()".to_owned()))]);
 }
 
 #[test]
@@ -529,4 +572,168 @@ fn every_button_of_the_update_window_is_reached_with_tab() {
     }
     let found = update_asked(&rx);
     assert!(found.contains(&update::Event::Skip) && found.contains(&update::Event::Tomorrow), "{found:?}");
+}
+
+/// The Agents tab, with one agent that is there and one that is not.
+fn agents_tab() -> (Runtime<Settings>, Receiver<Msg>) {
+    let (mut rt, rx) = settings_on(5);
+    rt.update(|s, _| {
+        let mut data = s.data.clone().expect("loaded");
+        data.status = json!({"date": "2026-03-09"});
+        data.agents = json!({"sources": [
+            {"id": "codex", "name": "Codex", "enabled": true, "found": true,
+             "last_activity": "2026-03-09T13:40:00+00:00"},
+            {"id": "gemini-cli", "name": "Gemini CLI", "enabled": true, "found": false}]});
+        s.load(data);
+    });
+    draw(&mut rt);
+    (rt, rx)
+}
+
+/// The Updates tab with a release on offer.
+fn updates_tab(blocked: Option<&str>) -> (Runtime<Settings>, Receiver<Msg>) {
+    let (mut rt, rx) = settings_on(8);
+    rt.update(move |s, _| {
+        s.update = json!({"version": "0.4.2", "source": "release", "mode": "notify", "offer": true,
+                          "summary": "Checked today 12:00 · 0.5.0 available",
+                          "available": {"version": "0.5.0", "blocked": blocked}});
+    });
+    draw(&mut rt);
+    (rt, rx)
+}
+
+#[test]
+fn an_update_on_offer_is_installed_from_the_updates_tab() {
+    let (mut rt, rx) = updates_tab(None);
+    press(&mut rt, Key::Tab, Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [settings::Event::ApplyUpdate]);
+    // While it runs, the one button left opens the window that follows it.
+    rt.update(|s, _| s.updating = true);
+    draw(&mut rt);
+    focus(&mut rt, &settings::tab_key(8));
+    press(&mut rt, Key::Tab, Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [settings::Event::ShowUpdate]);
+
+    // One that cannot be installed is not offered: the first button is Check now.
+    let (mut rt, rx) = updates_tab(Some("Too new for this computer."));
+    press(&mut rt, Key::Tab, Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [settings::Event::CheckUpdates]);
+}
+
+fn device(key: &str, value: Option<Value>) -> settings::Event {
+    settings::Event::Change(Change { scope: Scope::Device, key: key.into(), value })
+}
+
+#[test]
+fn an_agent_is_switched_and_tested_from_the_keyboard() {
+    let (mut rt, rx) = agents_tab();
+    // From the sidebar: Codex's switch, then its Test.
+    press(&mut rt, Key::Tab, Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [device("harness.adapters.codex.enabled", Some(json!(false)))]);
+    press(&mut rt, Key::Tab, Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [settings::Event::TestAgent("codex".into())]);
+    assert_eq!(rt.state.tested_agent.as_ref().map(|t| t.name.as_str()), Some("Codex"));
+}
+
+#[test]
+fn a_path_is_typed_for_an_agent_that_was_not_found() {
+    let (mut rt, rx) = agents_tab();
+    focus(&mut rt, "settings-agent-path-gemini-cli");
+    press(&mut rt, Key::Enter, Mods::default());
+    type_text(&mut rt, "~/elsewhere/.gemini");
+    press(&mut rt, Key::Enter, Mods::default());
+    let key = "harness.adapters.gemini-cli.path";
+    assert_eq!(asked(&rx), [device(key, Some(json!("~/elsewhere/.gemini")))]);
+    // Saved empty, it goes back to the usual place.
+    focus(&mut rt, "settings-agent-path-gemini-cli");
+    press(&mut rt, Key::Enter, Mods::default());
+    for _ in 0..30 {
+        press(&mut rt, Key::Backspace, Mods::default());
+    }
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [device(key, None)]);
+}
+
+#[test]
+fn a_found_agents_path_is_changed_and_reset() {
+    let (mut rt, rx) = agents_tab();
+    // Switch, Test, then Set path.
+    for _ in 0..3 {
+        press(&mut rt, Key::Tab, Mods::default());
+    }
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(rt.state.path_for.as_deref(), Some("codex"));
+    rt.update(|s, _| {
+        s.tested_agent = Some(settings::Tested { id: "codex".into(), name: "Codex".into(), reply: None });
+    });
+    draw(&mut rt);
+    type_text(&mut rt, "/srv/codex");
+    press(&mut rt, Key::Enter, Mods::default());
+    let key = "harness.adapters.codex.path";
+    assert_eq!(asked(&rx), [device(key, Some(json!("/srv/codex")))]);
+    assert_eq!(rt.state.tested_agent, None, "it was read from the old place");
+    // The field comes back with what is set, ready to be cleared.
+    draw(&mut rt);
+    focus(&mut rt, "settings-agent-path-codex");
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(rt.state.edits["add:agent-path"].text, "/srv/codex");
+    for _ in 0..30 {
+        press(&mut rt, Key::Backspace, Mods::default());
+    }
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [device(key, None)]);
+}
+
+#[test]
+fn escape_leaves_the_path_field_without_saving() {
+    let (mut rt, rx) = agents_tab();
+    focus(&mut rt, "settings-agent-path-gemini-cli");
+    press(&mut rt, Key::Enter, Mods::default());
+    type_text(&mut rt, "/tmp/x");
+    press(&mut rt, Key::Escape, Mods::default());
+    assert_eq!((rt.state.adding.clone(), rt.state.path_for.clone()), (None, None));
+    assert_eq!(asked(&rx), []);
+}
+
+#[test]
+fn a_folder_is_excluded_from_the_keyboard() {
+    let (mut rt, rx) = agents_tab();
+    focus(&mut rt, "settings-add-harness.exclude_paths");
+    press(&mut rt, Key::Enter, Mods::default());
+    type_text(&mut rt, "~/code/private");
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(asked(&rx), [vault("harness.exclude_paths", json!(["~/code/private"]))]);
+}
+
+/// The AI tab of a signed-in device.
+fn ai_tab(vault: Value) -> (Runtime<Settings>, Receiver<Msg>) {
+    let (mut rt, rx) = settings_on(4);
+    rt.update(move |s, _| {
+        let data = s.data.as_mut().expect("loaded");
+        data.vault = vault;
+        data.llm = json!({"installed": true, "version": "1.0.129", "signed_in": true, "model_available": true,
+            "model_label": "Haiku 5.5", "models": [{"id": "claude-haiku-5.5", "label": "Haiku 5.5"}],
+            "spent": {"today": 0.0, "week": 0.0}});
+    });
+    draw(&mut rt);
+    (rt, rx)
+}
+
+#[test]
+fn the_daily_cap_is_typed_with_or_without_the_dollar() {
+    let (mut rt, rx) = ai_tab(json!({"llm.escalation": "auto_once"}));
+    let key = "llm.escalation_daily_cap_usd";
+    focus(&mut rt, &format!("settings-field-{key}"));
+    for _ in 0..8 {
+        press(&mut rt, Key::Backspace, Mods::default());
+    }
+    type_text(&mut rt, "$0.5");
+    press(&mut rt, Key::Enter, Mods::default());
+    let change = Change { scope: Scope::Vault, key: key.into(), value: Some(json!(0.5)) };
+    assert!(asked(&rx).contains(&settings::Event::Change(change)));
 }

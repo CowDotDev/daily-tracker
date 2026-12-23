@@ -39,7 +39,9 @@ def _write(ctx: Ctx, item: dict) -> None:
 
     then = dataclasses.replace(ctx, clock=FixedClock(dt.datetime.fromisoformat(item["at"])))
     origin = Origin(item.get("via") or "cli", Path(item["cwd"]) if item.get("cwd") else None)
-    if item["op"] == "entry":
+    if item["op"] == "plan":
+        capture.capture_plan(then, item["text"], origin=origin, flush=False)
+    elif item["op"] == "entry":
         capture.capture_entry(then, item["kind"], item["text"], due=item.get("due"),
                               origin=origin, flush=False)
     else:

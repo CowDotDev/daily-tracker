@@ -1,9 +1,10 @@
 //! The issue panel (ISS), updates (UPD) and first run (RUN).
 
-use daily_tracker_app::update::{Running, View};
+use daily_tracker_app::issue::{self as app_issue, IssuePanel, Open, Price, View};
+use daily_tracker_app::update::{Running, View as UpdateView};
 use daily_tracker_theme::{space, window};
 use rune::{El, col, row};
-use rune_kit::{Badge, BadgeVariant, Collapsible, Progress, RadioGroup, RadioItem, Toast, glyphs};
+use rune_kit::{Collapsible, RadioGroup, RadioItem, glyphs};
 
 use crate::State;
 use crate::ui::{Press, Ui};
@@ -12,166 +13,71 @@ fn footer_split(ui: &Ui, left: Vec<El>, right: Vec<El>) -> El {
     ui.split(ui.buttons(left), ui.buttons(right))
 }
 
-fn attempts(ui: &Ui, rows: &[(&str, &str)]) -> El {
-    col().gap(space::XS).children(
-        rows.iter().map(|(label, value)| {
-            row().gap(space::MD).child(col().w(80.0).child(ui.muted(*label))).child(ui.text(*value))
-        }),
-    )
+/// What `dt issues show` would say for one frame.
+fn found(class: &str) -> Open {
+    Open {
+        label: "Wrap-up".into(),
+        step: "wrapup".into(),
+        day: "Mon 9 Mar".into(),
+        class: class.into(),
+        message: "The summary was missing \"Accomplishments\", even after one repair retry".into(),
+        attempts: 2,
+        ran_on: "Haiku 5.5".into(),
+        cost: 0.0026,
+        path: "Daily/2026/2026-03-09.md".into(),
+        checks: Some(vec![
+            ("\"Accomplishments\" heading present".into(), false),
+            ("\"In progress\" heading present".into(), true),
+            ("Under the word limit".into(), true),
+        ]),
+        answer: "## In progress\n- DEMO-142 retry handling …".into(),
+        retry: Price { model: "claude-haiku-5.5".into(), label: "Haiku 5.5".into(), usd: Some(0.001) },
+        escalate: Some(Price { model: "claude-sonnet-5.5".into(), label: "Sonnet 5.5".into(), usd: Some(0.03) }),
+        ..Open::default()
+    }
 }
 
 pub fn issue(ui: &mut Ui, frame: u8) -> El {
-    let badge = |ui: &Ui, class: &str| {
-        let variant = if class == "Account" { BadgeVariant::Danger } else { BadgeVariant::Warning };
-        Badge::new(class).variant(variant).build(&ui.k)
-    };
-    let header = |ui: &Ui, title: &str, class: Option<&str>| {
-        let right = class.map_or_else(rune::el, |class| badge(ui, class));
-        ui.split(ui.title(title), right)
-    };
-    let details = |ui: &Ui, open: bool| {
-        Collapsible::new(if open { "Hide details" } else { "Show details" }, open)
-            .arrow_start()
-            .arrow_always()
-            .build(&ui.k)
-    };
-    let escalate = |ui: &Ui| {
-        col()
-            .w_full()
-            .gap(space::SM)
-            .child(ui.caption("Sonnet 5.5 costs about $0.03 a retry, Haiku 5.5 $0.001."))
-            .child(ui.split(ui.button("Retry with Sonnet 5.5", Press::Neutral), ui.focused("Retry", Press::Primary)))
-    };
-
-    let (head, body, foot): (Option<El>, El, Option<El>) = match frame {
-        1 => (
-            Some(header(ui, "Wrap-up · Mon 9 Mar", Some("Quality"))),
-            col()
-                .w_full()
-                .gap(space::MD)
-                .child(ui.text(
-                    "The summary was missing \"Accomplishments\", even after one repair retry. Your entries are saved.",
-                ))
-                .child(attempts(ui, &[("Attempts", "2 (Haiku 5.5)"), ("So far", "$0.0026")]))
-                .child(details(ui, false))
-                .child(ui.divider())
-                .child(escalate(ui))
-                .child(row().child(ui.button("Always use Sonnet for wrap-up…", Press::Ghost))),
-            Some(footer_split(
-                ui,
-                vec![ui.button("Dismiss", Press::Ghost)],
-                vec![ui.button("Open note", Press::Neutral)],
-            )),
-        ),
+    let mut s = IssuePanel { still: true, mac: ui.mac, ..IssuePanel::default() };
+    let title = || "Wrap-up · Mon 9 Mar".to_owned();
+    s.view = match frame {
+        1 => View::Open(Box::new(found("quality"))),
         2 => {
-            let answer = col()
-                .w_full()
-                .padding(space::SM)
-                .radius(ui.k.radius.md)
-                .fill(ui.k.c.layer_01)
-                .child(ui.mono("## In progress\n- DEMO-142 retry handling …"));
-            (
-                Some(header(ui, "Wrap-up · Mon 9 Mar", Some("Quality"))),
-                col()
-                    .w_full()
-                    .gap(space::SM)
-                    .child(details(ui, true))
-                    .child(ui.strong("Failed checks"))
-                    .child(ui.fail("\"Accomplishments\" heading present"))
-                    .child(ui.ok("\"In progress\" heading present"))
-                    .child(ui.ok("Under the word limit"))
-                    .child(ui.strong("Start of the answer"))
-                    .child(answer)
-                    .child(ui.caption("These stay on this device.")),
-                Some(escalate(ui)),
-            )
+            s.details_open = true;
+            View::Open(Box::new(found("quality")))
         }
-        3 => {
-            let step = |ui: &Ui, n: &str, text: &str, extra: El| {
-                ui.split(row().gap(space::SM).child(ui.muted(n)).child(ui.text(text)), extra)
-            };
-            (
-                Some(header(ui, "Morning plan · Mon 9 Mar", Some("Account"))),
-                col()
-                    .w_full()
-                    .gap(space::MD)
-                    .child(ui.text("Copilot is signed out, so the briefing wasn't written. Capture still works."))
-                    .child(step(ui, "1.", "Open a terminal and run copilot", ui.button("Copy", Press::Neutral)))
-                    .child(step(ui, "2.", "Type /login and follow the steps.", rune::el()))
-                    .child(step(ui, "3.", "Come back and retry.", rune::el())),
-                Some(footer_split(
-                    ui,
-                    vec![ui.button("Dismiss", Press::Ghost)],
-                    vec![ui.button("Open sign-in help", Press::Neutral), ui.focused("Retry", Press::Primary)],
-                )),
-            )
+        3 => View::Open(Box::new(Open {
+            label: "Briefing".into(),
+            step: "plan".into(),
+            message: "Copilot is signed out, so the briefing wasn't written".into(),
+            code: "signed_out".into(),
+            ..found("account")
+        })),
+        4 => View::Open(Box::new(Open {
+            label: "Agent Chat Summary".into(),
+            step: "chat_summary".into(),
+            message: "Couldn't reach Copilot".into(),
+            attempts: 7,
+            cost: 0.0,
+            last_at: Some("19:12".into()),
+            ..found("transient")
+        })),
+        5 => {
+            s.progress = Some(0.45);
+            View::Retrying { title: title(), class: "quality".into(), model: Some("Sonnet 5.5".into()), reused: true }
         }
-        4 => (
-            Some(header(ui, "Agent Chat Summary · Mon 9 Mar", Some("Temporary"))),
-            col()
-                .w_full()
-                .gap(space::MD)
-                .child(ui.text("Couldn't reach Copilot for 2 hours, so retrying stopped."))
-                .child(attempts(ui, &[("Attempts", "7, last at 19:12"), ("So far", "$0.00")]))
-                .child(details(ui, false)),
-            Some(footer_split(
-                ui,
-                vec![ui.button("Dismiss", Press::Ghost)],
-                vec![ui.button("Open note", Press::Neutral), ui.focused("Retry", Press::Primary)],
-            )),
-        ),
-        5 => (
-            Some(header(ui, "Wrap-up · Mon 9 Mar", Some("Quality"))),
-            col()
-                .w_full()
-                .gap(space::MD)
-                .child(ui.busy("Retrying with Sonnet 5.5…"))
-                .child(Progress::new(Some(0.45)).color(ui.k.c.bg_accent).build(&ui.k))
-                .child(ui.muted("Agent sessions are reused, so they aren't paid for again.")),
-            Some(ui.split(ui.caption("You can close this; it carries on."), ui.button("Close", Press::Neutral))),
-        ),
-        6 => (
-            Some(header(ui, "Wrap-up · Mon 9 Mar", None)),
-            col()
-                .w_full()
-                .gap(space::SM)
-                .child(ui.ok("Already resolved on Laptop B."))
-                .child(ui.muted("Nothing was run and nothing was spent.")),
-            Some(footer_split(
-                ui,
-                vec![],
-                vec![ui.button("Open note", Press::Neutral), ui.button("Close", Press::Primary)],
-            )),
-        ),
-        7 => (
-            None,
-            col().w_full().gap(space::MD).child(ui.title("Use Sonnet 5.5 for every wrap-up?")).child(
-                ui.text("About $0.03 a day instead of $0.001, on every device. You can undo this in Settings › AI."),
-            ),
-            Some(footer_split(
-                ui,
-                vec![],
-                vec![ui.focused("Cancel", Press::Neutral), ui.button("Use Sonnet 5.5", Press::Primary)],
-            )),
-        ),
-        // ISS-08: what is left after Dismiss.
-        8 => (
-            Some(header(ui, "Wrap-up · Mon 9 Mar", None)),
-            col()
-                .w_full()
-                .gap(space::MD)
-                .child(Toast::new("dismissed", "Dismissed. The section is yours to write.").build(&ui.k)),
-            None,
-        ),
+        6 => View::Resolved { title: title(), message: "Already resolved on Laptop B.".into(), path: "note".into() },
+        7 => View::Confirm(Box::new(found("quality"))),
+        8 => View::Dismissed { title: title() },
         _ => unreachable!("no issue frame {frame}"),
     };
-    let page = ui.page(head, body, foot);
+    let page = app_issue::body(ui, &s);
     ui.window("Needs attention — Sample", window::ISSUE, page)
 }
 
 pub fn update(ui: &mut Ui, frame: u8) -> El {
     let list = "- Snippet language picker\n- Wrap-up retries reuse agent summaries\n- Fix: check-ins after sleep";
-    let available = |version: &str, current: &str, notes: &str, upgrades: bool| View::Available {
+    let available = |version: &str, current: &str, notes: &str, upgrades: bool| UpdateView::Available {
         version: version.into(),
         current: current.into(),
         notes: notes.into(),
@@ -180,7 +86,7 @@ pub fn update(ui: &mut Ui, frame: u8) -> El {
     let view = match frame {
         1 => available("0.5.0", "0.4.2", list, false),
         2 => available("0.6.0", "0.5.0", "- Weekly rollup\n- Faster search", true),
-        3 => View::Running(Running {
+        3 => UpdateView::Running(Running {
             version: "0.5.0".into(),
             step: "downloading".into(),
             done: 8_000_000,
@@ -188,13 +94,13 @@ pub fn update(ui: &mut Ui, frame: u8) -> El {
             cancellable: true,
             ..Running::default()
         }),
-        4 => View::Updated { version: "0.5.0".into(), notes: list.into() },
-        5 => View::Failed {
+        4 => UpdateView::Updated { version: "0.5.0".into(), notes: list.into() },
+        5 => UpdateView::Failed {
             title: "Update failed. You're back on 0.4.2.".into(),
             message: "0.5.0 didn't pass its health check: the app and dt couldn't connect.".into(),
         },
-        6 => View::ReadOnly { by: Some("Laptop B".into()), queued: 2 },
-        7 => View::Blocked {
+        6 => UpdateView::ReadOnly { by: Some("Laptop B".into()), queued: 2 },
+        7 => UpdateView::Blocked {
             label: "3 new commits on main".into(),
             reason: "The checkout has uncommitted changes, so nothing was pulled.".into(),
         },

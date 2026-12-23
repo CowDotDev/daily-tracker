@@ -10,6 +10,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Bold",
@@ -17,6 +18,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Italic",
@@ -24,6 +26,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Inline code",
@@ -31,6 +34,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Link",
@@ -38,6 +42,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Checkbox",
@@ -45,50 +50,99 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Code block",
               "role": "button"
             },
             {
-              "actions": [
-                "focus"
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "expand"
+                  ],
+                  "hasPopup": "menu",
+                  "name": "More",
+                  "role": "button",
+                  "states": [
+                    "collapsed"
+                  ]
+                }
               ],
-              "name": "More",
-              "role": "button"
-            },
-            {
-              "name": "▸ Properties",
-              "role": "label"
-            },
-            {
-              "name": "daily · 2026-03-09 · #auth #release",
-              "role": "label"
+              "key": "more-trigger",
+              "role": "group"
             },
             {
               "actions": [
-                "click"
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
               ],
-              "name": "Note",
-              "role": "multiline-text-input",
-              "selection": [
-                14,
-                0,
-                14,
-                0
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Properties",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "daily · 2026-03-09 · #auth #release",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "set-value",
+                    "replace-selected-text",
+                    "set-text-selection",
+                    "scroll-into-view"
+                  ],
+                  "key": "editor",
+                  "name": "Note",
+                  "role": "multiline-text-input",
+                  "selection": [
+                    12,
+                    36,
+                    12,
+                    36
+                  ],
+                  "value": "Monday, Mar 9 2026\n\nPlan\nFinish DEMO-142, then release notes.\n\nTodos\n☑ Review PR #412\n☐ Write rollback notes for web-shop\n\nLog\n• 09:40 Reproduced the retry bug #flaky-tests\n• 11:05 Paired with @alex on the fix\n• 14:05 Merged the retry wrapper, see Retry wrapper\n"
+                }
+              ],
+              "key": "editor-scroll",
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
               ],
               "states": [
-                "read-only"
-              ],
-              "value": "Monday, Mar 9 2026\n\nPlan\nFinish DEMO-142, then release notes.\n\nTodos\n☑ Review PR #412\n☐ Write rollback notes for web-shop\n\nLog\n• 09:40 Reproduced the retry bug #flaky-tests\n- 11:05 Paired with **@alex** on the fix\n• 14:05 Merged the retry wrapper, see Retry wrapper\n"
+                "clips"
+              ]
             },
             {
               "name": "Daily/2026/2026-03-09.md",
               "role": "label"
             },
             {
-              "name": "Ln 11 · Saved 14:06",
-              "role": "label"
+              "children": [
+                {
+                  "name": "Ln 17 · Saved 14:06",
+                  "role": "label"
+                }
+              ],
+              "key": "save-state",
+              "role": "group"
             }
           ],
           "key": "shot",

@@ -1,5 +1,5 @@
 //! Quick capture (CAP). The frames are the app's own panel filled with made-up data;
-//! only the open language list and the editor (Phase 12) are drawn here.
+//! only the open language list (CAP-12) is drawn here.
 
 use daily_tracker_app::capture::{Capture, Kind, Saved, builtin_kinds, panel};
 use daily_tracker_theme::{space, window};
@@ -165,31 +165,4 @@ fn picker(ui: &mut Ui) -> El {
     let panel = ui.panel(WIDTH, Some(header), body, Some(footer));
     // The list is a popup over the panel; leave room for it under the fields.
     ui.shot(col().gap(space::MD).child(panel).child(rune::el().h(60.0)))
-}
-
-/// CAP-13: the panel expanded into a native window.
-pub fn expanded(ui: &mut Ui) -> El {
-    let toolbar = row()
-        .gap(space::XS)
-        .px(space::MD)
-        .py(space::XS)
-        .children(["B", "I", "<>", "Link", "Code block"].map(|b| ui.button(b, Press::Ghost)));
-    let title =
-        ui.split(ui.input("Title", "Sprint planning", "Meeting title", 420.0, false), ui.caption("not saved yet"));
-    let doc = "## Agenda
-
-## Notes
-
-## Decisions
-
-## Action Items
-";
-    let area = col().px(space::XL).py(space::LG).child(crate::editor::document(ui, doc, Some(10)));
-    let body = col().w_full().grow(1.0).child(title).child(toolbar).child(ui.divider()).child(area);
-    let footer = ui.split(
-        ui.mono("Meetings/2026/2026-03-09 Sprint planning.md"),
-        ui.buttons([ui.button("Discard", Press::Neutral), ui.button("Save", Press::Primary)]),
-    );
-    let page = ui.page(None, body, Some(footer));
-    ui.window("New meeting — Sample", (760.0, 600.0), page)
 }

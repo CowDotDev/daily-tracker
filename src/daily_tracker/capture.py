@@ -20,6 +20,8 @@ MAX_INPUT = 1024 * 1024  # characters; anything bigger is a file, not a note
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _LANG = re.compile(r"^[A-Za-z0-9_+#.-]{0,20}$")
 _TITLE_FROM_TEXT = 60
+PLAN = ("daily", "Plan")  # where the answer to "What's the plan today?" goes
+_PLAN_ITEM = re.compile(r"^(?:(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$))?(?:\[[ xX]?\](?:[ \t]+|$))?")
 
 
 @dataclass
@@ -167,6 +169,38 @@ def capture_entry(ctx: Ctx, kind_name: str, text: str, *, due: str | None = None
                           scrub.report(), written.warnings)
         _record(ctx, result, origin, text)
     return result
+
+
+def plan_items(text: str) -> list[str]:
+    """What a plan lists: one thing per line, or separated by ";"."""
+    parts = (_PLAN_ITEM.sub("", part.strip()).strip() for part in re.split(r"[;\n]", text))
+    return [part for part in parts if part]
+
+
+def capture_plan(ctx: Ctx, text: str, *, origin: Origin = Origin(),
+                 flush: bool = True) -> tuple[Captured, int]:
+    """Today's plan: each item under Plan, and as a todo. (What was saved, how many)."""
+    types = registry.load(ctx.vault.root)
+    scrub = _Scrubber(ctx.settings()["capture.redact_on_save"])
+    items = plan_items(scrub(text))
+    if not items:
+        raise DtError("empty", "nothing to save: say what the plan is")
+    if ctx.vault.marker().read_only:
+        return _queue(ctx, "plan", scrub, origin,
+                      {"op": "plan", "text": "\n".join(items)}), len(items)
+    if flush:
+        capture_queue.flush(ctx)
+    note_name, section = PLAN
+    block = markdown.contain("\n".join(f"- {item}" for item in items))
+    with vault.write_lock(ctx):
+        written = _append_line(ctx, types, note_name, section, block)
+        result = Captured("plan", written.path, section, None, _now(ctx), [], written.warnings)
+        _record(ctx, result, origin, "\n".join(items))
+        for item in items:
+            todo = capture_entry(ctx, "todo", item, origin=origin, flush=False)
+            result.warnings += [w for w in todo.warnings if w not in result.warnings]
+    result.redactions = scrub.report()
+    return result, len(items)
 
 
 def capture_note(ctx: Ctx, type_name: str, title: str, *, body: str = "", lang: str = "",
