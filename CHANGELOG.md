@@ -19,6 +19,10 @@
 - **Needs attention.** If a summary fails, you'll see a red dot and a notification, and can try again, with a stronger model if you like.
 - **Weekly summary.** On your last working day of the week, you get highlights, what you accomplished by project, open todos, costs and ready-made brag bullets. Use **Regenerate ▸ Weekly** to write it again. If a week ends without one, it appears under **Needs attention**, where you can write it or dismiss it.
 - **Fixed:** setting **Close prompt after** to 0 now keeps a check-in card open.
+- **Note editor.** **Today's note** and new meetings now open in the app. Headings, bold, links and code look the way they read, and the Markdown marks appear on the line you are editing. Click a checkbox to tick it, and tags complete as you type.
+- **Paste that tidies up.** Text copied from a web page arrives as Markdown, code offers to become a code block, and things that look like secrets are redacted.
+- **Safe saving.** If the note changed elsewhere (Obsidian or sync) you are told, and can reload, overwrite or save a copy. Unsaved text is kept when you close the window.
+- **Generated sections** are marked in the editor. **Regenerate** writes one again, and one that failed has **Retry** right there.
 
 ### CLI Changes
 
@@ -54,4 +58,7 @@
 - `dt context "…"` prints the notes that bear on a question, secrets redacted, for a coding agent to answer from. It calls no model. The files in [`integrations/`](integrations/README.md) now tell an agent to use it.
 - `dt doctor` no longer asks for ripgrep: nothing uses it.
 - New dependency: `sigstore`, to check attestations without `gh`.
-- The app and `dt` now speak `api_version` 8, so update both together.
+- `dt edit`, `dt note --editor`, `dt snip --editor` and `dt meeting` open notes in the app's editor, starting the app if it is not running. Without a desktop, or for a vault the app is not on, your own editor opens.
+- `dt write --copy` saves beside a note under a free name, `dt redact` takes secrets out of text, and `dt read --json` adds the note's properties, generated sections, open issues and tags.
+- The app and `dt` now speak `api_version` 9, so update them together.
+- **Fixed:** changing a property no longer breaks the line endings of a Windows-style note that has comments in its frontmatter.

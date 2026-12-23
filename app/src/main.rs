@@ -1,7 +1,8 @@
 //! The running app: real windows, tray, hotkey and notifications around the
 //! [`controller`](daily_tracker_app::controller).
 //!
-//! `daily-tracker-app [--dt <path>] [--open capture|settings]`. It starts with no window.
+//! `daily-tracker-app [--dt <path>] [--open capture|settings|editor --path <note>]`. It
+//! starts with no window.
 //! `--version` prints the version and the `api_version`, and does nothing else.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
@@ -17,6 +18,7 @@ use daily_tracker_app::checkin::{self, CheckIn, default_hotkey};
 use daily_tracker_app::controller::{Controller, Job, Msg, Shell};
 use daily_tracker_app::draft::Drafts;
 use daily_tracker_app::dt::{Cli, Dt};
+use daily_tracker_app::editor::{self, Editor};
 use daily_tracker_app::fallback::{self, Fallback};
 use daily_tracker_app::icon::{IconState, tray_icon};
 use daily_tracker_app::idle::Idle;
@@ -25,6 +27,7 @@ use daily_tracker_app::menu::{TrayModel, menu};
 use daily_tracker_app::settings::{self, Settings, default_accelerator};
 use daily_tracker_app::ui::{Ui, keeps_keys};
 use daily_tracker_app::update::{self, Update};
+use daily_tracker_app::watch::{self, Watch};
 use daily_tracker_app::{APP_ID, ipc};
 use daily_tracker_theme::{FAMILIES, FONTS, kit, space, window};
 use rune::{
@@ -112,6 +115,13 @@ fn issue_view(s: &IssuePanel, cx: &mut Cx<IssuePanel>) -> El {
     rune_kit::root(content, ui.layer)
 }
 
+fn editor_view(s: &Editor, cx: &mut Cx<Editor>) -> El {
+    let mut ui = ui(cx, s.dark, s.mac);
+    ui.compact = false;
+    let content = editor::view::body(&mut ui, s, cx);
+    rune_kit::root(content, ui.layer)
+}
+
 /// The global shortcut, where the app holds it itself and so can change it.
 type Held = Mutex<Option<(ShortcutId, Shortcut)>>;
 
@@ -149,6 +159,9 @@ struct Surfaces {
     settings: AppHandle<Settings>,
     update: AppHandle<Update>,
     issue: AppHandle<IssuePanel>,
+    editor: AppHandle<Editor>,
+    /// The watch on the file in the editor.
+    watched: Mutex<Option<Watch>>,
     tray: Arc<Mutex<Option<Tray>>>,
     /// The taskbar's appearance, where the system reports it.
     taskbar_dark: Arc<Mutex<bool>>,
@@ -274,6 +287,29 @@ impl Shell for Surfaces {
         self.issue.close();
     }
 
+    fn editor(&self, change: Box<dyn FnOnce(&mut Editor) + Send>) {
+        self.editor.update(move |s, tx| s.settle(change, tx));
+    }
+
+    fn show_editor(&self) {
+        self.editor.open();
+        self.editor.focus();
+        self.editor.update(|_, tx| tx.focus(editor::FIELD, false));
+    }
+
+    fn hide_editor(&self) {
+        self.editor.close();
+    }
+
+    fn watch(&self, file: Option<PathBuf>) {
+        let Ok(mut watched) = self.watched.lock() else { return };
+        *watched = file.and_then(|file| {
+            watch::watch(&file, || send(Msg::Editor(editor::Event::FileChanged)))
+                .inspect_err(|error| eprintln!("watch: {error}"))
+                .ok()
+        });
+    }
+
     fn tray(&self, model: TrayModel, icon: IconState) {
         let Ok(tray) = self.tray.lock() else { return };
         let Some(tray) = tray.as_ref() else { return };
@@ -331,14 +367,27 @@ fn run_controller(mut controller: Controller<Surfaces>, rx: Receiver<Msg>) {
 struct Args {
     dt: PathBuf,
     open: Option<String>,
+    /// The note for `--open editor`.
+    path: Option<String>,
 }
 
-fn args(mut given: impl Iterator<Item = std::ffi::OsString>) -> Args {
-    let mut found = Args { dt: daily_tracker_app::dt::default_program(), open: None };
+/// The message for `--open`.
+fn open_message(what: &str, path: Option<String>) -> Option<Msg> {
+    match what {
+        "capture" => Some(Msg::OpenCapture(None)),
+        "settings" => Some(Msg::OpenSettings),
+        "editor" => path.map(Msg::OpenEditor),
+        _ => None,
+    }
+}
+
+fn parse_args(mut given: impl Iterator<Item = std::ffi::OsString>) -> Args {
+    let mut found = Args { dt: daily_tracker_app::dt::default_program(), open: None, path: None };
     while let Some(arg) = given.next() {
         match arg.to_str() {
             Some("--dt") => found.dt = given.next().map(PathBuf::from).unwrap_or(found.dt),
             Some("--open") => found.open = given.next().map(|v| v.to_string_lossy().into_owned()),
+            Some("--path") => found.path = given.next().map(|v| v.to_string_lossy().into_owned()),
             _ => {}
         }
     }
@@ -352,7 +401,7 @@ fn main() {
         println!("daily-tracker-app {} api {}", ipc::VERSION, ipc::API_VERSION);
         return;
     }
-    let args = args(std::env::args_os().skip(1));
+    let args = parse_args(std::env::args_os().skip(1));
     rune::set_app_id(APP_ID);
     if !rune::single_instance(APP_ID) {
         return; // the running app got these arguments
@@ -382,15 +431,9 @@ fn main() {
     }
     let mut app = app
         .on_open_args(|_: &mut Capture, launch: LaunchArgs, _: &mut Tx| {
-            let mut given = launch.args.iter();
-            while let Some(arg) = given.next() {
-                if arg == "--open" {
-                    match given.next().and_then(|v| v.to_str()) {
-                        Some("capture") => send(Msg::OpenCapture(None)),
-                        Some("settings") => send(Msg::OpenSettings),
-                        _ => {}
-                    }
-                }
+            let asked = parse_args(launch.args.into_iter());
+            if let Some(msg) = asked.open.and_then(|what| open_message(&what, asked.path)) {
+                send(msg);
             }
         })
         .on_close_request(|s: &mut Capture, tx: &mut Tx| {
@@ -485,6 +528,20 @@ fn main() {
         );
     let (issues, _) = app.window(WindowSpec::from_app("issue", page));
 
+    let spec = AppSpec {
+        fonts: FONTS,
+        families: FAMILIES,
+        min_size: Some(window::EDITOR_MIN),
+        ..AppSpec::new("daily-tracker", window::EDITOR, Editor::default, editor_view)
+    };
+    let page = App::new(spec).with_state(Editor::connected(tx.clone())).windowless().on_close_request(
+        |_: &mut Editor, _: &mut Tx| {
+            send(Msg::Editor(editor::Event::Closed));
+            CloseResponse::Close
+        },
+    );
+    let (editors, _) = app.window(WindowSpec::from_app("editor", page));
+
     let identity = rune_notify::Identity::new(APP_ID, NAME);
     if let Err(error) = rune_notify::register(&identity) {
         eprintln!("notifications: {error}");
@@ -550,6 +607,8 @@ fn main() {
         settings: preferences.clone(),
         update: updates,
         issue: issues,
+        editor: editors,
+        watched: Mutex::new(None),
         tray,
         taskbar_dark,
         last_icon: Mutex::new(None),
@@ -594,10 +653,8 @@ fn main() {
             std::thread::spawn(move || run_controller(controller, rx));
         }
     });
-    match args.open.as_deref() {
-        Some("capture") => send(Msg::OpenCapture(None)),
-        Some("settings") => send(Msg::OpenSettings),
-        _ => {}
+    if let Some(msg) = args.open.and_then(|what| open_message(&what, args.path)) {
+        send(msg);
     }
     app.run();
 }

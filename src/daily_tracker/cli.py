@@ -455,18 +455,41 @@ def _opener(how: str):
 
 
 def _open(ctx: Ctx, path: str, how: str) -> tuple[str | None, list[str]]:
-    """Open a note; a failure is only a warning. There is no app yet."""
+    """Open a note; a failure is only a warning."""
     if how == "none":
         return None, []
     from .platform import launch
 
     target = ctx.vault.root / path
+    warnings = []
     try:
         if how == "obsidian":
             return launch.open_obsidian(target), []
-        return launch.open_editor(target), []
+        try:
+            if _open_in_app(ctx, path):
+                return "app", []
+        except DtError as error:
+            warnings.append(error.message)
+        return launch.open_editor(target), warnings
     except DtError as error:
-        return None, [error.message]
+        return None, [*warnings, error.message]
+
+
+def _open_in_app(ctx: Ctx, path: str) -> bool:
+    """Show a note in the app's editor, starting the app if it is not running.
+
+    False when there is no app to use, so that your own editor opens instead.
+    """
+    from .platform import ipc, launch
+
+    try:
+        ipc.send("open_editor", vault_id=ctx.vault.vault_id, path=path)
+    except ipc.NotRunning:
+        # A second vault is not the app's: it would not find the note.
+        if ctx.vault.vault_id != _known_vault_id():
+            return False
+        return launch.start_app("--open", "editor", "--path", path)
+    return True
 
 
 def _note(type_name: str, words, *, via: str, as_json: bool, body=None, open_how=None,
@@ -739,9 +762,12 @@ def read(path: NotePath, as_json: Json = False) -> None:
     from . import notes
 
     with _responding(as_json) as response:
-        result = notes.read(response.open(), path)
+        ctx = response.open()
+        result = notes.read(ctx, path)
         if response.json:
-            response.send(result, [])
+            from . import editing
+
+            response.send(result | editing.describe(ctx, result), [])
         else:
             sys.stdout.flush()
             sys.stdout.buffer.write(result["content"].encode("utf-8"))
@@ -751,8 +777,10 @@ def read(path: NotePath, as_json: Json = False) -> None:
 @app.command("write")
 def write(
     path: NotePath,
-    base_hash: Annotated[str, typer.Option(
-        "--base-hash", help="From `dt read`; `new` for a file that must not exist.")],
+    base_hash: Annotated[Optional[str], typer.Option(
+        "--base-hash", help="From `dt read`; `new` for a file that must not exist.")] = None,
+    copy: Annotated[bool, typer.Option(
+        "--copy", help="Save beside --path, under a free name.")] = False,
     stdin: FromStdin = False,
     as_json: Json = False,
 ) -> None:
@@ -762,10 +790,51 @@ def write(
     with _responding(as_json) as response:
         if not stdin:
             raise DtError("bad_option", "write reads the new contents with --stdin")
+        if copy == bool(base_hash):
+            raise DtError("bad_option", "give --base-hash, or --copy")
         data = _input_bytes()
-        result = notes.write(response.open(), path, data, base_hash)
+        ctx = response.open()
+        result = (notes.write_copy(ctx, path, data) if copy
+                  else notes.write(ctx, path, data, base_hash))
         response.send(result, [f"Saved {result['path']}"]
                       + [f"warning: {w}" for w in result["warnings"]])
+
+
+@app.command("redact")
+def redact_text(stdin: FromStdin = False, as_json: Json = False) -> None:
+    """Take secrets out of text before it is pasted into a note."""
+    from . import editing
+
+    with _responding(as_json) as response:
+        if not stdin:
+            raise DtError("bad_option", "redact reads the text with --stdin")
+        text = _input_bytes()
+        ctx = response.open()
+        result = editing.clean_paste(ctx, _input_text(text))
+        response.send(result, [result["text"]])
+
+
+@app.command("frontmatter", hidden=True)
+def frontmatter(
+    change: Annotated[str, typer.Option("--set", help="tags=… or, for a snippet, lang=…")],
+    stdin: FromStdin = False,
+    as_json: Json = False,
+) -> None:
+    """Change a property in a frontmatter block. Nothing is written (the editor's)."""
+    from . import editing
+
+    with _responding(as_json) as response:
+        key, separator, value = change.partition("=")
+        if not stdin or not separator:
+            raise DtError("bad_option", "give --set key=value and the frontmatter with --stdin")
+        data = _input_bytes()
+        response.open()
+        try:
+            front = data.decode("utf-8")  # a byte order mark stays
+        except UnicodeDecodeError:
+            raise DtError("not_utf8", "the input is not UTF-8 text") from None
+        result = editing.set_property(front, key, value)
+        response.send(result, [result["front"]])
 
 
 # --- the app ------------------------------------------------------------------
