@@ -1,7 +1,7 @@
-"""`dt doctor`, as far as the phases go: tools, config, vault, Copilot.
+"""`dt doctor`: tools, the running app and this desktop, config, vault, Copilot, agents.
 
 It changes nothing in the vault, except that checking Copilot makes one tiny call,
-which the cost ledger records. App and adapter checks come with their own phases.
+which the cost ledger records.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from . import backup, costs, device_config, discovery, issues, llm, registry, se
 from .clock import SystemClock
 from .ctx import Ctx, configured_vaults, device_from, select_vault
 from .errors import DtError
-from .platform import clipboard, hotkey, scheduler
+from .platform import clipboard, desktop, hotkey, ipc, scheduler
 
 _TOOLS = (
     ("uv", "installs and updates dt"),
@@ -109,6 +109,36 @@ def _check_schedule(add) -> None:
         found["backend"] if good else "not in place (dt schedule install)")
 
 
+def _check_app(add) -> dict:
+    """Whether the app is running and answers. Returns what it says about itself."""
+    found: dict = {}
+    if os.environ.get("DT_TEST_ROOT") and not os.environ.get("DT_SOCKET"):
+        return found  # a test must never reach the app on your desktop
+    try:
+        found = ipc.send("hello")
+    except ipc.NotRunning:
+        add("app", "warn", "not running, so there are no check-ins or quick capture "
+                           "(start daily-tracker)")
+    except DtError as error:
+        add("app", "warn", f"{error.message} ({ipc.endpoint()})")
+    else:
+        same = found.get("api_version") == ipc.API_VERSION
+        add("app", "ok" if same else "warn",
+            f"{found.get('version')} running, reached at {ipc.endpoint()}" if same
+            else "the app and dt are different versions; update both and restart the app")
+    if found.get("tray") is not None:
+        add("tray", "ok" if found["tray"] else "warn",
+            "shown" if found["tray"]
+            else "nothing shows the icon, so the app is a small window instead "
+                 "(GNOME needs the AppIndicator extension)")
+    shows, detail = desktop.overlays()
+    add("overlay", "ok" if shows else "warn", detail)
+    start = desktop.sign_in_line()
+    if start:
+        add("sign-in", "ok", start)
+    return found
+
+
 def quick() -> dict:
     """Whether this installation works, whatever the state of your notes (§16.5).
 
@@ -119,8 +149,6 @@ def quick() -> dict:
     import pkgutil
 
     from . import __path__ as package, resources, versions
-    from .platform import ipc
-
     checks: list[dict] = []
 
     def attempt(name: str, work) -> None:
@@ -178,6 +206,7 @@ def run(selector: str | None = None) -> dict:
     tool = clipboard.command()
     add("clipboard", "ok" if tool else "warn",
         tool[0] if tool else "no tool found (wl-paste, xclip or xsel)")
+    app = _check_app(add)
 
     vault_id = None
     try:
@@ -189,7 +218,7 @@ def run(selector: str | None = None) -> dict:
             chosen = select_vault(configured_vaults(config), selector, config["active_vault"])
             vault_id = chosen.vault_id
             add("config", "ok", str(device_config.config_path()))
-            _check_vault(Ctx(chosen, device_from(config), SystemClock()), add)
+            _check_vault(Ctx(chosen, device_from(config), SystemClock()), add, app)
     except DtError as error:
         add("vault", "fail", error.message)
     except OSError as error:
@@ -198,7 +227,7 @@ def run(selector: str | None = None) -> dict:
             "healthy": not any(c["status"] == "fail" for c in checks)}
 
 
-def _check_vault(ctx: Ctx, add) -> None:
+def _check_vault(ctx: Ctx, add, app: dict) -> None:
     marker = ctx.vault.marker()
     root = ctx.vault.root
     if marker.read_only:
@@ -238,7 +267,10 @@ def _check_vault(ctx: Ctx, add) -> None:
         add("state folder", "fail", f"{ctx.state_dir}: {error.strerror}")
 
     bind = hotkey.hint(values["hotkey"])
-    if bind:
+    refused = app.get("hotkey_error")
+    if refused:
+        add("hotkey", "warn", f"{refused}; {bind}" if bind else refused)
+    elif bind:
         add("hotkey", "ok", bind)
 
     _check_backup(ctx, values["backup.mode"], add)

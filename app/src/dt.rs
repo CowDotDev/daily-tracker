@@ -178,8 +178,10 @@ impl Cli {
                 std::thread::sleep(Duration::from_millis(1));
             }
         }
+        // The reader can be behind the exit: once it is done, every line has been sent.
+        let out = out.join().unwrap_or_default();
         lines.try_iter().for_each(|line| step(&line, on_step));
-        parse(&out.join().unwrap_or_default(), &err.join().unwrap_or_default())
+        parse(&out, &err.join().unwrap_or_default())
     }
 }
 
@@ -215,14 +217,22 @@ mod tests {
         assert_eq!(program_from(set, |_| true), PathBuf::from("/opt/dt"));
     }
 
+    /// A stand-in `dt` to run. Hold [`crate::one_at_a_time`] from before this.
+    #[cfg(unix)]
+    fn stand_in(name: &str, body: &str) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let file = std::env::temp_dir().join(format!("dt-{name}-{}", std::process::id()));
+        std::fs::write(&file, body).expect("written");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700)).expect("runnable");
+        file
+    }
+
     #[cfg(unix)]
     #[test]
     fn steps_arrive_before_the_reply() {
-        use std::os::unix::fs::PermissionsExt;
-        let file = std::env::temp_dir().join(format!("dt-steps-{}", std::process::id()));
+        let _alone = crate::one_at_a_time();
         let body = "#!/bin/sh\necho '{\"progress\": \"wrapup\", \"sessions\": 2}'\necho '{\"ok\": true}'\n";
-        std::fs::write(&file, body).expect("written");
-        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700)).expect("runnable");
+        let file = stand_in("steps", body);
         let mut steps = Vec::new();
         let reply = Cli::new(file.clone()).call_steps(&["wrap"], &mut |step| steps.push(step.clone()));
         let _ = std::fs::remove_file(file);
@@ -231,8 +241,24 @@ mod tests {
         assert_eq!(steps[0]["sessions"], 2);
     }
 
+    /// `dt` can be gone before its last lines have been read. Here something it started
+    /// writes them a moment after it has exited.
+    #[cfg(unix)]
+    #[test]
+    fn a_step_read_after_dt_has_exited_is_not_lost() {
+        let _alone = crate::one_at_a_time();
+        let body = "#!/bin/sh\n(sleep 0.2; echo '{\"progress\": \"wrapup\"}'; echo '{\"ok\": true}') &\n";
+        let file = stand_in("late", body);
+        let mut steps = 0;
+        let reply = Cli::new(file.clone()).call_steps(&["wrap"], &mut |_| steps += 1);
+        let _ = std::fs::remove_file(file);
+        assert_eq!(reply.expect("a reply")["ok"], true);
+        assert_eq!(steps, 1);
+    }
+
     #[test]
     fn a_missing_program_is_reported() {
+        let _alone = crate::one_at_a_time();
         let error = Cli::new("/no/such/dt".into()).call(&["status"], None).expect_err("no program");
         assert_eq!(error.code, "no_dt");
     }

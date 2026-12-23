@@ -78,13 +78,14 @@ main() {
             echo "Later: dt init --vault <folder>"
         fi
     fi
+    "$dt" app start || true
     "$dt" doctor || true
 
     case ":$PATH:" in
     *":${XDG_BIN_HOME:-$HOME/.local/bin}:"*) ;;
     *) echo "Add ${XDG_BIN_HOME:-$HOME/.local/bin} to your PATH to use dt." ;;
     esac
-    echo "Installed. The app starts when you next sign in; to start it now, run daily-tracker-app."
+    echo "Installed. The app also starts each time you sign in."
 }
 
 main "$@"

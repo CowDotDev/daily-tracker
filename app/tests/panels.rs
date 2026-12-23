@@ -144,6 +144,35 @@ fn a_title_prefix_keeps_the_keys_too() {
 }
 
 #[test]
+fn the_expand_shortcut_opens_titled_notes_only() {
+    let expand = |typed: &str| {
+        let (tx, rx) = mpsc::channel();
+        let mut rt = runtime(Capture::connected(tx), capture_view, capture::ENTRY);
+        type_text(&mut rt, typed);
+        press(&mut rt, Key::Command('e'), Mods { cmd: true, shift: true, ..Mods::default() });
+        saves(&rx).into_iter().map(|(args, _, _)| args.join(" ")).collect::<Vec<_>>()
+    };
+    assert_eq!(expand("m: Sync"), ["meeting --via app --open app -- Sync"]);
+    assert_eq!(expand("n: Idea"), ["note --via app --editor -- Idea"]);
+    assert_eq!(expand("s: Retry"), ["snip --via app --editor -- Retry"]);
+    // An entry has nothing to open, and a note needs its title first.
+    assert!(expand("t: buy milk").is_empty());
+    assert!(expand("m: ").is_empty());
+}
+
+#[test]
+fn an_expanded_snippet_takes_the_copied_code_with_it() {
+    let (tx, rx) = mpsc::channel();
+    let mut rt = runtime(Capture::connected(tx), capture_view, capture::ENTRY);
+    type_text(&mut rt, "s: Retry");
+    rt.update(|s, _| s.clipboard = Some("retry()".into()));
+    draw(&mut rt);
+    press(&mut rt, Key::Command('e'), Mods { cmd: true, shift: true, ..Mods::default() });
+    let sent: Vec<_> = saves(&rx).into_iter().map(|(args, stdin, _)| (args.join(" "), stdin)).collect();
+    assert_eq!(sent, [("snip --via app --editor -- Retry".to_owned(), Some("retry()".to_owned()))]);
+}
+
+#[test]
 fn backspace_gives_a_prefix_back() {
     let (tx, rx) = mpsc::channel();
     let mut rt = runtime(Capture::connected(tx), capture_view, capture::ENTRY);

@@ -184,6 +184,8 @@ class TestGuard(Sandbox):
 
     def test_real_config_folder_is_refused(self):
         del os.environ["DT_CONFIG_DIR"]
+        # A home outside the sandbox, as yours is. Nothing is made there.
+        os.environ["HOME"] = os.environ["USERPROFILE"] = str(self.root.parent / "dt-guard-home")
         with self.assertRaises(DtError):
             paths.config_dir()
 

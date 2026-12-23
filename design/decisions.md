@@ -2,13 +2,31 @@
 
 Newest first. "Proposed" means drawn but not yet approved.
 
+## 2026-12-23 · Phase 13: the gallery draws the real editor (design-v2)
+
+As approved on 2026-12-23, the gallery's EDT frames are now the app's own editor window
+with made-up notes. The new renders of EDT-01 to EDT-07 and EDT-09 are byte for byte the
+pictures Phase 12 kept in `app/tests/snapshots/editor/`; EDT-08 did not change. The
+accessibility goldens of EDT-01 to EDT-09 were re-blessed. Only the `elements` picture is
+still kept beside the tests, as it is not a frame of the design.
+
+**CAP-13 is dropped** (approved by the owner on 2026-12-23: "We can drop CAP-13"). It drew
+a draft window with **not saved yet**, **Discard** and a title field, which the app never
+shows: expanding a meeting, note or snippet makes the note and opens it in the editor, as
+EDT-02 and EDT-03 draw it. The set is now 99 frames.
+
+**Approved by the owner on 2026-12-23** ("Approve it"): the **Note** tab's footer reads
+**Enter write it · Mod+Shift+E expand**, in place of **Enter write it · Esc close**, so it
+names the shortcut as Meeting and Snippet do. CAP-10B, CAP-NOTE-EMPTY and CAP-NOTE-PREFIX
+are re-rendered, with their accessibility goldens. Esc still closes.
+
 ## 2026-12-22 · Phase 12: the editor (approved)
 
 The app now draws EDT-01 to EDT-09. No approved render, gallery frame or accessibility
 golden changed: the gallery still shows its mock-up, and the real editor's renders are kept
 in `app/tests/snapshots/editor/`. They are close to the approved frames but not identical.
 The owner approved E1 to E12, and switching the gallery to the real editor, on 2026-12-23.
-The gallery is not switched yet. Where the editor differs:
+The gallery was switched in Phase 13 (above). Where the editor differs:
 
 | # | As built | Why |
 |---|---|---|

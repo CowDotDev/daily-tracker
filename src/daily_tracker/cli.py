@@ -128,13 +128,29 @@ def init(
 ) -> None:
     """Set up a vault on this device, or adopt one that synced here."""
     from . import init_vault
+    from .platform import layout
 
     with _responding(as_json) as response:
         result = init_vault.init(path, name=name, preset=preset)
+        if layout.managed():  # installed, so the job can name a dt that stays where it is
+            _install_fallback_job(result["changes"], result["warnings"])
         lines = [f"{result['action'].capitalize()} vault {result['name']} at {result['path']}"]
         lines += [f"  {change}" for change in result["changes"]]
         lines += [f"  warning: {warning}" for warning in result["warnings"]]
         response.send(result, lines)
+
+
+def _install_fallback_job(changes: list[str], warnings: list[str]) -> None:
+    """The job that runs what is due when the app does not (§15.2)."""
+    from .platform import scheduler
+
+    try:
+        done = scheduler.install()
+    except (DtError, OSError) as error:
+        warnings.append(f"the fallback job was not installed: {error}")
+    else:
+        if done["changed"]:
+            changes.append(f"installed the fallback job ({done['backend']})")
 
 
 @vault_app.command("show")
@@ -684,12 +700,12 @@ def snip(
             from .platform import clipboard
 
             code = clipboard.read_text()
-        elif editor:
-            return found
         elif sys.stdin is not None and not sys.stdin.isatty():
             code = _input_text()
         else:
             code = ""
+        if editor:  # code that was piped in goes in; without any, you write it there
+            return found | ({"body": code} if code.strip() else {})
         if not code.strip():
             raise DtError("empty", "no code: pipe it in, or use --file, --clip or --editor")
         return found | {"body": code}
@@ -876,13 +892,17 @@ def app_install_command(
     from .platform import app_install
 
     with _responding(as_json) as response:
+        config = device_config.load()
         if login is None:
-            config = device_config.load()
             chosen = config and settings.lookup(config["settings"], "launch_at_login", None)
             login = chosen is not False
         result = app_install.install(binary=binary, login=login)
+        changes: list[str] = []
+        if config and config["vaults"]:  # without one, `dt init` installs the job
+            _install_fallback_job(changes, result["warnings"])
         response.send(result, [f"Installed {result['version']} at {result['app']}"]
                       + [f"  {path}" for path in result["files"]]
+                      + [f"  {change}" for change in changes]
                       + [f"warning: {w}" for w in result["warnings"]])
 
 
@@ -895,6 +915,17 @@ def app_uninstall_command(as_json: Json = False) -> None:
         result = app_install.uninstall()
         response.send(result, [f"Removed {path}" for path in result["removed"]]
                       or ["The app was not installed"])
+
+
+@app_app.command("start")
+def app_start_command(as_json: Json = False) -> None:
+    """Start the installed app, if it is not running."""
+    from .platform import processes
+
+    with _responding(as_json) as response:
+        started = processes.open_app()
+        response.send({"started": started}, [
+            "Started daily-tracker" if started else "daily-tracker is already running"])
 
 
 def _command_names() -> list[str]:

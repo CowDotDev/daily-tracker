@@ -391,9 +391,10 @@ impl Capture {
                     if !source.is_empty() {
                         push(&["--source", source]);
                     }
-                    if !editor {
-                        let code = self.clipboard.clone().filter(|c| !c.trim().is_empty())?;
-                        stdin = Some(code);
+                    // The code the panel shows. The editor can also start empty.
+                    stdin = self.clipboard.clone().filter(|c| !c.trim().is_empty());
+                    if !editor && stdin.is_none() {
+                        return None;
                     }
                 }
                 other => push(&["add", other]),
@@ -685,7 +686,7 @@ fn footer_hint(ui: &Ui, s: &Capture) -> String {
     let enter = ui.keys("Enter");
     match s.kind().name.as_str() {
         "meeting" => format!("{enter} create and edit · {} expand", ui.keys("Mod+Shift+E")),
-        "note" => format!("{enter} write it · Esc close"),
+        "note" => format!("{enter} write it · {} expand", ui.keys("Mod+Shift+E")),
         "snippet" => format!("{enter} save · {} edit code", ui.keys("Mod+Shift+E")),
         "todo" => format!("{enter} save · Esc close"),
         _ => format!("{enter} save · {} new line · Esc close", ui.keys("Shift+Enter")),
