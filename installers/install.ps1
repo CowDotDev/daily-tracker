@@ -22,7 +22,13 @@ function Install-DailyTracker {
     }
 
     if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
-        $env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
+        # Where uv's installer puts uv: the same choices, in the same order.
+        $uvFolder = if ($env:UV_INSTALL_DIR) { $env:UV_INSTALL_DIR }
+            elseif ($env:UV_UNMANAGED_INSTALL) { $env:UV_UNMANAGED_INSTALL }
+            elseif ($env:XDG_BIN_HOME) { $env:XDG_BIN_HOME }
+            elseif ($env:XDG_DATA_HOME) { "$env:XDG_DATA_HOME\..\bin" }
+            else { "$env:USERPROFILE\.local\bin" }
+        $env:Path = "$uvFolder;$env:USERPROFILE\.local\bin;$env:Path"
         if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
             Write-Host 'Installing uv (https://docs.astral.sh/uv/)'
             Invoke-RestMethod https://astral.sh/uv/install.ps1 | Invoke-Expression

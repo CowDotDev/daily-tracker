@@ -43,6 +43,7 @@
 - `dt settings set` refuses a check-in end at or before the start, and says what a bad value should look like.
 - `install.sh` and `install.ps1` install without the repository, side by side in version folders behind stable paths.
 - **Fixed:** if your shell will not find `dt`, `install.sh` now ends with the line to add and the file to add it to. It used to say nothing when it had to look for or install `uv`, which is the usual case on a new Mac.
+- **Fixed:** the installers no longer stop with "nothing was installed" when they have to install `uv` and `XDG_BIN_HOME`, `XDG_DATA_HOME`, `UV_INSTALL_DIR` or `UV_UNMANAGED_INSTALL` is set.
 - `dt update check|apply|rollback|status` and `dt version`. A download is used only with a build attestation and matching checksums; a version that fails its health check is put back.
 - `dt dev link|unlink|reload` runs a device from a checkout and updates it with `git pull`. A checkout is never pulled on its own.
 - `dt doctor --quick`; `dt status --json` adds `now`, `entries_today`, `read_only`, `upgraded_by` and `queued`.

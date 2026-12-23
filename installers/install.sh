@@ -27,6 +27,20 @@ fetch() { # url file sha256
     [ "$(checksum "$2")" = "$3" ] || fail "$1 does not match its checksum"
 }
 
+# Where uv's installer puts uv: the same choices, in the same order.
+uv_folder() {
+    forced=${UV_INSTALL_DIR:-${UV_UNMANAGED_INSTALL:-}}
+    if [ -n "$forced" ]; then
+        echo "$forced"
+    elif [ -n "${XDG_BIN_HOME:-}" ]; then
+        echo "$XDG_BIN_HOME"
+    elif [ -n "${XDG_DATA_HOME:-}" ]; then
+        echo "$XDG_DATA_HOME/../bin"
+    else
+        echo "$HOME/.local/bin"
+    fi
+}
+
 # `dt` is no use if your shell cannot find it: say what to add, and where. Only say it;
 # your shell's files are yours to edit.
 path_hint() { # folder path
@@ -84,11 +98,11 @@ main() {
     from="$base/releases/download/@TAG@"
 
     if ! command -v uv >/dev/null 2>&1; then
-        # With the folder on PATH, uv's installer leaves your shell's files alone.
-        PATH="$HOME/.local/bin:$PATH"
+        PATH="$(uv_folder):$HOME/.local/bin:$PATH"
         if ! command -v uv >/dev/null 2>&1; then
             echo "Installing uv (https://docs.astral.sh/uv/)"
-            curl -LsSf https://astral.sh/uv/install.sh | sh
+            # Your shell's files are yours to edit; uv's installer is told the same.
+            curl -LsSf https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 sh
         fi
     fi
 

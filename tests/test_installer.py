@@ -32,8 +32,21 @@ cat >"$bin/dt" <<'END'
 chmod +x "$bin/dt"
 """
 
-# Writes what it is asked to download. For uv's installer, prints one that installs the
-# fake `uv` where the real one goes by default.
+# uv's installer, with its choice of folder.
+UV_INSTALLER = """
+if [ -n "${UV_INSTALL_DIR:-}" ]; then dir=$UV_INSTALL_DIR
+elif [ -n "${UV_UNMANAGED_INSTALL:-}" ]; then dir=$UV_UNMANAGED_INSTALL
+elif [ -n "${XDG_BIN_HOME:-}" ]; then dir=$XDG_BIN_HOME
+elif [ -n "${XDG_DATA_HOME:-}" ]; then dir=$XDG_DATA_HOME/../bin
+else dir=$HOME/.local/bin
+fi
+mkdir -p "$dir"
+cat "$FAKE_DIST/uv" >"$dir/uv"
+chmod +x "$dir/uv"
+echo "fake-uv-installed UV_NO_MODIFY_PATH=${UV_NO_MODIFY_PATH:-}"
+"""
+
+# Writes what it is asked to download, or prints it, as for uv's installer.
 CURL = """#!/bin/sh
 out=
 while [ $# -gt 0 ]; do
@@ -49,10 +62,7 @@ if [ -n "$out" ]; then
     *) cat "$FAKE_DIST/constraints.txt" >"$out" ;;
     esac
 else
-    echo 'mkdir -p "$HOME/.local/bin"'
-    echo 'cat "$FAKE_DIST/uv" >"$HOME/.local/bin/uv"'
-    echo 'chmod +x "$HOME/.local/bin/uv"'
-    echo 'echo fake-uv-installed'
+    cat "$FAKE_DIST/uv-installer.sh"
 fi
 """
 
@@ -84,6 +94,7 @@ class PathWarning(support.Sandbox):
         (self.dist / "daily_tracker-0.2.0-py3-none-any.whl").write_bytes(b"wheel")
         (self.dist / "constraints.txt").write_bytes(b"typer==1\n")
         (self.dist / "uv").write_text(UV, "utf-8")
+        (self.dist / "uv-installer.sh").write_text(UV_INSTALLER, "utf-8")
         release.installers(self.dist, repo="someone/x", tag="v0.2.0", channel="stable")
 
     def program(self, path: Path, text: str) -> None:
@@ -166,6 +177,15 @@ class PathWarning(support.Sandbox):
     def test_no_shell_file_is_written(self):
         self.install(uv="none")
         self.assertEqual(sorted(p.name for p in self.home.iterdir()), [".local"])
+
+    def test_finds_the_uv_it_installs_wherever_that_goes(self):
+        for name in ("XDG_BIN_HOME", "XDG_DATA_HOME", "UV_INSTALL_DIR", "UV_UNMANAGED_INSTALL"):
+            with self.subTest(name):
+                env = {name: str(self.root / name.lower() / "of mine")}
+                self.assertIn("fake-uv-installed UV_NO_MODIFY_PATH=1",
+                              self.install(uv="none", **env))
+                # Next time it is found there.
+                self.assertNotIn("fake-uv-installed", self.install(uv="none", **env))
 
 
 if __name__ == "__main__":
