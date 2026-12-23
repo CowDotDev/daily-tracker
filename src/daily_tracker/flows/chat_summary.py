@@ -72,11 +72,11 @@ def render(found: collect.Collected, digests: list[condense.Digest], answer: dic
     for digest in digests:
         session, item = digest.session, said[digest.ref]
         facts = ", ".join(part for part in
-                          (session.repo, condense.surface_of(session)) if part)
+                          (session.repo, condense.surface_of(session), condense.span(session))
+                          if part)
         lines = by_agent.setdefault(found.names.get(session.adapter, session.adapter), [])
         lines.append(f"- **{_one_line(condense.title_of(session)).replace('*', '')}**"
-                     + (f" ({facts})" if facts else "")
-                     + f": {_one_line(item['goal'])} → {_one_line(item['outcome'])}")
+                     + f" ({facts}): {_one_line(item['goal'])} → {_one_line(item['outcome'])}")
         if item["open"].strip():
             lines.append(f"  - Open: {_one_line(item['open'])}")
     blocks = [f"### {name}\n" + "\n".join(lines) for name, lines in by_agent.items()]

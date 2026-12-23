@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import re
@@ -9,11 +10,12 @@ import unittest
 
 from support import MONDAY
 from test_llm import WithCopilot
+from test_plan import ANSWER
 
 import harness_fixtures as fixtures
 from harness_fixtures import Fake, Tokens, home_in
 
-from daily_tracker import coordination, evals, issues, markdown, schedule, tagging
+from daily_tracker import coordination, evals, flows, issues, markdown, schedule, tagging
 
 DAY = MONDAY.date()
 NOTE = "Daily/2026/2026-12-21.md"
@@ -208,6 +210,49 @@ class Success(WithDay):
         self.assertEqual(self.wrap()[0], 0)
         self.assertEqual(self.section("Agent Chat Summary"), "- **From the laptop**")
         self.assertIn("From the laptop", self.fake.calls()[0]["prompt"])
+
+
+class LaterNews(WithDay):
+    """A later session finishes what an earlier one left open: both calls are told."""
+
+    def test_the_wrap_up_and_the_briefing_see_which_session_was_later(self):
+        # The one that finishes starts first: what counts is when it was last active.
+        claude = fixtures.ClaudeCode(self.root / "claude-code")
+        self.device_setting("harness.adapters.claude-code.path", str(claude.path()))
+        claude.write(Fake("b", title="Export release")
+                     .user("21 07:30", "plan the export release")
+                     .agent("21 10:20", "Committed, pushed and merged the export"))
+        self.codex.write(Fake("a", title="Export button")
+                         .user("21 08:00", "add the export button")
+                         .agent("21 08:40", "Built the export button; it is not committed"))
+        self.fake.answer(
+            json.dumps({"sessions": [
+                {"id": "S1", "goal": "add export", "outcome": "built, uncommitted",
+                 "open": "commit the export"},
+                {"id": "S2", "goal": "release export", "outcome": "merged", "open": ""}],
+                "themes": ["export"]}),
+            wrap(), ANSWER)
+        self.assertEqual(self.wrap()[0], 0)
+        summary_call, wrap_call = (call["prompt"] for call in self.fake.calls())
+
+        earlier, later = "Export button · 09:00–09:40", "Export release · 08:30–11:20"
+        self.assertLess(summary_call.index(earlier), summary_call.index(later))
+        self.assertIn("a later\nsession says is newer", summary_call)
+        self.assertIn("it is no longer open", summary_call)
+
+        earlier = ("**Export button** (payments-api, CLI, 09:00–09:40): add export → built, "
+                   "uncommitted\n  - Open: commit the export")
+        later = "**Export release** (payments-api, CLI, 08:30–11:20): release export → merged"
+        self.assertLess(wrap_call.index(earlier), wrap_call.index(later))
+        self.assertIn("The one that ended later is newer", wrap_call)
+
+        self.clock.moment = MONDAY + dt.timedelta(days=1, hours=-7)  # Tuesday, 09:00 in Berlin
+        result = flows.execute(self.ctx(), "plan", DAY + dt.timedelta(days=1), flows.Options())
+        self.assertEqual(result["status"], "ran", result)
+        briefing_call = self.fake.calls()[-1]["prompt"]
+        self.assertLess(briefing_call.index(earlier), briefing_call.index(later))
+        self.assertIn("the one that ended later is newer", briefing_call)
+        self.assertIn("never give it as open", briefing_call)
 
 
 class ForTheApp(WithDay):

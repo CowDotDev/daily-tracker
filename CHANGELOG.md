@@ -19,6 +19,7 @@
 - **Needs attention.** If a summary fails, you'll see a red dot and a notification, and can try again, with a stronger model if you like.
 - **Weekly summary.** On your last working day of the week, you get highlights, what you accomplished by project, open todos, costs and ready-made brag bullets. Use **Regenerate ▸ Weekly** to write it again. If a week ends without one, it appears under **Needs attention**, where you can write it or dismiss it.
 - **Fixed:** setting **Close prompt after** to 0 now keeps a check-in card open.
+- **Fixed:** the wrap-up and morning briefing can tell which AI assistant session came later, so work finished later in the day shouldn't be listed as still open. Each session in the **Agent Chat Summary** now shows when it ran.
 - **Note editor.** **Today's note** and new meetings now open in the app. Headings, bold, links and code look the way they read, and the Markdown marks appear on the line you are editing. Click a checkbox to tick it, and tags complete as you type.
 - **Paste that tidies up.** Text copied from a web page arrives as Markdown, code offers to become a code block, and things that look like secrets are redacted.
 - **Safe saving.** If the note changed elsewhere (Obsidian or sync) you are told, and can reload, overwrite or save a copy. Unsaved text is kept when you close the window.

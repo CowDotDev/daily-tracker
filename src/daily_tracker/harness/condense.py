@@ -41,6 +41,12 @@ def minutes(session: Session) -> int:
     return round((session.ended - session.started).total_seconds() / 60)
 
 
+def span(session: Session) -> str:
+    """When it was active that day, so that a reader can tell later news from earlier."""
+    first, last = f"{session.started:%H:%M}", f"{session.ended:%H:%M}"
+    return first if first == last else f"{first}–{last}"
+
+
 def surface_of(session: Session) -> str:
     return _SURFACES.get(session.surface, "")
 
@@ -62,7 +68,7 @@ def _listed(label: str, values: list[str]) -> str:
 
 def _head(ref: str, name: str, session: Session) -> str:
     where = " ".join(part for part in (name, surface_of(session)) if part)
-    facts = [where, session.repo, title_of(session), f"{session.started:%H:%M}",
+    facts = [where, session.repo, title_of(session), span(session),
              f"{minutes(session)} min", ", ".join(session.models[:3])]
     return f"[{ref}] " + " · ".join(part for part in facts if part)
 
@@ -121,7 +127,11 @@ def _size(session: Session) -> int:
 
 def digests(sessions: list[Session], names: dict[str, str], *, day_tokens: int = DAY_TOKENS
             ) -> tuple[list[Digest], list[Session]]:
-    """(what the model reads, sessions left out of it). Sessions come oldest first."""
+    """(what the model reads, sessions left out of it).
+
+    Both come in the order the sessions were last active, the newest news last.
+    """
+    sessions = sorted(sessions, key=lambda s: (s.ended, s.started))
     chosen = sessions
     if len(sessions) > MAX_SESSIONS:
         largest = {id(s) for s in sorted(sessions, key=_size, reverse=True)[:MAX_SESSIONS]}
