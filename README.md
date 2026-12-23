@@ -9,8 +9,8 @@ summary of your AI agents' sessions and automatic tags) and the weekly rollup, a
 keeps count of what that costs. Your notes stay ordinary Markdown, and capture never
 waits for a model.
 
-**Status: early development.** There is an edge build of every change to the main branch
-and no numbered release yet. It has been used on Linux. **macOS and Windows have only run
+**Status: early development.** There are edge builds of the main branch (changes merged
+close together share one) and no numbered release yet. It has been used on Linux. **macOS and Windows have only run
 the automated tests; nobody has used it on either by hand**, so expect rough edges there.
 Only some agents have been tried against real logs
 ([docs/harness-specs.md](docs/harness-specs.md), [docs/findings.md](docs/findings.md)).

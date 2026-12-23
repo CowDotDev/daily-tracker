@@ -28,6 +28,7 @@
 
 ### CLI Changes
 
+- Edge builds wait until nothing new has been merged for 15 minutes, so changes merged close together arrive as one update.
 - Setup and settings: `dt init` (create or adopt a vault), `dt vault show`, `dt settings schema|get|set|unset`, `dt registry`, `dt migrate` and `dt doctor`, all with `--json`.
 - Vault writes are locked, atomic and keep line endings. A vault in a newer format is read-only.
 - Capture: `dt "text"`, `log`, `todo` (with `--due`, `list`, `done`), `thought`, `meeting`, `note`, `snip` and `add`, plus the `t:` `th:` `m:` `s:` `n:` prefixes. Captures are logged in the vault's capture ledger, and things that look like secrets are redacted.
