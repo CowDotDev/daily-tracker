@@ -209,7 +209,9 @@ def update_frontmatter(text: str, values: dict, eol: str,
     current = read_frontmatter(text)  # refuses to touch frontmatter it cannot read
     lines = split_lines(text)
     end = frontmatter_end(lines)
-    data = yamlio.load_editable("".join(lines[1:end - 1])) if end else None
+    # Line endings go back below; a "\r" left in a comment would be doubled.
+    held = "".join(lines[1:end - 1]).replace("\r\n", "\n")
+    data = yamlio.load_editable(held) if end else None
     if data is None:
         data = {}
     changed = False

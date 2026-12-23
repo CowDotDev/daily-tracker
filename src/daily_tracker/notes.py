@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from . import registry, vault
+from . import editing, registry, vault
 from .ctx import Ctx
 from .errors import DtError
 from .platform import fs
@@ -53,6 +53,16 @@ def write(ctx: Ctx, path: str, data: bytes, base_hash: str) -> dict:
             raise conflict from None
         return {"path": path, "base_hash": fs.digest(data),
                 "warnings": vault.conflict_warnings(target)}
+
+
+def write_copy(ctx: Ctx, path: str, data: bytes) -> dict:
+    """Save a whole file beside `path`, under a name that is free."""
+    with vault.write_lock(ctx):
+        path = _path(ctx, path)
+        folder, _, name = path.rpartition("/")
+        name = editing.copy_name(ctx.vault.root / folder, name)
+        copy = f"{folder}/{name}" if folder else name
+        return write(ctx, copy, data, NEW)
 
 
 def find(ctx: Ctx, what: str) -> str:

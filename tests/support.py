@@ -44,9 +44,16 @@ class Sandbox(unittest.TestCase):
         environment = mock.patch.dict(os.environ)
         environment.start()
         self.addCleanup(environment.stop)
-        for name in ("DT_VAULT", "DT_VIA", "EDITOR", "VISUAL", "XDG_BIN_HOME"):
+        for name in ("DT_VAULT", "DT_VIA", "EDITOR", "VISUAL", "XDG_BIN_HOME",
+                     # Where agents keep their logs: never read yours.
+                     "CODEX_HOME", "CLAUDE_CONFIG_DIR", "COPILOT_HOME", "GEMINI_CLI_HOME",
+                     "OPENCODE_DATA_DIR", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "APPDATA",
+                     "LOCALAPPDATA", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE",
+                     "XDG_CURRENT_DESKTOP"):
             os.environ.pop(name, None)
         os.environ["DT_TEST_ROOT"] = str(self.root)
+        # `~` is inside the sandbox too: doctor and the adapters look under it.
+        os.environ["HOME"] = os.environ["USERPROFILE"] = str(self.root / "home")
         # Never the app that is running on this desktop.
         os.environ["DT_SOCKET"] = str(self.root / "no-app.sock")
         # git must not pick up your name, hooks or signing setup.

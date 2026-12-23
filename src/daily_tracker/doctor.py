@@ -1,7 +1,7 @@
-"""`dt doctor`, as far as this phase goes: tools, config, vault. It changes nothing.
+"""`dt doctor`: tools, the running app and this desktop, config, vault, Copilot, agents.
 
-Copilot sign-in and model checks come with the LLM layer; app and adapter checks
-with their own phases.
+It changes nothing in the vault, except that checking Copilot makes one tiny call,
+which the cost ledger records.
 """
 
 from __future__ import annotations
@@ -12,17 +12,15 @@ import shutil
 import sys
 import tempfile
 
-from . import backup, device_config, discovery, registry, settings, vault
+from . import backup, costs, device_config, discovery, issues, llm, registry, settings, vault
 from .clock import SystemClock
 from .ctx import Ctx, configured_vaults, device_from, select_vault
 from .errors import DtError
-from .platform import clipboard, hotkey, scheduler
+from .platform import clipboard, desktop, hotkey, ipc, scheduler
 
 _TOOLS = (
     ("uv", "installs and updates dt"),
     ("git", "local backups"),
-    ("rg", "searching notes"),
-    ("copilot", "needed for summaries; capture works without it"),
 )
 
 
@@ -64,6 +62,43 @@ def _check_backup(ctx: Ctx, mode: str, add) -> None:
     add("backup", "warn" if problems else "ok", "; ".join(problems) or mode)
 
 
+def _check_copilot(ctx: Ctx, add) -> None:
+    age = costs.stale(ctx.calendar().today())
+    add("prices", "warn" if age else "ok",
+        f"checked {age} days ago; update daily-tracker" if age else "current")
+    if llm.program(ctx) is None:
+        return add("copilot", "warn", "not installed (needed for summaries; capture works "
+                   "without it)")
+    if ctx.vault.marker().read_only:
+        return add("copilot", "warn", "not checked: the vault is read-only")
+    try:
+        found = llm.test(ctx)
+    except (DtError, OSError) as error:
+        return add("copilot", "warn", f"not checked: {error}")
+    add("copilot", "ok" if found["passed"] else "warn",
+        f"{found['version'] or ''} signed in, {found['model_label']} answers".strip()
+        if found["passed"] else found["error"]["message"])
+    open_issues = issues.scan(ctx)
+    add("issues", "warn" if open_issues else "ok",
+        f"{len(open_issues)} need attention (dt issues)" if open_issues else "none")
+
+
+def _check_agents(ctx: Ctx, add) -> None:
+    """Whether the logs of each agent that is on can still be read."""
+    from .harness import report
+
+    readable, broken = [], []
+    for source in report.detect(ctx):
+        if not source["enabled"]:
+            continue
+        if source["problem"]:
+            broken.append(f"{source['name']}: {source['problem']} (dt harness test {source['id']})")
+        elif source["found"]:
+            readable.append(source["id"])
+    add("agents", "warn" if broken else "ok",
+        "; ".join(broken) or ", ".join(readable) or "no agent sessions found")
+
+
 def _check_schedule(add) -> None:
     try:
         found = scheduler.status()
@@ -72,6 +107,36 @@ def _check_schedule(add) -> None:
     good = found["installed"] and found["active"] and found["current"]
     add("fallback job", "ok" if good else "warn",
         found["backend"] if good else "not in place (dt schedule install)")
+
+
+def _check_app(add) -> dict:
+    """Whether the app is running and answers. Returns what it says about itself."""
+    found: dict = {}
+    if os.environ.get("DT_TEST_ROOT") and not os.environ.get("DT_SOCKET"):
+        return found  # a test must never reach the app on your desktop
+    try:
+        found = ipc.send("hello")
+    except ipc.NotRunning:
+        add("app", "warn", "not running, so there are no check-ins or quick capture "
+                           "(start daily-tracker)")
+    except DtError as error:
+        add("app", "warn", f"{error.message} ({ipc.endpoint()})")
+    else:
+        same = found.get("api_version") == ipc.API_VERSION
+        add("app", "ok" if same else "warn",
+            f"{found.get('version')} running, reached at {ipc.endpoint()}" if same
+            else "the app and dt are different versions; update both and restart the app")
+    if found.get("tray") is not None:
+        add("tray", "ok" if found["tray"] else "warn",
+            "shown" if found["tray"]
+            else "nothing shows the icon, so the app is a small window instead "
+                 "(GNOME needs the AppIndicator extension)")
+    shows, detail = desktop.overlays()
+    add("overlay", "ok" if shows else "warn", detail)
+    start = desktop.sign_in_line()
+    if start:
+        add("sign-in", "ok", start)
+    return found
 
 
 def quick() -> dict:
@@ -84,8 +149,6 @@ def quick() -> dict:
     import pkgutil
 
     from . import __path__ as package, resources, versions
-    from .platform import ipc
-
     checks: list[dict] = []
 
     def attempt(name: str, work) -> None:
@@ -105,9 +168,10 @@ def quick() -> dict:
 
     def data() -> None:
         settings.definitions()
-        for name in ("defaults", "presets"):
+        for name in ("defaults", "presets", "prompts"):
             if not resources.folder(name).is_dir():
                 raise FileNotFoundError(f"the bundled {name} are missing")
+        costs.table()
 
     def config() -> None:
         found = device_config.load()
@@ -142,6 +206,7 @@ def run(selector: str | None = None) -> dict:
     tool = clipboard.command()
     add("clipboard", "ok" if tool else "warn",
         tool[0] if tool else "no tool found (wl-paste, xclip or xsel)")
+    app = _check_app(add)
 
     vault_id = None
     try:
@@ -153,7 +218,7 @@ def run(selector: str | None = None) -> dict:
             chosen = select_vault(configured_vaults(config), selector, config["active_vault"])
             vault_id = chosen.vault_id
             add("config", "ok", str(device_config.config_path()))
-            _check_vault(Ctx(chosen, device_from(config), SystemClock()), add)
+            _check_vault(Ctx(chosen, device_from(config), SystemClock()), add, app)
     except DtError as error:
         add("vault", "fail", error.message)
     except OSError as error:
@@ -162,7 +227,7 @@ def run(selector: str | None = None) -> dict:
             "healthy": not any(c["status"] == "fail" for c in checks)}
 
 
-def _check_vault(ctx: Ctx, add) -> None:
+def _check_vault(ctx: Ctx, add, app: dict) -> None:
     marker = ctx.vault.marker()
     root = ctx.vault.root
     if marker.read_only:
@@ -202,11 +267,16 @@ def _check_vault(ctx: Ctx, add) -> None:
         add("state folder", "fail", f"{ctx.state_dir}: {error.strerror}")
 
     bind = hotkey.hint(values["hotkey"])
-    if bind:
+    refused = app.get("hotkey_error")
+    if refused:
+        add("hotkey", "warn", f"{refused}; {bind}" if bind else refused)
+    elif bind:
         add("hotkey", "ok", bind)
 
     _check_backup(ctx, values["backup.mode"], add)
     _check_schedule(add)
+    _check_copilot(ctx, add)
+    _check_agents(ctx, add)
 
     try:
         app = json.loads((root / ".obsidian/app.json").read_text(encoding="utf-8-sig"))

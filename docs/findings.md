@@ -29,6 +29,18 @@ copilot -s --model claude-haiku-5.5 --available-tools= --no-custom-instructions 
 
 `--output-format json` gives JSONL; the answer is in `assistant.message` → `data.content`.
 
+Checked 2026-12-22, when the layer was built (Linux):
+
+| Question | Answer | How |
+|---|---|---|
+| `--context default` with Haiku 5.5 | accepted | tested |
+| Reported cost against the price table | equal to the last digit | tested |
+| Signed out | exit 1, stderr `Error: No authentication information found.`; a usage file with nothing used | tested |
+| Unknown model | exit 1, stderr `Execution failed: Model "…" is not available.` | tested |
+| No network | exit 1, stderr `Error: Failed to load models`, then `[ECONNREFUSED]` | tested (dead proxy) |
+| Out of AI credits, rate limited | **not seen**; dt matches `quota`, `credits`, `402`, `429`, `rate limit` | guess |
+| Sonnet 5.5 (escalation) | ID `claude-sonnet-5.5` **not tried**; $2 in, $0.10 cached, $2.50 cache write, $10 out | docs |
+
 Open: the rates above 100K tokens; which account a signed-out CLI falls back to;
 sign-in from an app or scheduler on macOS and Windows.
 
@@ -132,9 +144,16 @@ Formats are in [formats.md](formats.md). Two rules matter for cost reports:
 
 | Agent | Status |
 |---|---|
-| Codex, Claude Code, OpenCode, Copilot CLI | format read from real local data |
-| Gemini CLI, Antigravity | no sessions on this machine |
-| Desktop apps and IDE surfaces | not checked |
+| Codex, Claude Code, OpenCode, Copilot CLI | format read from real local data; adapter run on it (counts only) |
+| Gemini CLI | adapter built from its source; no real log read |
+| Antigravity CLI | format read from real local data; adapter run on it (counts only) |
+| Antigravity desktop app and IDE | assumed to write what the CLI does; not seen |
+| Desktop apps and IDE surfaces | Claude Code desktop and Copilot in VS Code seen; the others not checked |
+
+Running the adapters on real logs found three that missed replies, commands or edits
+that their synthetic tests had not shown (Antigravity, OpenCode 2.6, Copilot patches).
+The tests use synthetic logs in the shapes seen. A 1 GB Codex log was read with
+about 70 MB of peak memory for the whole Python process (Linux, 2026-12-22).
 
 ## Licences
 
@@ -160,6 +179,11 @@ Formats are in [formats.md](formats.md). Two rules matter for cost reports:
   dnspython (ISC); email-validator (Unlicense).
 - ruamel.yaml replaces the planned PyYAML and python-frontmatter: PyYAML reads YAML
   1.1 (`10:00` becomes 600, `NO` becomes false) and drops comments on rewrite.
+- Added for the editor (checked 2026-12-22): pulldown-cmark 0.13.6 (MIT), htmd 0.8.1
+  (Apache-2.0) and rune-fs-watch (MIT), with their dependencies. All permissive; `ego-tree`,
+  under htmd, is ISC, which is why `deny.toml` now allows it. `rune-fs-watch`, at Rune's own
+  revision, takes the place of the planned `notify` crate and watches the note's folder, so
+  that a file replaced by rename is still seen.
 - The app binary carries its crates' licences and Rune's notices
   (`scripts/third_party_notices.py`); CI checks them with `cargo-deny`.
 

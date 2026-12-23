@@ -1,15 +1,11 @@
-//! The editor (EDT): one text field holding the Markdown, with markers hidden and styled.
+//! The editor (EDT): the app's own window in each state of the design, with made-up notes.
+//! It has its own state type, so the gallery runs it as a second app for these scenes.
 
-use std::ops::Range;
-
-use daily_tracker_theme::{editor_text, space, window};
-use rune::{El, LineFill, Span, TextEdit, TextHighlight, col, el, row, text, text_input};
-use rune_kit::syntax::{Highlighter, SyntaxTheme};
-use rune_kit::{Badge, BadgeVariant, Callout, Menu, MenuItem, Popover, Select, SelectAppearance};
-
-use crate::ui::{Press, Ui};
-
-const TEXT_WIDTH: f32 = window::EDITOR.0 - 2.0 * space::XL;
+use daily_tracker_app::editor::{self, Editor, Note, Notice, TagList};
+use daily_tracker_app::ui::Ui;
+use daily_tracker_theme::{kit, window};
+use rune::{Cx, El};
+use serde_json::{Value, json};
 
 const DAILY: &str = "# Monday, Mar 9 2026
 
@@ -52,320 +48,200 @@ const MEETING: &str = "# Sprint planning
 - [ ]
 ";
 
-/// The end of the line that contains `needle`: where this frame's cursor sits.
-fn end_of(doc: &str, needle: &str) -> usize {
-    let at = doc.find(needle).unwrap_or(0);
-    doc[at..].find('\n').map_or(doc.len(), |i| at + i)
+const ELEMENTS: &str = "# Elements
+
+Some *italic*, **bold**, ~~struck~~, ==marked== and `code`, with a [link](https://example.com).
+
+> A quoted line
+> [!note] A callout
+
+- [ ] open
+  - [x] done, with ![[diagram.png]] #tag
+
+```rust
+fn main() {
+    println!(\"{}\", 42); // a comment
+}
+```
+
+%% hidden from the reader %%
+";
+
+const WRAP: &str = "## Wrap-Up
+
+### Accomplishments
+- Retry wrapper merged (payments-api)
+### In progress
+- Release notes for web-shop
+
+## Log
+- 14:05 Merged the retry wrapper
+";
+
+const ISSUE: &str = "## Wrap-Up
+
+> [!warning] Wrap-up needs attention
+> Summary was missing \"Accomplishments\" after a repair retry (Haiku 5.5). Cost so far: $0.0026.
+> Run `dt issues retry 2026-03-09-wrapup-ab12`, or `dt issues dismiss 2026-03-09-wrapup-ab12` to write it yourself.
+<!-- dt:issue id=2026-03-09-wrapup-ab12 flow=wrapup class=quality step=wrapup attempts=2 device=x cost=0.002600 input=4000 model=claude-haiku-5.5 -->
+";
+
+const DAILY_PATH: &str = "Daily/2026/2026-03-09.md";
+
+fn property(key: &str, value: &str) -> Value {
+    json!({"key": key, "value": value, "owned": !matches!(key, "tags" | "lang")})
 }
 
-#[derive(Default)]
-struct Styles {
-    hidden: Vec<Range<usize>>,
-    spans: Vec<Span>,
-    replaced: Vec<(Range<usize>, &'static str)>,
-    fills: Vec<(Range<usize>, bool)>,
+/// A note as `dt read` would give it, with the frontmatter that makes `front_lines`.
+fn note(path: &str, body: &str, properties: &[(&str, &str)], extra: Value) -> Note {
+    let front: String = std::iter::once("---\n".to_owned())
+        .chain(properties.iter().map(|(k, v)| format!("{k}: {v}\n")))
+        .chain(["---\n".to_owned()])
+        .collect();
+    let mut found = json!({
+        "path": path, "content": format!("{front}{body}"), "body_start": front.len(),
+        "base_hash": "h", "vault": "Sample", "type": properties.first().map_or("", |p| p.1),
+        "properties": properties.iter().map(|(k, v)| property(k, v)).collect::<Vec<_>>(),
+        "tags": ["performance", "release", "auth"],
+    });
+    for (key, value) in extra.as_object().into_iter().flatten() {
+        found[key] = value.clone();
+    }
+    Note::from_reply(&found).expect("a note")
 }
 
-/// Live preview: markers are hidden except on the line with the cursor.
-fn style(ui: &Ui, doc: &str, caret: Option<usize>) -> Styles {
-    let k = &ui.k;
-    let mut s = Styles::default();
-    let mut start = 0;
-    let mut fence: Option<usize> = None;
-    for line in doc.split_inclusive('\n') {
-        let body = line.trim_end_matches('\n');
-        let end = start + body.len();
-        let here = caret.is_some_and(|c| (start..=end).contains(&c));
-        if let Some(rest) = body.strip_prefix("```") {
-            let block_has_caret = |open: usize| caret.is_some_and(|c| c >= open && c <= end);
-            match fence.take() {
-                None => {
-                    fence = Some(start);
-                    let _ = rest;
-                }
-                Some(open) => {
-                    let code_start = doc[open..].find('\n').map_or(open, |i| open + i + 1);
-                    s.fills.push((code_start..start, true));
-                    let highlights = Highlighter::default().highlight(Some("python"), &doc[code_start..start]);
-                    s.spans.extend(SyntaxTheme::from_kit(k).spans(&highlights, code_start));
-                    s.spans.push(Span::new(code_start, start).mono().size(editor_text::CODE.size));
-                    if !block_has_caret(open) {
-                        s.hidden.push(open..code_start);
-                        s.hidden.push(start..(start + line.len()));
-                    }
-                }
-            }
-        } else if fence.is_none() {
-            inline(ui, body, start, here, &mut s);
-        }
-        start += line.len();
-    }
-    s
+fn daily(body: &str, extra: Value) -> Note {
+    let properties = [("type", "daily"), ("date", "2026-03-09"), ("tags", "auth release")];
+    note(DAILY_PATH, body, &properties, extra)
 }
 
-/// Heading, checkbox and inline markers on one line.
-fn inline(ui: &Ui, line: &str, start: usize, here: bool, s: &mut Styles) {
-    let k = &ui.k;
-    let end = start + line.len();
-    let hashes = line.len() - line.trim_start_matches('#').len();
-    if hashes > 0 && line[hashes..].starts_with(' ') {
-        let size = if hashes == 1 { editor_text::HEADING_1.size } else { editor_text::HEADING_2.size };
-        s.spans.push(Span::new(start, end).bold().size(size));
-        if !here {
-            s.hidden.push(start..start + hashes + 1);
-        }
-    }
-    if line.starts_with("- [x] ") {
-        s.replaced.push((start..start + 5, "☑"));
-        s.spans.push(Span::new(start + 6, end).color(k.c.text_muted));
-    } else if line.starts_with("- [ ]") {
-        s.replaced.push((start..start + 5, "☐"));
-    } else if line.starts_with("- ") && !here {
-        s.replaced.push((start..start + 1, "•"));
-    }
-    for (open, close) in pairs(line, "**", "**") {
-        s.spans.push(Span::new(start + open + 2, start + close).bold());
-        if !here {
-            s.hidden.push(start + open..start + open + 2);
-            s.hidden.push(start + close..start + close + 2);
-        }
-    }
-    for (open, close) in pairs(line, "[[", "]]") {
-        let label = line[open..close].find('|').map_or(open + 2, |i| open + i + 1);
-        s.spans.push(Span::new(start + label, start + close).color(k.c.text_accent).underline(k.c.text_accent));
-        if !here {
-            s.hidden.push(start + open..start + label);
-            s.hidden.push(start + close..start + close + 2);
-        }
-    }
-    let mut from = 0;
-    for word in line.split(' ') {
-        let at = start + from;
-        let bare = word.trim_matches('*');
-        let lead = word.len() - word.trim_start_matches('*').len();
-        if bare.starts_with('#') && bare.len() > 1 && !bare.trim_start_matches('#').is_empty() {
-            let digits = bare[1..].chars().all(|c| c.is_ascii_digit());
-            if !digits {
-                s.spans.push(Span::new(at, at + word.len()).color(k.c.text_accent).bg(k.c.layer_02, 2.0));
-            }
-        } else if bare.starts_with('@') {
-            s.spans.push(Span::new(at + lead, at + lead + bare.len()).color(k.c.text_accent));
-        }
-        from += word.len() + 1;
+/// Shows `note` with the cursor at the end of the line holding `line`.
+fn show(s: &mut Editor, note: Note, line: Option<&str>) {
+    s.load(note, false);
+    if let Some(line) = line {
+        let body = &s.note.body;
+        let at = body.find(line).unwrap_or(0);
+        let end = body[at..].find('\n').map_or(body.len(), |n| at + n);
+        s.text.set_caret(end);
     }
 }
 
-/// Byte offsets of each `open … close` pair in `line`.
-fn pairs(line: &str, open: &str, close: &str) -> Vec<(usize, usize)> {
-    let mut out = Vec::new();
-    let mut from = 0;
-    while let Some(a) = line[from..].find(open).map(|i| i + from) {
-        let Some(b) = line[a + open.len()..].find(close).map(|i| i + a + open.len()) else { break };
-        out.push((a, b));
-        from = b + close.len();
-    }
-    out
+fn generated() -> Value {
+    json!({"generated": [{
+        "section": "Wrap-Up",
+        "run": ["wrap"],
+        "rewrites": ["Wrap-Up"],
+        "regenerate": [
+            {"model": "claude-haiku-5.5", "label": "Haiku 5.5", "usd": 0.001},
+            {"model": "claude-sonnet-5.5", "label": "Sonnet 5.5", "usd": 0.03},
+        ],
+    }]})
 }
 
-/// The Markdown drawn as the editor shows it. `caret` is the byte offset of the cursor.
-pub fn document(ui: &Ui, source: &str, caret: Option<usize>) -> El {
-    let k = &ui.k;
-    let edit = TextEdit::new(source);
-    let styles = style(ui, source, caret);
-    let fills: Vec<LineFill> =
-        styles.fills.into_iter().map(|(range, _)| LineFill::new(range.start, range.end).bg(k.c.layer_01)).collect();
-    let mut field = text_input(&edit, editor_text::BODY)
-        .label("Note")
-        .color(k.c.text_base)
-        .w(TEXT_WIDTH)
-        .spans(styles.spans)
-        .conceal(styles.hidden)
-        .line_fills(fills);
-    for (range, shown) in styles.replaced {
-        field = field.replace_range(range, shown);
-    }
-    if let Some(at) = caret {
-        field = field.text_highlights([TextHighlight::caret(at, k.c.bg_accent).caret_width(1.5)]);
-    }
-    field
+fn edt_01(s: &mut Editor) {
+    show(s, daily(DAILY, json!({})), Some("- 11:05"));
+    s.saved_at = Some("14:06".into());
 }
 
-fn toolbar(ui: &Ui) -> El {
-    let button = |label: &str, name: &str| ui.button(label, Press::Ghost).label(name.to_owned());
-    let left = row()
-        .gap(space::XXS)
-        .center_y()
-        .child(button("B", "Bold"))
-        .child(button("I", "Italic"))
-        .child(button("<>", "Inline code"))
-        .child(button("Link", "Link"))
-        .child(button("☐", "Checkbox"))
-        .child(button("Code block", "Code block"));
-    ui.split(left, button("⋯", "More"))
+fn edt_02(s: &mut Editor) {
+    let properties = [("type", "snippet"), ("lang", "python"), ("repo", "payments-api"), ("source", "from clipboard")];
+    show(s, note("Snippets/2026/2026-03-09 Retry wrapper.md", SNIPPET, &properties, json!({})), Some("raise"));
+    s.text.insert(" ");
 }
 
-/// The collapsed properties line.
-fn properties(ui: &Ui, summary: &str) -> El {
-    row().gap(space::MD).center_y().child(ui.caption("▸ Properties")).child(ui.caption(summary))
+fn edt_03(s: &mut Editor) {
+    let properties = [("type", "meeting"), ("date", "2026-03-09 14:00")];
+    show(s, note("Meetings/2026/2026-03-09 Sprint planning.md", MEETING, &properties, json!({})), None);
+    let at = s.note.body.find("## Agenda\n").map_or(0, |i| i + "## Agenda\n".len());
+    s.text.set_caret(at);
+    s.saved_at = Some("14:00".into());
 }
 
-fn status(ui: &Ui, path: &str, state: &str) -> El {
-    row()
-        .w_full()
-        .px(space::LG)
-        .py(space::XS)
-        .justify_between()
-        .child(text(path.to_owned()).font(ui.k.ty.mono).color(ui.k.c.text_muted))
-        .child(ui.caption(state))
+fn edt_04(s: &mut Editor) {
+    show(s, daily(WRAP, generated()), None);
+    s.menu = Some(0);
+    s.saved_at = Some("17:04".into());
 }
 
-/// Title bar, toolbar, banner, text and status line, top to bottom.
-fn frame(ui: &Ui, title: &str, bar: Option<El>, banner: Option<El>, body: Vec<El>, status: El) -> El {
-    let mut page = col().w_full().h_full();
-    if let Some(bar) = bar {
-        page = page.child(row().w_full().px(space::MD).py(space::XS).child(bar)).child(ui.divider());
-    }
-    if let Some(banner) = banner {
-        page = page.child(row().w_full().px(space::LG).py(space::SM).child(banner)).child(ui.divider());
-    }
-    page = page
-        .child(col().w_full().grow(1.0).clip_rounded(0.0).px(space::XL).py(space::LG).gap(space::MD).children(body))
-        .child(ui.divider())
-        .child(status);
-    ui.window(title, window::EDITOR, page)
+fn edt_05(s: &mut Editor) {
+    let mut extra = generated();
+    extra["issues"] = json!([{
+        "id": "2026-03-09-wrapup-ab12",
+        "retry": {"model": "claude-haiku-5.5", "label": "Haiku 5.5", "usd": 0.001},
+        "escalate": {"model": "claude-sonnet-5.5", "label": "Sonnet 5.5", "usd": 0.03},
+    }]);
+    show(s, daily(ISSUE, extra), None);
+    s.saved_at = Some("17:04".into());
 }
 
-fn daily_properties(ui: &Ui) -> El {
-    properties(ui, "daily · 2026-03-09 · #auth #release")
+fn edt_06(s: &mut Editor) {
+    show(s, daily(DAILY, json!({})), Some("- 14:05"));
+    s.text.insert("!");
+    s.conflict = true;
 }
 
-fn generated_heading(ui: &Ui, action: Option<El>) -> El {
-    let left = row()
-        .gap(space::SM)
-        .center_y()
-        .child(text("Wrap-Up").font(editor_text::HEADING_2).color(ui.k.c.text_base))
-        .child(Badge::new("generated").variant(BadgeVariant::Neutral).build(&ui.k));
-    ui.split(left, action.unwrap_or_else(el))
+fn edt_07(s: &mut Editor) {
+    show(s, daily(DAILY, json!({})), Some("- 14:05"));
+    s.changed_on_disk = true;
+    s.saved_at = Some("14:06".into());
 }
 
-pub fn view(ui: &mut Ui, number: u8) -> El {
-    let title = "2026-03-09.md — Sample";
-    let daily_path = "Daily/2026/2026-03-09.md";
-    match number {
-        1 => {
-            let caret = end_of(DAILY, "- 11:05");
-            let body = vec![daily_properties(ui), document(ui, DAILY, Some(caret))];
-            frame(ui, title, Some(toolbar(ui)), None, body, status(ui, daily_path, "Ln 11 · Saved 14:06"))
-        }
-        2 => {
-            let language = Select::new("language", &["python"])
-                .current(Some("python"))
-                .appearance(SelectAppearance::Field)
-                .build(&ui.k, &mut ui.layer)
-                .label("Language");
-            let bar = ui.split(
-                row().gap(space::SM).center_y().child(ui.caption("Language")).child(col().w(160.0).child(language)),
-                ui.button("⋯", Press::Ghost).label("More"),
-            );
-            let caret = end_of(SNIPPET, "raise");
-            let body =
-                vec![properties(ui, "snippet · payments-api · from clipboard"), document(ui, SNIPPET, Some(caret))];
-            let path = "Snippets/2026/2026-03-09 Retry wrapper.md";
-            frame(ui, "Retry wrapper — Sample", Some(bar), None, body, status(ui, path, "Ln 10 · Not saved"))
-        }
-        3 => {
-            let caret = MEETING.find("## Agenda\n").map(|i| i + "## Agenda\n".len());
-            let body = vec![properties(ui, "meeting · 2026-03-09 14:00"), document(ui, MEETING, caret)];
-            let path = "Meetings/2026/2026-03-09 Sprint planning.md";
-            frame(ui, "Sprint planning — Sample", Some(toolbar(ui)), None, body, status(ui, path, "Saved 14:00"))
-        }
-        4 => {
-            Menu::new("regenerate")
-                .label("Regenerate")
-                .item(MenuItem::new("With Haiku 5.5").shortcut("≈ $0.001"))
-                .item(MenuItem::new("With Sonnet 5.5").shortcut("≈ $0.03"))
-                .open(true)
-                .at(window::EDITOR.0 - 250.0, 112.0)
-                .build(&ui.k, &mut ui.layer);
-            let section = "### Accomplishments\n- Retry wrapper merged (payments-api)\n### In progress\n- Release notes for web-shop\n\n## Log\n- 14:05 Merged the retry wrapper\n";
-            let body = vec![
-                generated_heading(ui, Some(ui.button("↻ Regenerate ▾", Press::Neutral))),
-                document(ui, section, None),
-            ];
-            frame(ui, title, Some(toolbar(ui)), None, body, status(ui, daily_path, "Saved 17:04"))
-        }
-        5 => {
-            let placeholder = Callout::warning()
-                .title("Wrap-up needs attention")
-                .description(
-                    "Summary was missing \"Accomplishments\" after a repair retry (Haiku 5.5). Cost so far: $0.0026.",
-                )
-                .action(ui.buttons([
-                    ui.button("Retry", Press::Primary),
-                    ui.button("Retry with Sonnet 5.5 ≈ $0.03", Press::Neutral),
-                    ui.button("Details", Press::Ghost),
-                ]))
-                .build(&ui.k);
-            let body = vec![generated_heading(ui, None), placeholder];
-            frame(ui, title, Some(toolbar(ui)), None, body, status(ui, daily_path, "Saved 17:04"))
-        }
-        6 => {
-            let choice = |ui: &Ui, button: El, what: &str| {
-                row().gap(space::MD).center_y().child(col().w(120.0).child(button)).child(ui.caption(what))
-            };
-            Popover::new("conflict")
-                .title("This note changed on disk while you were editing.")
-                .description("Nothing has been written yet.")
-                .width(420.0)
-                .child(
-                    col()
-                        .gap(space::SM)
-                        .child(choice(ui, ui.focused("Save as copy", Press::Primary), "recommended: keeps both"))
-                        .child(choice(ui, ui.button("Reload", Press::Neutral), "discard my changes"))
-                        .child(choice(ui, ui.button("Overwrite", Press::Danger), "discard the changes on disk")),
-                )
-                .open(true)
-                .at(window::EDITOR.0 - 230.0, 440.0)
-                .build(&ui.k, &mut ui.layer);
-            let body = vec![daily_properties(ui), document(ui, DAILY, None)];
-            frame(ui, title, Some(toolbar(ui)), None, body, status(ui, daily_path, "Not saved"))
-        }
-        7 => {
-            let banner = ui.split(
-                ui.warn("Changed on disk by Obsidian or sync."),
-                ui.buttons([ui.button("Keep mine", Press::Neutral), ui.button("Reload", Press::Primary)]),
-            );
-            let body = vec![daily_properties(ui), document(ui, DAILY, None)];
-            frame(ui, title, Some(toolbar(ui)), Some(banner), body, status(ui, daily_path, "Saved 14:06"))
-        }
-        8 => {
-            let banner = ui.split(
-                ui.warn("Read-only. Your vault was upgraded on another device."),
-                ui.button("Update now", Press::Primary),
-            );
-            let body = vec![daily_properties(ui), document(ui, DAILY, None)];
-            let title = "2026-03-09.md — Sample (read-only)";
-            frame(ui, title, None, Some(banner), body, status(ui, daily_path, "Read-only"))
-        }
-        9 => {
-            let doc = "## Log\n- 14:05 Merged the retry wrapper\n- 15:10 Tuned the cache #per\n";
-            Menu::new("tags")
-                .label("Tags")
-                .item(MenuItem::new("performance").selected(true))
-                .item(MenuItem::new("+ new tag"))
-                .open(true)
-                .at(230.0, 190.0)
-                .build(&ui.k, &mut ui.layer);
-            let hint = ui.split(
-                ui.muted("Looks like code."),
-                ui.buttons([
-                    ui.button("Paste as code block", Press::Neutral),
-                    ui.button("×", Press::Ghost).label("Dismiss"),
-                ]),
-            );
-            let body = vec![document(ui, doc, Some(end_of(doc, "- 15:10"))), el().h(90.0), hint];
-            frame(ui, title, Some(toolbar(ui)), None, body, status(ui, daily_path, "Not saved"))
-        }
-        _ => unreachable!("no editor frame {number}"),
-    }
+fn edt_08(s: &mut Editor) {
+    show(s, daily(DAILY, json!({"read_only": true})), None);
 }
+
+fn edt_09(s: &mut Editor) {
+    let body = "## Log\n- 14:05 Merged the retry wrapper\n- 15:10 Tuned the cache #per\n";
+    show(s, daily(body, json!({})), Some("- 15:10"));
+    s.text.insert(" ");
+    let at = s.text.focus - 1;
+    s.text.set_caret(at);
+    let typed = body.find("#per").unwrap_or(0);
+    s.tag_list = Some(TagList { typed: typed..typed + 4, found: vec!["performance".into()], new: true, selected: 0 });
+    s.notice = Some(Notice::Code { range: 0..0 });
+}
+
+/// Not a frame of the design: properties open, and every kind of Markdown the editor
+/// styles. `app/tests/snapshots/editor.sh` keeps its picture.
+fn elements(s: &mut Editor) {
+    show(s, daily(ELEMENTS, json!({})), None);
+    s.properties_open = true;
+}
+
+pub fn view(s: &Editor, cx: &mut Cx<Editor>) -> El {
+    let mut ui = Ui { k: kit(cx.system_dark()), mac: s.mac, layer: Vec::new(), compact: false };
+    let title = s.note.title();
+    let content = editor::view::body(&mut ui, s, cx);
+    let page = ui.window(&title, window::EDITOR, content);
+    rune_kit::root(page, ui.layer)
+}
+
+type Scene = (&'static str, fn(&mut Editor));
+
+/// Each frame, and its `-mac` twin.
+macro_rules! scenes {
+    ($(($id:literal, $set:ident)),* $(,)?) => {
+        pub const SCENES: &[Scene] = &[
+            ("elements", elements),
+            $(
+                ($id, $set),
+                (concat!($id, "-mac"), |s: &mut Editor| {
+                    s.mac = true;
+                    $set(s);
+                }),
+            )*
+        ];
+    };
+}
+
+scenes![
+    ("edt-01", edt_01),
+    ("edt-02", edt_02),
+    ("edt-03", edt_03),
+    ("edt-04", edt_04),
+    ("edt-05", edt_05),
+    ("edt-06", edt_06),
+    ("edt-07", edt_07),
+    ("edt-08", edt_08),
+    ("edt-09", edt_09),
+];

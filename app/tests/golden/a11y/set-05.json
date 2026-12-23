@@ -205,6 +205,7 @@
                 },
                 {
                   "actions": [
+                    "click",
                     "focus",
                     "scroll-into-view"
                   ],
@@ -238,6 +239,7 @@
                       "children": [
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
@@ -251,6 +253,7 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
@@ -264,6 +267,7 @@
                         },
                         {
                           "actions": [
+                            "click",
                             "focus",
                             "scroll-into-view"
                           ],
@@ -293,7 +297,9 @@
                 },
                 {
                   "actions": [
+                    "click",
                     "focus",
+                    "expand",
                     "scroll-into-view"
                   ],
                   "hasPopup": "listbox",
@@ -356,6 +362,7 @@
                 },
                 {
                   "actions": [
+                    "click",
                     "focus",
                     "scroll-into-view"
                   ],

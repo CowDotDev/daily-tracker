@@ -1,7 +1,7 @@
 # Screens
 
 Every screen and state, its wireframe and its render. **Approved as design-v1** on
-2026-12-21 ([APPROVED.md](APPROVED.md)). Refer to frames by ID, for example CAP-05.
+2026-12-21, and as design-v2 on 2026-12-23 ([APPROVED.md](APPROVED.md)). Refer to frames by ID, for example CAP-05.
 
 The renders are in [screens/index.md](screens/index.md): Light and Dark with Windows/Linux
 chrome and key names. `design/render-screens.sh` rebuilds them without opening a window;
@@ -13,7 +13,7 @@ macOS chrome and key names; those files aren't committed.
 | Surface | Frames | Wireframe | Window |
 |---|---|---|---|
 | Tray menu | TRAY-01 to TRAY-06 | [tray.md](wireframes/tray.md) | native menu; fallback 460 × 360 |
-| Quick capture | CAP-01 to CAP-13, and CAP-*tab*-*state* | [capture.md](wireframes/capture.md) | 560 wide, grows; expanded 760 × 600 |
+| Quick capture | CAP-01 to CAP-12, and CAP-*tab*-*state* | [capture.md](wireframes/capture.md) | 560 wide, grows |
 | Check-in | CHK-01 to CHK-10 | [checkin.md](wireframes/checkin.md) | 380 wide |
 | Settings | SET-01 to SET-13 | [settings.md](wireframes/settings.md) | 800 × 580 |
 | Issue panel | ISS-01 to ISS-08 | [issues.md](wireframes/issues.md) | 480 × 520 |
@@ -44,7 +44,7 @@ describes. CHK-11 has no render: the OS draws notifications.
 | SET-02, SET-13 | the content is taller than 580: the middle scrolls (SET-13 shows it cut off) |
 | SET-10 | the three backup modes are behind the select |
 | RUN-05 (macOS) | records the shortcut in the app; there is no compositor line |
-| EDT-04, EDT-05 | the generated heading and its button are drawn above the text, not inside it |
+| EDT-01 to EDT-09 | drawn by the app's own editor; what that changed is E1 to E12 in [decisions.md](decisions.md) |
 
 ## States not drawn
 

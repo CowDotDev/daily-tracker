@@ -4,6 +4,7 @@ import subprocess
 import sys
 import threading
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from support import SRC, Sandbox
@@ -161,6 +162,19 @@ class Files(Sandbox):
 
 
 class TestGuard(Sandbox):
+    def test_a_long_path_prefix_does_not_put_a_file_outside(self):
+        # What Windows resolves a lock file to when it is deleted midway.
+        resolve = Path.resolve
+
+        def prefixed(path, *args, **kwargs):
+            found = resolve(path, *args, **kwargs)
+            return Path("\\\\?\\" + str(found)) if path.name == "vault.lock" else found
+
+        with mock.patch.object(Path, "resolve", prefixed):
+            paths.guard(self.root / "vault.lock")
+            with self.assertRaises(DtError):
+                paths.guard(self.root.parent / "vault.lock")
+
     def test_nothing_outside_the_sandbox_can_be_written(self):
         outside = self.root.parent / "dt-guard-probe.md"
         with self.assertRaises(DtError) as caught:
@@ -170,6 +184,8 @@ class TestGuard(Sandbox):
 
     def test_real_config_folder_is_refused(self):
         del os.environ["DT_CONFIG_DIR"]
+        # A home outside the sandbox, as yours is. Nothing is made there.
+        os.environ["HOME"] = os.environ["USERPROFILE"] = str(self.root.parent / "dt-guard-home")
         with self.assertRaises(DtError):
             paths.config_dir()
 

@@ -31,7 +31,10 @@ if [ -n "$check" ]; then
     out="${CARGO_TARGET_DIR:-target}/screens-check"
     rm -rf "$out"
 fi
-export out
+# The editor shows the Markdown of the cursor's line only while its text has the keyboard.
+plan="${CARGO_TARGET_DIR:-target}/screens-focus.json"
+printf '[{"t":0,"focus_key":"editor"}]' >"$plan"
+export out plan
 mkdir -p "$out"
 # A full run starts clean, so renamed frames leave nothing behind.
 [ $# -gt 0 ] || rm -f "$out"/*.png
@@ -57,6 +60,11 @@ done | RUNE_A11Y_WARN=1 xargs -r -P 6 -n 4 sh -c '
     set -- --scene "$scene" --theme "$theme" --size "$size" --prefer reduce-motion --settle \
         --snap "$out/$scene-$theme.png"
     [ "$crop" = - ] || set -- "$@" --crop "$crop"
+    # Editor frames where something is being typed (the others have no cursor).
+    case $scene in
+    edt-01* | edt-02* | edt-03* | edt-04* | edt-07* | edt-09*) set -- "$@" --at 0.3 --script "$plan" ;;
+    edt-*) set -- "$@" --at 0.3 ;;
+    esac
     if ! log=$("$bin" "$@" 2>&1); then
         echo "FAILED $scene $theme: $log" >&2
         exit 1

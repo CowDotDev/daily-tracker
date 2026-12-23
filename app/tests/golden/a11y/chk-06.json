@@ -29,6 +29,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Open",
@@ -65,26 +66,33 @@
             {
               "children": [
                 {
-                  "actions": [
-                    "click"
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection"
+                      ],
+                      "key": "input",
+                      "name": "Entry",
+                      "placeholder": "Type here…",
+                      "role": "text-input",
+                      "selection": [
+                        1,
+                        0,
+                        1,
+                        0
+                      ],
+                      "value": ""
+                    }
                   ],
-                  "key": "input",
-                  "name": "Entry",
-                  "placeholder": "Type here…",
-                  "role": "text-input",
-                  "selection": [
-                    1,
-                    0,
-                    1,
-                    0
-                  ],
-                  "states": [
-                    "read-only"
-                  ],
-                  "value": ""
+                  "key": "value",
+                  "role": "group"
                 }
               ],
-              "key": "value",
+              "key": "checkin-entry",
               "role": "group"
             },
             {
@@ -93,6 +101,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Skip",
@@ -100,6 +109,7 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Save",

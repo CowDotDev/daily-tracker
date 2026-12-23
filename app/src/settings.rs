@@ -5,6 +5,10 @@
 //! still shown, on the tab its `x-group` names. Nothing is checked here: `dt` accepts or
 //! refuses each change.
 
+mod agents;
+
+pub use agents::{Agent, Tested};
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
@@ -20,6 +24,7 @@ use serde_json::{Value, json};
 use crate::clock::Moment;
 use crate::controller::{Msg, Outbox};
 use crate::ui::{Press, Ui};
+use crate::update::{Running, megabytes};
 
 pub const TABS: [&str; 9] =
     ["General", "Check-ins", "Calendar", "Flows", "AI", "Agents", "Tags", "Backup & Sync", "Updates"];
@@ -33,6 +38,7 @@ const TAGS: usize = 6;
 const BACKUP: usize = 7;
 const UPDATES: usize = 8;
 
+const CAP: &str = "llm.escalation_daily_cap_usd";
 const LABEL: f32 = 176.0;
 /// The width of `rune-kit`'s select in its field look.
 pub const SELECT: f32 = 280.0;
@@ -75,7 +81,7 @@ const PLACED: [&str; 29] = [
 ];
 const PLACED_MORE: [&str; 4] = ["tags.vocabulary", "backup.mode", "updates.channel", "updates.mode"];
 /// Settings the approved screens leave out, or whose tab is not built yet.
-const HIDDEN: [&str; 17] = [
+const HIDDEN: [&str; 18] = [
     "me.handles",
     "capture.inline_max_lines",
     "capture.redact_on_save",
@@ -88,6 +94,7 @@ const HIDDEN: [&str; 17] = [
     "harness.include_paths",
     "harness.exclude_paths",
     "harness.adapters",
+    "tags.aliases",
     "tags.repos",
     "tags.patterns",
     "tags.keywords",
@@ -133,10 +140,22 @@ pub enum Event {
     CheckUpdates,
     /// Pull what is new into a checkout.
     ApplyUpdate,
+    /// Open the window that follows a running update.
+    ShowUpdate,
     RollBack,
     ViewLog,
     /// Restart on what is in the checkout.
     Reload,
+    /// Ask Copilot for one tiny answer.
+    TestCopilot,
+    /// What one agent's logs give for today.
+    TestAgent(String),
+    /// Add a suggested tag to the vocabulary.
+    AcceptTag(String),
+    /// Say a suggested tag means one in the vocabulary.
+    AliasTag(String, String),
+    /// Write every day's tag index again.
+    RebuildTags,
     /// Hide the window.
     Close,
     /// The window was closed by its frame.
@@ -159,6 +178,12 @@ pub struct Data {
     pub info: Value,
     pub status: Value,
     pub conflicts: Vec<String>,
+    /// `dt tags list`.
+    pub tags: Value,
+    /// `dt llm status`, or why it could not be had.
+    pub llm: Value,
+    /// `dt harness detect`, or why it could not be had.
+    pub agents: Value,
 }
 
 /// Parts that are not built. Only the design renders fill this in.
@@ -191,6 +216,8 @@ pub struct Settings {
     /// Said under a field.
     pub errors: BTreeMap<String, String>,
     pub notes: BTreeMap<String, String>,
+    /// The suggested tag whose **Alias…** list is open.
+    pub aliasing: Option<String>,
     /// Which lists are open.
     pub selects: BTreeMap<String, SelectState>,
     pub recorder: ShortcutRecorderState,
@@ -206,6 +233,16 @@ pub struct Settings {
     /// Auto has nothing to follow.
     pub theme_unknown: bool,
     pub backing_up: bool,
+    /// A Copilot test is with `dt`.
+    pub testing: bool,
+    /// What the last test said: `passed`, `seconds`, `usd`.
+    pub tested: Value,
+    /// The agent sources, as last heard.
+    pub agents: Vec<Agent>,
+    /// The last agent tested.
+    pub tested_agent: Option<Tested>,
+    /// Whose path is being typed.
+    pub path_for: Option<String>,
     /// `dt update status`.
     pub update: Value,
     /// A check is with `dt`.
@@ -233,6 +270,7 @@ impl Default for Settings {
             edits: BTreeMap::new(),
             errors: BTreeMap::new(),
             notes: BTreeMap::new(),
+            aliasing: None,
             selects: BTreeMap::new(),
             recorder: ShortcutRecorderState::new(None),
             binder: None,
@@ -243,6 +281,11 @@ impl Default for Settings {
             idle_available: true,
             theme_unknown: false,
             backing_up: false,
+            testing: false,
+            tested: Value::Null,
+            agents: Vec::new(),
+            tested_agent: None,
+            path_for: None,
             update: Value::Null,
             checking: false,
             updating: false,
@@ -331,6 +374,20 @@ impl Settings {
         self.value(scope, key).as_bool() == Some(true)
     }
 
+    /// The suggested tags, each with how often it came up.
+    fn suggested(&self) -> Vec<(String, String)> {
+        let found = self.data.as_ref().and_then(|d| d.tags["suggestions"].as_array());
+        found
+            .into_iter()
+            .flatten()
+            .filter_map(|item| {
+                let count = item["count"].as_u64().unwrap_or(1);
+                let entries = if count == 1 { "entry" } else { "entries" };
+                Some((item["tag"].as_str()?.to_owned(), format!("{count} {entries} this week")))
+            })
+            .collect()
+    }
+
     fn list(&self, scope: Scope, key: &str) -> Vec<String> {
         self.value(scope, key).as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_owned)).collect()
     }
@@ -339,6 +396,9 @@ impl Settings {
     fn shown(&self, scope: Scope, key: &str) -> String {
         // "start" and "end" follow the window, so show the time they stand for.
         let value = self.value(scope, key);
+        if key == CAP && value.is_number() {
+            return format!("${:.2}", value.as_f64().unwrap_or_default());
+        }
         match value.as_str() {
             Some("start") => self.shown(scope, "checkins.start"),
             Some("end") => self.shown(scope, "checkins.end"),
@@ -393,6 +453,7 @@ impl Settings {
         let typed = focused.as_ref().is_some_and(|(scope, key)| self.typed(*scope, key));
         let held = focused.as_ref().map(|(_, key)| key);
         self.edits.retain(|key, _| Some(key) == held || key.starts_with("add:"));
+        self.agents = agents::parse(&data.agents);
         self.data = Some(data);
         // A field that is only focused shows the new value.
         if let Some((scope, key)) = focused.filter(|(_, key)| !typed && !key.starts_with("add:")) {
@@ -422,7 +483,10 @@ impl Settings {
             return;
         }
         let Some(edit) = self.edits.get(key) else { return };
-        let typed = edit.text.trim().to_owned();
+        let mut typed = edit.text.trim().to_owned();
+        if key == CAP {
+            typed = typed.trim_start_matches('$').to_owned();
+        }
         if typed != self.shown(scope, key) {
             let kind = self.rule(key)["type"].as_str().unwrap_or_default();
             let value = match kind {
@@ -496,7 +560,11 @@ impl Settings {
                 let adding = self.adding.take().unwrap_or_default();
                 self.edits.remove(&format!("add:{adding}"));
                 // Back on the button that opened the field.
-                tx.focus(add_button_key(&adding), true);
+                let back = match self.path_for.take() {
+                    Some(id) if adding == agents::PATH_FIELD => agents::path_button_key(&id),
+                    _ => add_button_key(&adding),
+                };
+                tx.focus(back, true);
             }
             Some((_, key)) => {
                 if let Some(edit) = self.edits.get_mut(&key) {
@@ -630,7 +698,8 @@ fn choose(
     let state = s.selects.get(key).copied().unwrap_or_default();
     let owned = key.to_owned();
     let control = Select::options(key.to_owned(), options)
-        .current(Some(current))
+        .current((!current.is_empty()).then_some(current))
+        .placeholder("Choose a tag")
         .appearance(SelectAppearance::Field)
         .max_height(280.0)
         .disabled(disabled)
@@ -1083,14 +1152,178 @@ fn flows(ui: &mut Ui, s: &Settings) -> Vec<El> {
     let listed: Vec<El> = listed.collect();
     let mut out = vec![heading(ui, "Automatic flows", true), group(switches)];
     if s.live {
-        out.push(ui.caption("Briefings and wrap-ups are not built yet. These apply when they are.").wrap());
+        out.push(ui.caption("Wrap-ups are not built yet. Their settings apply when they are.").wrap());
     }
     out.extend([group(runs), ui.divider(), ui.strong("Devices"), group(listed)]);
     out
 }
 
-fn not_configured(ui: &Ui, title: &str, why: &str) -> Vec<El> {
-    vec![heading(ui, title, false), ui.pending("Not configured"), ui.muted(why)]
+fn ai(ui: &mut Ui, s: &Settings) -> Vec<El> {
+    let llm = &s.data.as_ref().expect("loaded").llm;
+    let mut out = vec![heading(ui, "GitHub Copilot", false)];
+    let Some(installed) = llm["installed"].as_bool() else {
+        let why = llm["error"]["message"].as_str().unwrap_or("dt could not say");
+        out.push(ui.fail(sentence(why)));
+        return out;
+    };
+    let signed_in = llm["signed_in"].as_bool();
+    let available = llm["model_available"].as_bool();
+    let model = llm["model_label"].as_str().unwrap_or_default().to_owned();
+    let version = llm["version"].as_str().map_or_else(|| "Installed".to_owned(), |v| format!("Installed · {v}"));
+    let waiting = "Briefings and wrap-ups wait. Nothing else is affected.";
+    let test = |ui: &Ui, label: &str| {
+        if s.testing {
+            return ui.busy("Testing…");
+        }
+        ui.button(label, Press::Neutral).on_press(|s: &mut Settings| s.ask(Event::TestCopilot))
+    };
+    let again = |ui: &Ui| row().w_full().justify_end().child(test(ui, "Test again"));
+    let command = |ui: &Ui, before: &str, command: &str, after: Option<&str>| {
+        let copied = command.to_owned();
+        let copy =
+            ui.button("Copy", Press::Neutral).on_press(move |_: &mut Settings, tx: &mut Tx| tx.copy(copied.clone()));
+        let mut said = row().gap(space::SM).center_y().child(ui.text(before)).child(ui.mono(command));
+        if let Some(after) = after {
+            said = said.child(ui.text("then")).child(ui.mono(after));
+        }
+        ui.split(said, copy)
+    };
+
+    if !installed {
+        out.push(group([ui.fail("Not installed")]));
+        out.push(command(ui, "Run", llm["install_hint"].as_str().unwrap_or_default(), None));
+        out.push(again(ui));
+        out.push(ui.muted(waiting));
+        return out;
+    }
+    if signed_in == Some(false) {
+        out.push(group([ui.ok(version), ui.fail("Signed out"), ui.pending(format!("{model} · not checked"))]));
+        out.push(command(ui, "Run", "copilot", Some("/login")));
+        out.push(again(ui));
+        out.push(
+            ui.muted("Briefings and wrap-ups wait until you sign in. Capture, check-ins and the editor still work."),
+        );
+        return out;
+    }
+    if available == Some(false) {
+        out.push(group([
+            ui.ok(version),
+            ui.ok("Signed in"),
+            ui.fail(format!("{model} isn't available on this account")),
+        ]));
+        out.push(ui.text("Check your Copilot plan and AI credits, then test again."));
+        out.push(again(ui));
+        out.push(ui.muted(waiting));
+        return out;
+    }
+
+    let account = if signed_in == Some(true) { ui.ok("Signed in") } else { ui.pending("Signed in · not checked") };
+    let answers = if available == Some(true) {
+        ui.ok(format!("{model} available"))
+    } else {
+        ui.pending(format!("{model} · not checked"))
+    };
+    out.push(group([ui.ok(version), account, ui.split(answers, test(ui, "Test"))]));
+    let tested = &s.tested;
+    if tested["passed"].as_bool() == Some(true) {
+        let seconds = tested["seconds"].as_f64().unwrap_or_default();
+        let cost = money(tested["usd"].as_f64().unwrap_or_default());
+        out.push(ui.caption(format!("Answered in {seconds:.1} s · {cost}")));
+    } else if let Some(why) = tested["error"]["message"].as_str().or(llm["error"]["message"].as_str()) {
+        out.push(ui.fail(sentence(why)).shrink());
+    }
+    out.push(ui.divider());
+    escalation(ui, s, &mut out);
+    let spent = |key: &str| money(llm["spent"][key].as_f64().unwrap_or_default());
+    out.push(ui.caption(format!("Spent today: {} · this week: {}", spent("today"), spent("week"))));
+    out
+}
+
+/// What happens when an answer fails its checks, and the models approved for single flows.
+fn escalation(ui: &mut Ui, s: &Settings, out: &mut Vec<El>) {
+    use Scope::Vault;
+    let key = "llm.escalation";
+    out.push(heading(ui, "When output fails its checks", true));
+    let chosen = s.shown(Vault, key);
+    let mut radios = RadioGroup::new().disabled(s.locked(Vault));
+    for (value, words) in [("ask", "Ask me"), ("never", "Never escalate"), ("auto_once", "Retry once")] {
+        radios = radios.item(
+            RadioItem::new(words, chosen == value)
+                .on_select(move |s: &mut Settings| s.change(Vault, "llm.escalation", Some(json!(value)))),
+        );
+    }
+    out.push(radios.build(&ui.k).label("When output fails its checks"));
+    said(ui, s, out, key);
+
+    let offered: Vec<(String, String)> = s
+        .data
+        .as_ref()
+        .and_then(|d| d.llm["models"].as_array())
+        .into_iter()
+        .flatten()
+        .map(|m| {
+            let text = |key: &str| m[key].as_str().unwrap_or_default().to_owned();
+            (text("id"), text("label"))
+        })
+        .collect();
+    let label_of =
+        |id: &str| offered.iter().find(|(known, _)| known == id).map_or_else(|| id.to_owned(), |(_, l)| l.clone());
+    let current = s.shown(Vault, "llm.escalation_model");
+    let mut listed = offered.clone();
+    if !listed.iter().any(|(id, _)| *id == current) {
+        listed.push((current.clone(), current.clone()));
+    }
+    let control = choose(ui, s, "model", "Escalation model", options(&listed), &current, s.locked(Vault), |s, id| {
+        s.change(Vault, "llm.escalation_model", Some(json!(id)));
+    });
+    item(ui, s, out, "llm.escalation_model", "Escalation model", control);
+    let cap = if chosen == "auto_once" {
+        text_field(ui, s, Vault, CAP, "Daily cap", 100.0)
+    } else {
+        ui.read_only_input("Daily cap", &s.shown(Vault, CAP), 100.0)
+    };
+    item(ui, s, out, CAP, "Daily cap (retry once)", cap);
+
+    out.push(ui.strong("Models you approved per flow"));
+    let approved = s.value(Vault, "llm.flow_models");
+    let approved = approved.as_object().cloned().unwrap_or_default();
+    if approved.is_empty() {
+        let normal = label_of(&s.shown(Vault, "llm.model"));
+        out.push(ui.muted(format!("Every flow uses {normal}.")));
+    }
+    for (flow, model) in &approved {
+        let name = match flow.as_str() {
+            "plan" => "Morning plan",
+            "wrapup" => "Wrap-up",
+            "chat_summary" => "Agent chat summary",
+            "weekly" => "Weekly rollup",
+            "ask" => "Ask",
+            "query_plan" => "Query plan",
+            "meeting_tidy" => "Meeting tidy-up",
+            other => other,
+        };
+        let words = format!("{name} → {}", label_of(model.as_str().unwrap_or_default()));
+        let mut rest = approved.clone();
+        rest.remove(flow);
+        let remove = if s.locked(Vault) {
+            ui.disabled("×", Press::Ghost)
+        } else {
+            ui.button("×", Press::Ghost)
+                .on_press(move |s: &mut Settings| s.change(Vault, "llm.flow_models", Some(json!(rest))))
+        };
+        out.push(ui.split(ui.text(words), remove.label("Remove approval")));
+    }
+    said(ui, s, out, "llm.flow_models");
+}
+
+/// A small amount with the digits that say something.
+fn money(usd: f64) -> String {
+    match usd {
+        u if u <= 0.0 => "$0.00".to_owned(),
+        u if u < 0.01 => format!("${u:.4}"),
+        u if u < 1.0 => format!("${u:.3}"),
+        u => format!("${u:.2}"),
+    }
 }
 
 fn tags(ui: &mut Ui, s: &Settings) -> Vec<El> {
@@ -1118,21 +1351,61 @@ fn tags(ui: &mut Ui, s: &Settings) -> Vec<El> {
     out.push(add_field(ui, s, Vault, key, "Add tag", "Add tag", SELECT));
     said(ui, s, &mut out, key);
     out.extend([ui.divider(), ui.strong("Suggested")]);
-    for (tag, count) in &s.later.suggestions {
-        out.push(ui.split(
-            row().gap(space::MD).child(col().w(100.0).child(ui.text(tag.clone()))).child(ui.muted(count.clone())),
-            ui.buttons([ui.button("Accept", Press::Neutral), ui.button("Alias…", Press::Ghost)]),
-        ));
+    let suggestions = if s.live { s.suggested() } else { s.later.suggestions.clone() };
+    let none = suggestions.is_empty();
+    for (tag, count) in suggestions {
+        let right = if s.aliasing.as_ref() == Some(&tag) {
+            alias_of(ui, s, &tag)
+        } else {
+            let (accept, alias) = (tag.clone(), tag.clone());
+            let button = |label: &str, press: Press| {
+                if s.locked(Vault) { ui.disabled(label, press) } else { ui.button(label, press) }
+            };
+            ui.buttons([
+                button("Accept", Press::Neutral)
+                    .on_press(move |s: &mut Settings| s.ask(Event::AcceptTag(accept.clone()))),
+                button("Alias…", Press::Ghost).on_press(move |s: &mut Settings| s.aliasing = Some(alias.clone())),
+            ])
+        };
+        out.push(
+            ui.split(row().gap(space::MD).child(col().w(100.0).child(ui.text(tag))).child(ui.muted(count)), right),
+        );
     }
-    if s.live {
-        out.push(ui.muted("No suggestions. They appear after a wrap-up."));
-        out.push(row().child(ui.disabled("Rebuild tag indexes", Press::Neutral)));
-        out.push(ui.caption("Not built yet."));
+    out.push(ui.muted(if none {
+        "No suggestions. They appear after a wrap-up."
     } else {
-        out.push(ui.muted("Suggestions are never added until you accept them."));
-        out.push(row().child(ui.button("Rebuild tag indexes", Press::Neutral)));
+        "Suggestions are never added until you accept them."
+    }));
+    let rebuild = if s.locked(Vault) {
+        ui.disabled("Rebuild tag indexes", Press::Neutral)
+    } else {
+        ui.button("Rebuild tag indexes", Press::Neutral).on_press(|s: &mut Settings| s.ask(Event::RebuildTags))
+    };
+    out.push(row().child(rebuild));
+    // Under the button, not in the column the settings' own notes sit in.
+    if let Some(error) = s.errors.get("tags.rebuild") {
+        out.push(ui.fail(error.clone()));
+    } else if let Some(note) = s.notes.get("tags.rebuild") {
+        out.push(ui.muted(note.clone()));
     }
     out
+}
+
+/// Narrower than the settings lists, so the row it opens in still fits.
+const ALIAS_LIST: f32 = 160.0;
+
+/// **Alias…**: which tag of yours a suggested one stands for.
+fn alias_of(ui: &mut Ui, s: &Settings, tag: &str) -> El {
+    let mine = s.list(Scope::Vault, "tags.vocabulary");
+    let found: Vec<(String, String)> = mine.into_iter().map(|t| (t.clone(), t)).collect();
+    let name = tag.to_owned();
+    let label = format!("{tag} means");
+    let list = choose(ui, s, "tags.alias", &label, options(&found), "", false, move |s: &mut Settings, id| {
+        s.aliasing = None;
+        s.ask(Event::AliasTag(name.clone(), id.to_owned()));
+    });
+    let cancel = ui.button("Cancel", Press::Ghost).on_press(|s: &mut Settings| s.aliasing = None);
+    row().gap(space::SM).center_y().child(ui.caption("means")).child(list.w(ALIAS_LIST)).child(cancel)
 }
 
 /// `today 09:02`, or with the day before that.
@@ -1233,9 +1506,27 @@ fn updates(ui: &mut Ui, s: &Settings) -> Vec<El> {
     };
     let version = status["version"].as_str().unwrap_or(&s.version);
     let mut out = vec![heading(ui, "Version", false), ui.text(format!("{version} · {from}"))];
-    let summary = if s.checking { "Checking…" } else { status["summary"].as_str().unwrap_or("Not checked yet") };
-    let check = asks(ui, s, "Check now", Press::Neutral, s.checking, Event::CheckUpdates);
-    out.push(ui.split(ui.muted(summary).shrink(), check));
+    if s.updating {
+        // However it started: on its own, from the tray or from here.
+        let show = ui.button("Show progress", Press::Neutral).on_press(|s: &mut Settings| s.ask(Event::ShowUpdate));
+        out.push(ui.split(ui.busy(installing(status, checkout.is_some())).shrink(), show));
+    } else {
+        let summary = if s.checking { "Checking…" } else { status["summary"].as_str().unwrap_or("Not checked yet") };
+        let check = asks(ui, s, "Check now", Press::Neutral, s.checking, Event::CheckUpdates);
+        // Skipped or put off too: whoever is looking here may have changed their mind.
+        let offer = &status["available"];
+        let offered =
+            checkout.is_none() && offer["version"].is_string() && offer["blocked"].as_str().is_none_or(str::is_empty);
+        if offered {
+            let install = asks(ui, s, "Update now", Press::Primary, false, Event::ApplyUpdate);
+            out.push(ui.split(ui.muted(summary).shrink(), ui.buttons([install, check])));
+            if s.shown(Device, "updates.mode") == "auto" && status["offer"] == true {
+                out.push(ui.caption("It installs by itself outside check-in hours, or once you're away."));
+            }
+        } else {
+            out.push(ui.split(ui.muted(summary).shrink(), check));
+        }
+    }
     if checkout.is_some() {
         checkout_rows(ui, s, &mut out);
         return out;
@@ -1268,6 +1559,27 @@ fn updates(ui: &mut Ui, s: &Settings) -> Vec<El> {
         }
     }
     out
+}
+
+/// What a running update is doing, in a line.
+fn installing(status: &Value, checkout: bool) -> String {
+    let offered = status["available"]["version"].as_str().unwrap_or_default();
+    let running = Running::from(&status["progress"], offered, checkout);
+    let what = match running.version.as_str() {
+        _ if checkout => "Updating from the checkout".to_owned(),
+        "" => "Installing".to_owned(),
+        version => format!("Installing {version}"),
+    };
+    let step = match (running.step.as_str(), &running.waiting) {
+        ("waiting", Some(why)) => format!("waiting: {why}"),
+        ("waiting", None) => "waiting for a safe moment".to_owned(),
+        ("downloading", _) if checkout => "pulling".to_owned(),
+        ("downloading", _) if running.total > 0 => {
+            format!("downloading, {} of {} MB", megabytes(running.done), megabytes(running.total))
+        }
+        (step, _) => step.to_owned(),
+    };
+    format!("{what}: {step}")
 }
 
 /// SET-12: a device that runs from a checkout.
@@ -1346,8 +1658,8 @@ pub fn rows(ui: &mut Ui, s: &Settings) -> Vec<El> {
         CHECK_INS => check_ins(ui, s),
         CALENDAR => calendar(ui, s),
         FLOWS => flows(ui, s),
-        AI => not_configured(ui, "GitHub Copilot", "AI features are not built yet. Capture and check-ins work."),
-        AGENTS => not_configured(ui, "Agents found on this device", "Agent summaries are not built yet."),
+        AI => ai(ui, s),
+        AGENTS => agents::rows(ui, s),
         TAGS => tags(ui, s),
         BACKUP => backup(ui, s),
         UPDATES => updates(ui, s),

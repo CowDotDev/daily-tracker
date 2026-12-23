@@ -136,6 +136,14 @@ def fake_attest(files: list[Path], bundle: Path, repo: str) -> None:
         raise attest.Refused("not built by this repository")
 
 
+def behind_stub(path: Path) -> Path:
+    """What a Windows launcher starts: the program of the version `current.txt` names."""
+    if layout.windows() and path.is_file() and path.read_bytes() == b"stub":
+        folder = Path((path.parent / "current.txt").read_text(encoding="utf-8"))
+        return layout.core_dt(folder) if path.stem.startswith("dt") else layout.app_binary(folder)
+    return path
+
+
 class Programs:
     """Answers for `uv`, the installed `dt` and the app binary; anything else really runs."""
 
@@ -158,7 +166,7 @@ class Programs:
         if name.startswith("xattr") or name.startswith("codesign"):
             return done()
         try:
-            says = json.loads(Path(command[0]).read_bytes())
+            says = json.loads(behind_stub(Path(command[0])).read_bytes())
         except (OSError, ValueError) as error:
             return done(code=127, error=str(error))
         if "--version" in command:
@@ -200,7 +208,7 @@ class App:
         self.stays = False
 
     def start(self, command: list[str], unit: str = "") -> None:
-        says = json.loads(Path(command[0]).read_bytes())
+        says = json.loads(behind_stub(Path(command[0])).read_bytes())
         self.started.append(says["version"])
         self.running = says if says.get("starts_running", True) else None
 

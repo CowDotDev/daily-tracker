@@ -134,12 +134,6 @@ run `design/render-screens.sh --mac` and open the `-mac-` files.
 |---|---|
 | <img src="cap-12-light.png" width="400" alt="cap-12-light"> | <img src="cap-12-dark.png" width="400" alt="cap-12-dark"> |
 
-### CAP-13 · Expanded into the editor
-
-| Light | Dark |
-|---|---|
-| <img src="cap-13-light.png" width="400" alt="cap-13-light"> | <img src="cap-13-dark.png" width="400" alt="cap-13-dark"> |
-
 ### CAP-TODO-TYPING · Todo, typing
 
 | Light | Dark |

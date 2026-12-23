@@ -44,6 +44,17 @@ class SyncVersion(unittest.TestCase):
         self.assertIn('version = "0.1.1.dev42"', (self.copy / "pyproject.toml").read_text())
         self.assertIn('version = "0.1.1-dev.42+abc1234"', (self.copy / "Cargo.toml").read_text())
 
+    def test_windows_line_endings_are_read_and_kept(self):
+        for name in FILES[:-1]:
+            path = self.copy / name
+            path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+        self.assertEqual(self.run_script("--check").returncode, 0)
+        self.assertEqual(self.run_script("--set", "7.8.9").returncode, 0)
+        for name in FILES[1:-1]:
+            data = (self.copy / name).read_bytes()
+            self.assertIn(b"7.8.9", data, name)
+            self.assertEqual(data.count(b"\r\n"), data.count(b"\n"), name)
+
     def test_a_file_left_behind_is_reported(self):
         (self.copy / "VERSION").write_text("9.9.9\n")
         done = self.run_script("--check")

@@ -19,7 +19,9 @@
             },
             {
               "actions": [
-                "focus"
+                "click",
+                "focus",
+                "collapse"
               ],
               "controls": [
                 "content"
@@ -70,17 +72,25 @@
             },
             {
               "actions": [
+                "click",
                 "focus"
               ],
               "name": "Retry with Sonnet 5.5",
               "role": "button"
             },
             {
-              "actions": [
-                "focus"
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus"
+                  ],
+                  "name": "Retry",
+                  "role": "button"
+                }
               ],
-              "name": "Retry",
-              "role": "button"
+              "key": "issue-primary",
+              "role": "group"
             }
           ],
           "key": "shot",

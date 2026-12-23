@@ -23,7 +23,11 @@ pub struct TrayModel {
     pub paused: Option<String>,
     pub todos: Vec<Todo>,
     pub entries: u64,
+    /// There is a vault this device can write a briefing into.
+    pub can_plan: bool,
     pub update: UpdateItem,
+    /// `(issue id, "Wrap-up · Mon 9 Mar")` for every summary that needs attention.
+    pub attention: Vec<(String, String)>,
 }
 
 /// What the menu says about updates (TRAY-03).
@@ -98,6 +102,10 @@ pub fn menu(model: &TrayModel) -> Vec<TrayItem> {
         items.push(item("resume", "Resume check-ins"));
     }
     items.push(TrayItem::Separator);
+    if !model.attention.is_empty() {
+        let found = model.attention.iter().map(|(id, title)| item(&format!("issue:{id}"), title.clone())).collect();
+        items.extend([submenu(format!("Needs attention ({})", model.attention.len()), found), TrayItem::Separator]);
+    }
 
     let hotkey = model.hotkey.as_deref().unwrap_or_default();
     let quick = if cfg!(windows) { noted("Quick capture", hotkey) } else { "Quick capture".into() };
@@ -122,7 +130,21 @@ pub fn menu(model: &TrayModel) -> Vec<TrayItem> {
     }
     items.push(submenu(format!("Open todos ({})", model.todos.len()), todos));
 
-    items.extend([TrayItem::Separator, off("Plan my day"), off("Wrap up"), submenu("Regenerate", Vec::new())]);
+    let plan = if model.can_plan { item("plan", "Plan my day") } else { off("Plan my day") };
+    let wrap = if model.can_plan { item("wrapup", "Wrap up") } else { off("Wrap up") };
+    let again = if model.can_plan {
+        vec![
+            item("regen:plan", "Briefing"),
+            // One call writes both.
+            item("regen:plan", "Standup"),
+            item("regen:chat_summary", "Agent Chat Summary"),
+            item("regen:wrapup", "Wrap-Up"),
+            item("regen:weekly", "Weekly"),
+        ]
+    } else {
+        Vec::new()
+    };
+    items.extend([TrayItem::Separator, plan, wrap, submenu("Regenerate", again)]);
     if model.paused.is_none() {
         items.push(submenu(
             "Pause check-ins",
@@ -195,6 +217,7 @@ mod tests {
             vault: "Sample".into(),
             todos: vec![Todo { id: "a1".into(), text: "Review PR #412".into(), note: "due today".into() }],
             entries: 7,
+            can_plan: true,
             ..TrayModel::default()
         };
         assert_eq!(
@@ -211,9 +234,9 @@ mod tests {
                 "Open today in Obsidian",
                 "Open todos (1) >",
                 "-",
-                "(Plan my day)",
-                "(Wrap up)",
-                "(Regenerate >)",
+                "Plan my day",
+                "Wrap up",
+                "Regenerate >",
                 "Pause check-ins >",
                 "-",
                 "(Today: 7 entries)",
@@ -221,6 +244,20 @@ mod tests {
                 "Quit",
             ]
         );
+    }
+
+    #[test]
+    fn what_needs_attention_sits_under_the_vault_name() {
+        let attention = vec![
+            ("2026-03-09-wrapup-3f2a".to_owned(), "Wrap-up · Mon 9 Mar".to_owned()),
+            ("2026-03-06-wrapup-9c01".to_owned(), "Agent Chat Summary · Fri 6 Mar".to_owned()),
+        ];
+        let model = TrayModel { vault: "Sample".into(), attention, ..TrayModel::default() };
+        let items = menu(&model);
+        assert_eq!(labels(&items)[..5], ["(Sample)", "-", "Needs attention (2) >", "-", "Quick capture"]);
+        let TrayItem::Submenu { items: found, .. } = &items[2] else { panic!("a submenu") };
+        assert_eq!(labels(found), ["Wrap-up · Mon 9 Mar", "Agent Chat Summary · Fri 6 Mar"]);
+        assert!(matches!(&found[0], TrayItem::Action { id, .. } if id == "issue:2026-03-09-wrapup-3f2a"));
     }
 
     #[test]

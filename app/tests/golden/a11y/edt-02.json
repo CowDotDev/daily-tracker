@@ -14,7 +14,9 @@
             },
             {
               "actions": [
-                "focus"
+                "click",
+                "focus",
+                "expand"
               ],
               "hasPopup": "listbox",
               "key": "language-trigger",
@@ -26,44 +28,92 @@
               "value": "python"
             },
             {
-              "actions": [
-                "focus"
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "expand"
+                  ],
+                  "hasPopup": "menu",
+                  "name": "More",
+                  "role": "button",
+                  "states": [
+                    "collapsed"
+                  ]
+                }
               ],
-              "name": "More",
-              "role": "button"
-            },
-            {
-              "name": "▸ Properties",
-              "role": "label"
-            },
-            {
-              "name": "snippet · payments-api · from clipboard",
-              "role": "label"
+              "key": "more-trigger",
+              "role": "group"
             },
             {
               "actions": [
-                "click"
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
               ],
-              "name": "Note",
-              "role": "multiline-text-input",
-              "selection": [
-                14,
-                0,
-                14,
-                0
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "name": "Properties",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "snippet · payments-api · python · from clipboard",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "focus",
+                    "set-value",
+                    "replace-selected-text",
+                    "set-text-selection",
+                    "scroll-into-view"
+                  ],
+                  "key": "editor",
+                  "name": "Note",
+                  "role": "multiline-text-input",
+                  "selection": [
+                    9,
+                    22,
+                    9,
+                    22
+                  ],
+                  "value": "Retry wrapper\n\ndef retry(fn, attempts=3):\n    for i in range(attempts):\n        try:\n            return fn()\n        except TimeoutError:\n            if i == attempts - 1:\n                raise \n\nNotes\n"
+                }
+              ],
+              "key": "editor-scroll",
+              "role": "scroll-view",
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
               ],
               "states": [
-                "read-only"
-              ],
-              "value": "Retry wrapper\n\n```python\ndef retry(fn, attempts=3):\n    for i in range(attempts):\n        try:\n            return fn()\n        except TimeoutError:\n            if i == attempts - 1:\n                raise\n```\n\nNotes\n"
+                "clips"
+              ]
             },
             {
               "name": "Snippets/2026/2026-03-09 Retry wrapper.md",
               "role": "label"
             },
             {
-              "name": "Ln 10 · Not saved",
-              "role": "label"
+              "children": [
+                {
+                  "name": "Ln 16 · Not saved",
+                  "role": "label"
+                }
+              ],
+              "key": "save-state",
+              "role": "group"
             }
           ],
           "key": "shot",

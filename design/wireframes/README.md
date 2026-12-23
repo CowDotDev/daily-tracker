@@ -33,7 +33,7 @@ Light and Dark share these layouts.
 |---|---|
 | Tray: normal, needs attention, update available, paused, windowed | TRAY-01 to TRAY-05, icons TRAY-06 |
 | Capture: each tab × empty, typing, prefix, saving, saved, error | CAP-01 to CAP-06, CAP-09 to CAP-11 and the table in [capture.md](capture.md) |
-| Capture: snippet with clipboard and picker; meeting/note expanded | CAP-11, CAP-12, CAP-13 |
+| Capture: snippet with clipboard and picker; meeting/note expanded | CAP-11, CAP-12; expanded is the editor, EDT-02 and EDT-03 |
 | Check-in: check-in, plan, wrap-up, countdown, saved toast | CHK-01 to CHK-09 |
 | Settings: every tab, Copilot states, agents, tags, conflicts, updates | SET-01 to SET-12 |
 | Issues: quality, account, transient, retrying, resolved elsewhere | ISS-01, ISS-03, ISS-04, ISS-05, ISS-06 |

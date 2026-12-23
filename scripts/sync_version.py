@@ -44,9 +44,9 @@ def wanted(version: str) -> dict[str, tuple[str, str]]:
     return {
         "pyproject.toml": (r'(\A(?:(?!^\[(?!project\]))[\s\S])*?^version = ")[^"]*(")', python),
         "src/daily_tracker/__init__.py": (r'^(__version__ = ")[^"]*(")', python),
-        "Cargo.toml": (r'(^\[workspace\.package\]\n(?:(?!\[)[^\n]*\n)*?version = ")[^"]*(")', version),
-        "Cargo.lock": (rf'(^name = "(?:{package})"\nversion = ")[^"]*(")', version),
-        "uv.lock": (r'(^name = "daily-tracker"\nversion = ")[^"]*(")', python),
+        "Cargo.toml": (r'(^\[workspace\.package\]\r?\n(?:(?!\[)[^\n]*\n)*?version = ")[^"]*(")', version),
+        "Cargo.lock": (rf'(^name = "(?:{package})"\r?\nversion = ")[^"]*(")', version),
+        "uv.lock": (r'(^name = "daily-tracker"\r?\nversion = ")[^"]*(")', python),
     }
 
 

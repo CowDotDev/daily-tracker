@@ -136,8 +136,8 @@ pub fn view(ui: &mut Ui, frame: u8) -> El {
 
 /// TRAY-05: the window used when nothing can show a tray icon.
 pub fn fallback(ui: &mut Ui) -> El {
-    let state = Fallback { todos: 3, entries: 7, paused: false };
-    let page = page(ui, &state, false);
+    let state = Fallback { todos: 3, entries: 7, paused: false, attention: Vec::new() };
+    let page = page(ui, &state, false, false);
     ui.window("daily-tracker — Sample", (460.0, 360.0), page)
 }
 

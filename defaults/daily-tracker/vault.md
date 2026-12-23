@@ -49,6 +49,7 @@ harness:
   exclude_paths: []
 tags:
   vocabulary: []
+  aliases: {}                  # another name -> the tag it stands for
   repos: {}
   patterns:
     - {regex: 'PR #(\d+)', tag: 'pr/$1'}

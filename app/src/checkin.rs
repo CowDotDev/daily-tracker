@@ -6,7 +6,7 @@ use std::sync::mpsc::Sender;
 
 use daily_tracker_theme::{space, window};
 use rune::{El, Key, KeyEvent, TextEdit, col, row};
-use rune_kit::{Callout, ProgressCircle, State as Look, TextInput, Toast};
+use rune_kit::{Callout, Menu, MenuItem, ProgressCircle, State as Look, TextInput, Toast};
 
 use crate::controller::{Msg, Outbox};
 use crate::ui::{Press, Ui, keeps_keys};
@@ -51,6 +51,44 @@ pub enum Event {
     Save(String),
     /// Skip or Esc, with whatever was typed.
     Skip(String),
+    /// Show the note the briefing or the wrap-up is in.
+    Open,
+    /// Open or close the card's **⋯** menu.
+    More(bool),
+    /// Do not write the wrap-up today.
+    NotNow,
+    /// Put the card away; what is being written carries on.
+    Close,
+    /// Show what went wrong with the wrap-up.
+    Show,
+}
+
+/// How the wrap-up is going, on the card that asked about it (CHK-08 to CHK-10).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Wrap {
+    /// `sessions` is known once the agent sessions are summarised.
+    Writing {
+        sessions: Option<u64>,
+    },
+    Saved {
+        facts: String,
+        warnings: Vec<String>,
+    },
+    /// There is an issue in the note.
+    Attention(String),
+    /// Nothing was written, and why.
+    Note(String),
+}
+
+/// How the morning flow ended, as the plan card says it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Briefing {
+    /// The standup, one line for each part.
+    Ready { yesterday: String, today: String, blockers: String },
+    /// There is an issue in the note.
+    Attention(String),
+    /// Nothing was written, and why.
+    Note(String),
 }
 
 pub struct CheckIn {
@@ -59,7 +97,7 @@ pub struct CheckIn {
     /// `Mon 9 Mar`
     pub day: String,
     pub text: TextEdit,
-    /// Seconds left, of `total`.
+    /// Seconds left, of `total`. A `total` of 0 keeps the card open.
     pub seconds: u32,
     pub total: u32,
     /// Typing has stopped the countdown.
@@ -67,10 +105,15 @@ pub struct CheckIn {
     /// The toast that replaces the card once saved.
     pub saved: Option<String>,
     pub error: Option<String>,
-    /// Shown while a flow writes something (Phases 7 and 9).
+    /// Shown while a flow writes something. The question can be answered meanwhile.
     pub busy: Option<String>,
-    /// Whether answering the wrap-up also writes it (Phase 9).
+    pub briefing: Option<Briefing>,
+    /// Whether answering the wrap-up also writes it.
     pub can_wrap: bool,
+    /// The **⋯** menu is open.
+    pub more: bool,
+    /// The wrap-up takes over the card once the question is answered.
+    pub wrap: Option<Wrap>,
     pub hotkey: String,
     pub mac: bool,
     pub dark: Option<bool>,
@@ -92,7 +135,10 @@ impl Default for CheckIn {
             saved: None,
             error: None,
             busy: None,
+            briefing: None,
             can_wrap: false,
+            more: false,
+            wrap: None,
             hotkey: default_hotkey(cfg!(target_os = "macos")).into(),
             mac: cfg!(target_os = "macos"),
             dark: None,
@@ -124,7 +170,8 @@ impl CheckIn {
     }
 
     pub fn save(&mut self) {
-        if self.busy.is_none() && !self.text.text.trim().is_empty() {
+        // **Save and wrap up** works with nothing typed.
+        if !self.text.text.trim().is_empty() || (self.question == Question::Wrapup && self.can_wrap) {
             self.ask(Event::Save(self.text.text.trim().to_owned()));
         }
     }
@@ -135,6 +182,12 @@ impl CheckIn {
 
     pub fn key(&mut self, event: &KeyEvent) -> bool {
         match event.key {
+            // The open menu closes itself first.
+            Key::Escape if self.more => false,
+            Key::Escape if self.wrap.is_some() => {
+                self.ask(Event::Close);
+                true
+            }
             Key::Escape => {
                 self.skip();
                 true
@@ -146,6 +199,9 @@ impl CheckIn {
 
 /// The auto-dismiss countdown: a ring with the seconds beside it.
 fn countdown(ui: &Ui, s: &CheckIn) -> El {
+    if s.total == 0 {
+        return row();
+    }
     let k = &ui.k;
     let color = if s.seconds < 10 { k.c.warning.icon } else { k.c.bg_accent };
     row()
@@ -198,12 +254,89 @@ fn footer(ui: &Ui, s: &CheckIn) -> El {
         return ui.split(ui.busy(busy.clone()), buttons(ui, "Save"));
     } else if s.typing {
         format!("{} save · Esc skip", ui.keys("Enter"))
-    } else if s.seconds < 10 {
+    } else if s.total > 0 && s.seconds < 10 {
         format!("Closes in {} s", s.seconds)
     } else {
         format!("{} to type", s.hotkey)
     };
     ui.split(ui.caption(hint), buttons(ui, "Save"))
+}
+
+/// What the morning flow left, above the question (CHK-06).
+fn briefing(ui: &Ui, found: &Briefing) -> Vec<El> {
+    let open = || ui.button("Open", Press::Neutral).on_press(|s: &mut CheckIn| s.ask(Event::Open));
+    let lines = match found {
+        Briefing::Ready { yesterday, today, blockers } => {
+            let line = |label: &str, value: &str| {
+                let value = ui.text(value.to_owned()).truncate();
+                row()
+                    .w_full()
+                    .gap(space::MD)
+                    .child(col().w(72.0).child(ui.caption(label)))
+                    .child(col().w(Ui::inner(WIDTH) - 72.0 - space::MD).child(value))
+            };
+            vec![
+                ui.split(ui.ok("Briefing and standup are ready"), open()),
+                ui.divider(),
+                line("Yesterday", yesterday),
+                line("Today", today),
+                line("Blockers", blockers),
+            ]
+        }
+        Briefing::Attention(message) => {
+            vec![ui.split(ui.warn("Briefing needs attention"), open()), ui.muted(message.clone())]
+        }
+        Briefing::Note(message) => vec![ui.muted(message.clone())],
+    };
+    lines.into_iter().chain([ui.divider()]).collect()
+}
+
+/// CHK-08 to CHK-10: what the wrap-up is doing, and how it ended.
+fn wrapped(ui: &Ui, wrap: &Wrap) -> (El, El) {
+    let close = || ui.button("Close", Press::Neutral).on_press(|s: &mut CheckIn| s.ask(Event::Close));
+    let and = |label: &str, event: Event| {
+        let main = ui.button(label, Press::Primary).on_press(move |s: &mut CheckIn| s.ask(event.clone()));
+        ui.split(rune::el(), ui.buttons([close(), main]))
+    };
+    let stacked = || col().w_full().gap(space::SM);
+    match wrap {
+        Wrap::Writing { sessions } => {
+            let steps = match sessions {
+                None => [ui.busy("Summarising agent sessions…"), ui.pending("Writing the wrap-up"), ui.pending("Cost")],
+                Some(count) => [
+                    ui.ok(format!("Agent sessions summarised ({count})")),
+                    ui.busy("Writing the wrap-up…"),
+                    ui.pending("Cost"),
+                ],
+            };
+            (stacked().children(steps), ui.split(ui.caption("You can close this; it carries on."), close()))
+        }
+        Wrap::Saved { facts, warnings } => {
+            let body = stacked().child(ui.ok("Wrap-up saved")).child(ui.muted(facts.clone()));
+            (body.children(warnings.iter().map(|w| ui.muted(w.clone()))), and("Open note", Event::Open))
+        }
+        Wrap::Attention(message) => {
+            let callout = Callout::warning()
+                .title("Wrap-up needs attention")
+                .description(format!("{}. Your entries are saved.", message.trim_end_matches('.')))
+                .build(&ui.k);
+            (callout, and("Show", Event::Show))
+        }
+        Wrap::Note(message) => (stacked().child(ui.muted(message.clone())), ui.split(rune::el(), close())),
+    }
+}
+
+/// The header's **⋯**, with the one way to leave the day unwritten.
+fn more(ui: &mut Ui, open: bool) -> El {
+    let button =
+        ui.button("⋯", Press::Ghost).label("More options").on_press(|s: &mut CheckIn| s.ask(Event::More(true)));
+    Menu::new("wrapup-more")
+        .label("More options")
+        .trigger(button)
+        .item(MenuItem::new("Not now").on_select(|s: &mut CheckIn| s.ask(Event::NotNow)))
+        .open(open)
+        .on_close(|s: &mut CheckIn| s.ask(Event::More(false)))
+        .build(&ui.k, &mut ui.layer)
 }
 
 /// The card, or the toast that follows a save. The design gallery draws exactly this.
@@ -216,15 +349,26 @@ pub fn card(ui: &mut Ui, s: &CheckIn) -> El {
         Question::Plan => format!("Plan · {}", s.day),
         Question::Wrapup => format!("Wrap-up · {}", s.day),
     };
-    let right = if s.typing {
+    if let Some(wrap) = &s.wrap {
+        let (body, footer) = wrapped(ui, wrap);
+        let header = ui.split(ui.caption(title), rune::el());
+        let card = ui.panel(WIDTH, Some(header), body, Some(footer));
+        let card = card.on_key_preview(|s: &mut CheckIn, event, _| s.key(event));
+        return keeps_keys::<CheckIn>(card);
+    }
+    let right = if s.typing && s.total > 0 {
         ui.caption("paused")
     } else if s.question == Question::Wrapup && s.can_wrap {
-        let more = ui.button("⋯", Press::Ghost).label("More options");
+        let more = more(ui, s.more);
         row().gap(space::SM).center_y().child(more).child(countdown(ui, s))
     } else {
         countdown(ui, s)
     };
-    let mut body = col().w_full().gap(space::SM).child(ui.text(s.question.text())).child(entry(ui, s));
+    let mut body = col().w_full().gap(space::SM);
+    if let Some(found) = &s.briefing {
+        body = body.children(briefing(ui, found));
+    }
+    body = body.child(ui.text(s.question.text())).child(entry(ui, s));
     if s.question == Question::Plan && !s.text.text.is_empty() {
         body = body.child(ui.caption("Separate items with ; to make them todos."));
     }

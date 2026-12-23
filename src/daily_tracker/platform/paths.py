@@ -19,10 +19,22 @@ APP = "daily-tracker"
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,63}$")
 
 
+def _real(path) -> Path:
+    """`resolve()`, for comparing two paths.
+
+    Windows can leave its `\\?\\` prefix on a file that another process deletes while
+    it is being resolved, as a lock file is when it is released.
+    """
+    real = str(Path(path).resolve())
+    if real.startswith("\\\\?\\") and not real.startswith("\\\\?\\UNC\\"):
+        real = real[4:]
+    return Path(real)
+
+
 def guard(path: Path) -> Path:
     """Return `path`, unless the test guard forbids touching it."""
     root = os.environ.get("DT_TEST_ROOT")
-    if root and not Path(path).resolve().is_relative_to(Path(root).resolve()):
+    if root and not _real(path).is_relative_to(_real(root)):
         raise DtError("outside_test_root", f"test guard: {path} is outside DT_TEST_ROOT")
     return path
 

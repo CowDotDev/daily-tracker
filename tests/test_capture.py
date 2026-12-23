@@ -235,6 +235,11 @@ class Snippets(Capturing):
         self.assertIn("```rust\n\n```", self.read(data["path"]))
         self.assertEqual(len(self.opened), 1)
 
+    def test_editor_keeps_code_that_is_piped_in(self):
+        data = self.ok("snip", "copied", "--editor", "--lang", "rust", stdin="retry();\n")
+        self.assertIn("```rust\nretry();\n```", self.read(data["path"]))
+        self.assertEqual(len(self.opened), 1)
+
 
 class Secrets(Capturing):
     def test_redacted_everywhere_and_reported(self):
