@@ -4,11 +4,13 @@ import shutil
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 from support import SRC, Sandbox
 
 from daily_tracker import device_config, discovery, init_vault, markdown
 from daily_tracker.errors import DtError
+from daily_tracker.platform import layout, scheduler
 
 
 class Create(Sandbox):
@@ -190,6 +192,28 @@ class CommandLine(Sandbox):
         self.assertEqual(shown["vault_id"], data["vault_id"])
         self.assertEqual(shown["primary_device"], data["device_id"])
         self.assertFalse(shown["read_only"])
+
+    def test_an_installed_dt_adds_the_fallback_job(self):
+        installed = mock.Mock(return_value={"backend": "systemd", "changed": True})
+        with mock.patch.object(layout, "managed", lambda: True), \
+                mock.patch.object(scheduler, "install", installed):
+            code, data = self.dt_json("init", "--vault", str(self.folder()))
+        self.assertEqual(code, 0, data)
+        self.assertIn("installed the fallback job (systemd)", data["changes"])
+
+    def test_no_scheduler_is_a_warning_and_the_vault_is_set_up(self):
+        failing = mock.Mock(side_effect=DtError("no_scheduler", "no crontab here"))
+        with mock.patch.object(layout, "managed", lambda: True), \
+                mock.patch.object(scheduler, "install", failing):
+            code, data = self.dt_json("init", "--vault", str(self.folder()))
+        self.assertEqual((code, data["action"]), (0, "created"))
+        self.assertIn("the fallback job was not installed: no crontab here", data["warnings"])
+
+    def test_a_dt_run_from_source_adds_no_job(self):
+        installed = mock.Mock()
+        with mock.patch.object(scheduler, "install", installed):
+            self.dt_json("init", "--vault", str(self.folder()))
+        installed.assert_not_called()
 
     def test_output_is_utf8_even_on_a_narrow_console(self):
         self.init(name="Notiz \u65e5\u8a18")

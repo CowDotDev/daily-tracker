@@ -648,6 +648,7 @@ impl<S: Shell> Controller<S> {
             Msg::CheckIn(event) => self.on_check_in(event),
             Msg::Tray(id) => self.on_tray(&id),
             Msg::NoTray => {
+                self.health.set_tray(false);
                 self.windowed = true;
                 self.show_fallback();
             }

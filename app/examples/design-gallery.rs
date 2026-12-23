@@ -25,6 +25,7 @@ mod tray;
 mod windows;
 
 use capture::{Extra, Phase, Tab};
+use daily_tracker_app::editor::Editor;
 // The same helpers and views the app uses, so these renders are the app's.
 use daily_tracker_app::ui;
 
@@ -86,7 +87,6 @@ frames![
     ("cap-10b", "Quick capture", "Note", 620, 0),
     ("cap-11", "Quick capture", "Snippet, clipboard pre-filled", 620, 0),
     ("cap-12", "Quick capture", "Language picker open", 620, 0),
-    ("cap-13", "Quick capture", "Expanded into the editor", 760, 632),
     ("cap-todo-typing", "Quick capture", "Todo, typing", 620, 0),
     ("cap-todo-saving", "Quick capture", "Todo, saving", 620, 0),
     ("cap-todo-saved", "Quick capture", "Todo, saved", 620, 0),
@@ -187,7 +187,6 @@ fn capture_view(ui: &mut ui::Ui, rest: &str) -> El {
         "10b" => (Tab::Note, Typing, none),
         "11" => (Tab::Snippet, Typing, none),
         "12" => (Tab::Snippet, Typing, Picker),
-        "13" => return capture::expanded(ui),
         cell => {
             let (tab, phase) = cell.split_once('-').expect("a tab and a phase");
             let tab = match tab {
@@ -230,7 +229,6 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         "iss" => windows::issue(&mut ui, number()),
         "upd" => windows::update(&mut ui, number()),
         "run" => windows::first_run(s, &mut ui, number()),
-        "edt" => editor::view(&mut ui, number()),
         other => unreachable!("no surface {other}"),
     };
     let page = rune::col().w_full().h_full().items_start().fill(ui.k.c.page).child(content);
@@ -242,6 +240,17 @@ fn main() {
         for (id, surface, name, width, height) in FRAMES {
             println!("{id}\t{surface}\t{name}\t{width}\t{height}");
         }
+        return;
+    }
+    // The editor's frames are the app's own view, which needs the editor's state.
+    let mut args = std::env::args().skip_while(|a| a != "--scene").skip(1);
+    if args.next().is_some_and(|scene| editor::SCENES.iter().any(|(name, _)| *name == scene)) {
+        rune::run(AppSpec {
+            fonts: FONTS,
+            families: FAMILIES,
+            scenes: editor::SCENES,
+            ..AppSpec::new("daily-tracker design", (760.0, 672.0), Editor::default, editor::view)
+        });
         return;
     }
     rune::run(AppSpec {

@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::controller::Msg;
 
-pub const API_VERSION: u64 = 9;
+pub const API_VERSION: u64 = 10;
 /// What `--version` and `hello` say this app is.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const MAX_LINE: u64 = 64 * 1024;
@@ -62,6 +62,10 @@ struct State {
     dt_ok: Option<bool>,
     /// The vault the app works in, once `dt` has said.
     vault_id: String,
+    /// Whether this desktop shows the tray icon; `None` until known.
+    tray: Option<bool>,
+    /// Why the app has no global hotkey, if the desktop refused it.
+    hotkey_error: Option<String>,
 }
 
 impl Health {
@@ -80,6 +84,14 @@ impl Health {
     pub fn set_dt_ok(&self, ok: bool) {
         self.state().dt_ok = Some(ok);
     }
+
+    pub fn set_tray(&self, shown: bool) {
+        self.state().tray = Some(shown);
+    }
+
+    pub fn set_hotkey_error(&self, why: String) {
+        self.state().hotkey_error = Some(why);
+    }
 }
 
 /// What one request means, and the answer to it.
@@ -92,7 +104,8 @@ pub fn handle(line: &str, health: &Health) -> (Value, Option<Msg>) {
         Some("hello") => {
             let state = health.state();
             let answer = json!({"ok": true, "api_version": API_VERSION, "version": VERSION,
-                                "pid": std::process::id(), "busy": state.busy, "dt_ok": state.dt_ok});
+                                "pid": std::process::id(), "busy": state.busy, "dt_ok": state.dt_ok,
+                                "tray": state.tray, "hotkey_error": state.hotkey_error});
             return (answer, None);
         }
         Some("quit") => return (json!({"ok": true, "api_version": API_VERSION}), Some(Msg::Quit)),
@@ -164,13 +177,13 @@ mod tests {
     #[test]
     fn requests_are_checked_before_anything_happens() {
         let health = Health::default();
-        let (answer, msg) = handle(r#"{"cmd": "open_capture", "api_version": 9, "kind": "todo"}"#, &health);
+        let (answer, msg) = handle(r#"{"cmd": "open_capture", "api_version": 10, "kind": "todo"}"#, &health);
         assert_eq!(answer["ok"], true);
         assert!(matches!(msg, Some(Msg::OpenCapture(Some(kind))) if kind == "todo"));
         for (line, error) in [
             (r#"{"cmd": "open_capture", "api_version": 4}"#, "api_version"),
-            (r#"{"cmd": "format_disk", "api_version": 9}"#, "unknown_cmd"),
-            (r#"{"cmd": "open_editor", "api_version": 9}"#, "bad_message"),
+            (r#"{"cmd": "format_disk", "api_version": 10}"#, "unknown_cmd"),
+            (r#"{"cmd": "open_editor", "api_version": 10}"#, "bad_message"),
             ("not json", "bad_message"),
         ] {
             let (answer, msg) = handle(line, &health);
@@ -185,7 +198,7 @@ mod tests {
         health.set_vault("abc");
         let ask = |vault: &str| {
             handle(
-                &format!(r#"{{"cmd": "open_editor", "api_version": 9, "vault_id": "{vault}", "path": "Notes/x.md"}}"#),
+                &format!(r#"{{"cmd": "open_editor", "api_version": 10, "vault_id": "{vault}", "path": "Notes/x.md"}}"#),
                 &health,
             )
         };
@@ -196,21 +209,25 @@ mod tests {
     #[test]
     fn an_update_is_answered_whatever_version_asks() {
         let health = Health::default();
-        let hello = |health: &Health| handle(r#"{"cmd": "hello", "api_version": 99}"#, health).0;
+        let hello = |health: &Health| handle(r#"{"cmd": "hello", "api_version": 109}"#, health).0;
         let first = hello(&health);
         assert_eq!((&first["ok"], &first["version"]), (&json!(true), &json!(VERSION)));
         assert_eq!((&first["busy"], &first["dt_ok"]), (&Value::Null, &Value::Null));
         health.set_busy(Some("a check-in is open"));
         health.set_dt_ok(true);
+        health.set_tray(false);
+        health.set_hotkey_error("taken".to_owned());
         let second = hello(&health);
+        assert_eq!((&second["tray"], &second["hotkey_error"]), (&json!(false), &json!("taken")));
         assert_eq!((&second["busy"], &second["dt_ok"]), (&json!("a check-in is open"), &json!(true)));
-        let (_, msg) = handle(r#"{"cmd": "quit", "api_version": 99}"#, &health);
+        let (_, msg) = handle(r#"{"cmd": "quit", "api_version": 109}"#, &health);
         assert!(matches!(msg, Some(Msg::Quit)));
     }
 
     #[cfg(unix)]
     #[test]
     fn a_stale_socket_is_replaced_and_a_live_one_is_not() {
+        let _alone = crate::one_at_a_time();
         let path = std::env::temp_dir().join(format!("dt-ipc-{}.sock", std::process::id()));
         let path = path.to_str().expect("a UTF-8 path");
         let _ = std::fs::remove_file(path);

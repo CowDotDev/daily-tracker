@@ -37,6 +37,7 @@ mod tests {
 
     #[test]
     fn a_replaced_file_is_noticed_and_its_neighbours_are_not() {
+        let _alone = crate::one_at_a_time();
         let folder = std::env::temp_dir().join(format!("dt-watch-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("a folder");
         let file = folder.join("note.md");

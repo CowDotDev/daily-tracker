@@ -571,13 +571,19 @@ fn main() {
             send(Msg::NoTray);
         }
     }
+    // What `dt doctor` learns about this desktop by asking.
+    let health = Arc::new(ipc::Health::default());
+
     // A tray that nothing shows is as good as none; give the host time to answer.
     let shown = tray.clone();
+    let answered = health.clone();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(3));
-        let hidden = shown.lock().ok().and_then(|t| t.as_ref().and_then(Tray::host_shown)) == Some(false);
-        if hidden {
-            send(Msg::NoTray);
+        let Ok(tray) = shown.lock() else { return };
+        match tray.as_ref().map(Tray::host_shown) {
+            Some(Some(false)) => send(Msg::NoTray),
+            Some(_) => answered.set_tray(true),
+            None => {} // it could not be made, which has been said
         }
     });
 
@@ -593,7 +599,6 @@ fn main() {
         });
     }
 
-    let health = Arc::new(ipc::Health::default());
     match ipc::listen(&ipc::endpoint()) {
         Ok(listener) => ipc::serve_forever(listener, tx.clone(), health.clone()),
         Err(error) => eprintln!("dt capture will not reach this app: {error}"),
@@ -629,7 +634,7 @@ fn main() {
     );
     let label = hotkey.unwrap_or_else(|| default_hotkey(cfg!(target_os = "macos")).into());
     controller.hotkey = Some(label);
-    controller.health = health;
+    controller.health = health.clone();
 
     // Start once the event loop runs, so the first updates have somewhere to go.
     let waiting = Mutex::new(Some((controller, rx)));
@@ -641,13 +646,18 @@ fn main() {
                 Ok(keys) => {
                     if let Err(error) = take_hotkey(&errors, &held, keys) {
                         eprintln!("hotkey: {error}");
+                        health.set_hotkey_error(error.to_string());
                     }
                 }
-                Err(_) => eprintln!("hotkey: {accelerator} is not a shortcut"),
+                Err(_) => {
+                    eprintln!("hotkey: {accelerator} is not a shortcut");
+                    health.set_hotkey_error(format!("{accelerator} is not a shortcut"));
+                }
             }
         }
         for error in errors.take_shortcut_errors() {
             eprintln!("hotkey: {error:?}");
+            health.set_hotkey_error(format!("{error:?}"));
         }
         if let Some((controller, rx)) = waiting.lock().ok().and_then(|mut w| w.take()) {
             std::thread::spawn(move || run_controller(controller, rx));

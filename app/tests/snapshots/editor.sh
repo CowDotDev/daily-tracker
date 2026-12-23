@@ -1,32 +1,25 @@
 #!/bin/sh
-# Render app/examples/editor-shots.rs, Light and Dark, without opening a window, and
-# compare with the pictures in app/tests/snapshots/editor/. `--update` replaces those
-# (look at them first). Linux only: fonts and drawing differ elsewhere.
+# Render the design gallery's `elements` scene (every kind of Markdown the editor styles),
+# Light and Dark, without opening a window, and compare with the pictures in
+# app/tests/snapshots/editor/. `--update` replaces those (look at them first). Linux only:
+# fonts and drawing differ elsewhere. The editor's design frames (EDT) are checked by
+# `design/render-screens.sh --check`.
 set -eu
 cd "$(dirname "$0")/../../.."
 unset WAYLAND_DISPLAY DISPLAY
-cargo build --quiet -p daily-tracker-app --example editor-shots
-bin="${CARGO_TARGET_DIR:-target}/debug/examples/editor-shots"
+cargo build --quiet -p daily-tracker-app --example design-gallery
+bin="${CARGO_TARGET_DIR:-target}/debug/examples/design-gallery"
 kept=app/tests/snapshots/editor
 out="${CARGO_TARGET_DIR:-target}/editor-shots"
 [ "${1:-}" = --update ] && out=$kept
 rm -rf "$out"
 mkdir -p "$out"
-# The cursor line shows its Markdown only while the text has the keyboard.
-plan="${CARGO_TARGET_DIR:-target}/editor-shots-focus.json"
-printf '[{"t":0,"focus_key":"editor"}]' >"$plan"
-for scene in $("$bin" --list-scenes); do
-    for theme in light dark; do
-        focus="--script $plan"
-        # Nothing is typed into these: no cursor, or a popover that has the keyboard.
-        case $scene in edt-05 | edt-06 | edt-08 | elements) focus= ;; esac
-        # shellcheck disable=SC2086
-        if ! log=$("$bin" --scene "$scene" --theme "$theme" --size 760x672 --prefer reduce-motion --settle \
-            --at 0.3 $focus --snap "$out/$scene-$theme.png" 2>&1); then
-            echo "FAILED $scene $theme: $log" >&2
-            exit 1
-        fi
-    done
+for theme in light dark; do
+    if ! log=$("$bin" --scene elements --theme "$theme" --size 760x672 --prefer reduce-motion --settle \
+        --at 0.3 --snap "$out/elements-$theme.png" 2>&1); then
+        echo "FAILED elements $theme: $log" >&2
+        exit 1
+    fi
 done
 [ "$out" = "$kept" ] && exit 0
 different=0

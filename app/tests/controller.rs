@@ -188,7 +188,7 @@ impl Drop for App {
 }
 
 fn status() -> Value {
-    json!({"api_version": 9, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
+    json!({"api_version": 10, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
            "entries_today": 7, "paused_until": null, "plan_done": false, "wrapup_done": false})
 }
 

@@ -51,6 +51,7 @@ function Install-DailyTracker {
             $folder = Read-Host 'Folder of your notes (Obsidian vault), or Enter to do this later'
             if ($folder) { & $dt init --vault $folder } else { Write-Host 'Later: dt init --vault <folder>' }
         }
+        & $dt app start
         & $dt doctor
 
         $path = [Environment]::GetEnvironmentVariable('Path', 'User')
@@ -58,7 +59,7 @@ function Install-DailyTracker {
             [Environment]::SetEnvironmentVariable('Path', (@($path, $bin) -ne '' -join ';'), 'User')
             Write-Host "Added $bin to your PATH; open a new terminal to use dt."
         }
-        Write-Host 'Installed. The app starts when you next sign in, or from the Start Menu now.'
+        Write-Host 'Installed. The app also starts each time you sign in.'
     }
     finally {
         Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
