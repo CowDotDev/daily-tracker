@@ -2,6 +2,31 @@
 
 Newest first. "Proposed" means drawn but not yet approved.
 
+## 2026-12-22 · Phase 12: the editor (proposed)
+
+The app now draws EDT-01 to EDT-09. No approved render, gallery frame or accessibility
+golden changed: the gallery still shows its mock-up, and the real editor's renders are kept
+in `app/tests/snapshots/editor/`. They are close to the approved frames but not identical.
+Once you have looked at them, the gallery can be switched over. Where the editor differs:
+
+| # | As built | Why |
+|---|---|---|
+| E1 | Frontmatter is not part of the text: it is the **Properties** line above it. A block with no closing `---` stays in the text. | §11: a Properties header. |
+| E2 | Code blocks are a line fill behind ordinary lines, not Rune's `Block::Code` ([0A]). | The text stays one plain Markdown buffer. |
+| E3 | A quote's or callout's bar stands in the margin. | Wrapped lines ran into it otherwise. |
+| E4 | EDT-05: a failed step is drawn as its Markdown callout (title, reason, buttons), with no icon or border, and longer text than the mock. Its heading has no **Regenerate** while it has **Retry**. | One block, one way to run it again. |
+| E5 | While a section is being written or retried, the whole note is read-only, not only the section. | One text field has one read-only state. |
+| E6 | **Regenerating will replace your changes** is asked only for changes made in this window since the note was opened or saved. | `dt` does not track edits to a section. |
+| E7 | Computed sections (todos, costs, tags) have the badge and no **Regenerate**. | No model writes them. |
+| E8 | Choosing a snippet's language also changes its code fence. | So the colours follow. |
+| E9 | Tab indents with a tab outside code. | Obsidian's default. |
+| E10 | **Ln N** counts lines of the file, frontmatter included, and is always shown. | It matches other editors. |
+| E11 | Switching notes with unsaved text keeps it as a draft, without asking. | Nothing is lost or written. |
+| E12 | Where there is no display, `dt` opens your own editor, and it starts the app only for the vault the app is on. | A second vault's note would not be found. |
+
+The watcher is `rune-fs-watch`, not the `notify` crate the plan names (see
+`docs/findings.md`).
+
 ## 2026-12-22 · Phase 10: the weekly rollup (K1-K4 approved, K5-K7 proposed)
 
 No screen is drawn for the rollup, and no approved render changed. The owner approved K1 to

@@ -11,6 +11,7 @@ pub mod clock;
 pub mod controller;
 pub mod draft;
 pub mod dt;
+pub mod editor;
 pub mod fallback;
 pub mod icon;
 pub mod idle;
@@ -20,6 +21,7 @@ pub mod menu;
 pub mod settings;
 pub mod ui;
 pub mod update;
+pub mod watch;
 
 /// The ID the desktop entry, the hotkey portal and notifications all use.
 pub const APP_ID: &str = "dev.dailytracker.app";

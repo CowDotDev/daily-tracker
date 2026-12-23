@@ -22,7 +22,7 @@ const PACE: f32 = 0.65;
 /// How far a focus outline reaches past its control.
 const RING: f32 = 4.0;
 const DUE: [&str; 3] = ["none", "today", "tomorrow"];
-const LANGUAGES: [&str; 14] = [
+pub(crate) const LANGUAGES: [&str; 14] = [
     "plain text",
     "bash",
     "c",

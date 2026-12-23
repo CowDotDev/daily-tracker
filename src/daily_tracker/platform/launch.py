@@ -1,4 +1,4 @@
-"""Open a note in an editor or in Obsidian: the fallback until the app exists.
+"""Start the app, or open a note in your own editor or in Obsidian when there is none.
 
 A terminal editor is only started when there is a terminal, so that a script or
 an agent never gets stuck inside one.
@@ -75,3 +75,22 @@ def open_obsidian(path: Path) -> str:
     except OSError as error:
         raise DtError("no_editor", f"could not open Obsidian: {error}") from None
     return "obsidian"
+
+
+def start_app(*args: str) -> bool:
+    """Start the installed app with `args`; False if there is none or no desktop."""
+    if sys.platform not in ("darwin", "win32") and not (
+            os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+        return False
+    from . import layout
+
+    try:
+        binary = layout.stable_app_binary()
+        if not binary.is_file():
+            return False
+        _detached([str(binary), *args])
+    except OSError as error:
+        raise DtError("app_unreachable", f"could not start the app: {error}") from None
+    except DtError:  # nowhere to look
+        return False
+    return True
