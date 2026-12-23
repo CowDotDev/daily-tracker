@@ -16,10 +16,15 @@ Return only this JSON object:
 wrapup_md has exactly those three headings, each with at most 5 points of under 18 words.
 No checkboxes. "- nothing noted" where the notes say nothing.
 - Accomplishments: what got done today.
-- In progress: what was started or left open and is not finished. If a later entry or session
-  finished something an earlier one left open, it is finished.
+- In progress: what was started or left open and is still not finished at the end of the day.
 - Candidates for tomorrow: the next steps the notes themselves point to, such as open todos,
   open items and things said to be for later.
+
+Later news replaces earlier news. Each session shows when it ran, and most entries show their
+time. The one that ended later is newer, whatever its place in the notes. When a later entry
+or session finished or settled something (committed, pushed, merged, released, created,
+approved or decided it), it is done, even where an earlier session or its "Open:" line says
+otherwise: do not put it under In progress or Candidates for tomorrow.
 
 Tags:
 - The vocabulary is: {vocabulary}

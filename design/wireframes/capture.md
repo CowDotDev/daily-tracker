@@ -201,7 +201,7 @@ confirmation shows as a toast. If something was redacted the line reads
 │ └──────────────────────────────────────────────────────────────────┘ │
 │ Saved to Notes/2026 and linked in today's Log                        │
 ├──────────────────────────────────────────────────────────────────────┤
-│ Enter write it · Esc close                                [ Write… ] │
+│ Enter write it · Mod+Shift+E expand                       [ Write… ] │
 ╰──────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -254,27 +254,12 @@ to type it." and **Save** is disabled.
 ╰──────────────────────────────────────────────────────────────────────╯
 ```
 
-## CAP-13 · Expanded into the editor
+## Expanding into the editor
 
-```text
-┌─ New meeting — Sample ───────────────────────────────────────────────────────┐
-│ Sprint planning                                                not saved yet │
-│ B  I  <>  Link  ☐  Code block                                                │
-├──────────────────────────────────────────────────────────────────────────────┤
-│ ## Agenda                                                                    │
-│ ▏                                                                            │
-│ ## Notes                                                                     │
-│                                                                              │
-│ ## Decisions                                                                 │
-│                                                                              │
-│ ## Action Items                                                              │
-├──────────────────────────────────────────────────────────────────────────────┤
-│ Meetings/2026/2026-03-09 Sprint planning.md            [ Discard ]  [ Save ] │
-└──────────────────────────────────────────────────────────────────────────────┘
-```
-
-The panel becomes a native 760 × 600 window; the tab strip is replaced by the title.
-Snippet opens in code mode (EDT-02). Text already typed moves across.
+On Meeting, Note and Snippet, Mod+Shift+E makes the note and opens it in the editor:
+[EDT-03](editor.md) for a note, EDT-02 for a snippet. Capture draws no window of its own.
+On a meeting or note it does what Enter does. On a snippet it opens the editor with the
+copied code already in it (empty if there is none), where Enter saves it and closes.
 
 ## Every tab × state
 

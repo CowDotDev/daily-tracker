@@ -5,16 +5,25 @@
 use std::path::PathBuf;
 
 use rune::rune_json::{Value, to_string_pretty};
-use rune::{Env, Runtime};
+use rune::{Cx, El, Env, Runtime};
 
-use crate::{FRAMES, SCENES, State, view};
+use crate::{FRAMES, SCENES, editor, view};
 
 /// The settled tree of one frame.
 fn tree(id: &str, width: u32, height: u32) -> Value {
-    let mut state = State::default();
-    let scene = SCENES.iter().find(|(name, _)| *name == id).expect("a scene per frame");
-    scene.1(&mut state);
     let size = (width as f32, if height == 0 { 900.0 } else { height as f32 });
+    match editor::SCENES.iter().find(|(name, _)| *name == id) {
+        Some((_, set)) => settled(*set, editor::view, size),
+        None => {
+            let (_, set) = SCENES.iter().find(|(name, _)| *name == id).expect("a scene per frame");
+            settled(*set, view, size)
+        }
+    }
+}
+
+fn settled<S: Default + 'static>(set: fn(&mut S), view: fn(&S, &mut Cx<S>) -> El, size: (f32, f32)) -> Value {
+    let mut state = S::default();
+    set(&mut state);
     let mut rt = Runtime::new(state, view, size, Env::new(false, 1.0));
     rt.frame(0.0);
     rt.settle_all();

@@ -2,11 +2,55 @@
 
 Newest first. "Proposed" means drawn but not yet approved.
 
-## 2026-12-22 · Phase 10: the weekly rollup (K1-K4 approved, K5-K7 proposed)
+## 2026-12-23 · Phase 13: the gallery draws the real editor (design-v2)
+
+As approved on 2026-12-23, the gallery's EDT frames are now the app's own editor window
+with made-up notes. The new renders of EDT-01 to EDT-07 and EDT-09 are byte for byte the
+pictures Phase 12 kept in `app/tests/snapshots/editor/`; EDT-08 did not change. The
+accessibility goldens of EDT-01 to EDT-09 were re-blessed. Only the `elements` picture is
+still kept beside the tests, as it is not a frame of the design.
+
+**CAP-13 is dropped** (approved by the owner on 2026-12-23: "We can drop CAP-13"). It drew
+a draft window with **not saved yet**, **Discard** and a title field, which the app never
+shows: expanding a meeting, note or snippet makes the note and opens it in the editor, as
+EDT-02 and EDT-03 draw it. The set is now 99 frames.
+
+**Approved by the owner on 2026-12-23** ("Approve it"): the **Note** tab's footer reads
+**Enter write it · Mod+Shift+E expand**, in place of **Enter write it · Esc close**, so it
+names the shortcut as Meeting and Snippet do. CAP-10B, CAP-NOTE-EMPTY and CAP-NOTE-PREFIX
+are re-rendered, with their accessibility goldens. Esc still closes.
+
+## 2026-12-22 · Phase 12: the editor (approved)
+
+The app now draws EDT-01 to EDT-09. No approved render, gallery frame or accessibility
+golden changed: the gallery still shows its mock-up, and the real editor's renders are kept
+in `app/tests/snapshots/editor/`. They are close to the approved frames but not identical.
+The owner approved E1 to E12, and switching the gallery to the real editor, on 2026-12-23.
+The gallery was switched in Phase 13 (above). Where the editor differs:
+
+| # | As built | Why |
+|---|---|---|
+| E1 | Frontmatter is not part of the text: it is the **Properties** line above it. A block with no closing `---` stays in the text. | §11: a Properties header. |
+| E2 | Code blocks are a line fill behind ordinary lines, not Rune's `Block::Code` ([0A]). | The text stays one plain Markdown buffer. |
+| E3 | A quote's or callout's bar stands in the margin. | Wrapped lines ran into it otherwise. |
+| E4 | EDT-05: a failed step is drawn as its Markdown callout (title, reason, buttons), with no icon or border, and longer text than the mock. Its heading has no **Regenerate** while it has **Retry**. | One block, one way to run it again. |
+| E5 | While a section is being written or retried, the whole note is read-only, not only the section. | One text field has one read-only state. |
+| E6 | **Regenerating will replace your changes** is asked only for changes made in this window since the note was opened or saved. | `dt` does not track edits to a section. |
+| E7 | Computed sections (todos, costs, tags) have the badge and no **Regenerate**. | No model writes them. |
+| E8 | Choosing a snippet's language also changes its code fence. | So the colours follow. |
+| E9 | Tab indents with a tab outside code. | Obsidian's default. |
+| E10 | **Ln N** counts lines of the file, frontmatter included, and is always shown. | It matches other editors. |
+| E11 | Switching notes with unsaved text keeps it as a draft, without asking. | Nothing is lost or written. |
+| E12 | Where there is no display, `dt` opens your own editor, and it starts the app only for the vault the app is on. | A second vault's note would not be found. |
+
+The watcher is `rune-fs-watch`, not the `notify` crate the plan names (see
+`docs/findings.md`).
+
+## 2026-12-22 · Phase 10: the weekly rollup (approved)
 
 No screen is drawn for the rollup, and no approved render changed. The owner approved K1 to
 K4 on 2026-12-22 and asked for missed weeks to be pointed out, with a button to write them
-(K5 to K7). What the app does:
+(K5 to K7), approved on 2026-12-23. What the app does:
 
 | # | As built | Why |
 |---|---|---|
@@ -18,12 +62,12 @@ K4 on 2026-12-22 and asked for missed weeks to be pointed out, with a button to 
 | K6 | Only weeks with notes of yours, from after the vault was set up, and at most four back. One whose rollup was only written before the week ended is listed too. | An empty week has nothing to write, and old notes would all be listed at once. |
 | K7 | **Dismiss** holds on every device and writes no note. | |
 
-## 2026-12-22 · Phase 9: the wrap-up, the Issue panel and Settings › Tags (proposed)
+## 2026-12-22 · Phase 9: the wrap-up, the Issue panel and Settings › Tags (approved)
 
 The app now draws CHK-07 to CHK-10 and ISS-01 to ISS-08 itself, and all renders match the
 approved ones. The accessibility goldens of those frames, TRAY-05 and SET-09 were
 re-blessed: their buttons now do something. Where the screens and wireframes don't say, or
-the app differs:
+the app differs (the owner approved W1 to W10 on 2026-12-23):
 
 | # | As built | Why |
 |---|---|---|
@@ -72,11 +116,11 @@ Added the same day at the owner's request: with **Close prompt after** at 0 the 
 until it is answered or skipped (it used to close after 5 s). It has no countdown ring, and
 no "paused" or "Closes in" words. That look is not drawn.
 
-## 2026-12-22 · Phase 6: what the AI tab does beyond the screens (proposed)
+## 2026-12-22 · Phase 6: what the AI tab does beyond the screens (approved)
 
 SET-05 to 07 are now drawn by the window's own code, and the renders are unchanged. Their
 accessibility goldens were re-blessed (the controls now do something). These states are not
-drawn:
+drawn (the owner approved C1 to C4 on 2026-12-23):
 
 | # | As built |
 |---|---|

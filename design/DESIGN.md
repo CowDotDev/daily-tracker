@@ -1,6 +1,6 @@
 # daily-tracker design
 
-**Status: approved 2026-12-21 as design-v1** (principles, wireframes, theme v0 and screen
+**Status: approved 2026-12-21 as design-v1, design-v2 on 2026-12-23** (principles, wireframes, theme v0 and screen
 renders): see [APPROVED.md](APPROVED.md).
 
 Read this, then the screen's wireframe in [wireframes/](wireframes/README.md), before

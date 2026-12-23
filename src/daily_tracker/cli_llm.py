@@ -109,19 +109,6 @@ def _agent_line(name: str, total: dict) -> str:
     return said
 
 
-def _estimates(issue, values) -> dict:
-    """What a retry would cost, on the usual model and on the escalation model."""
-    from . import costs, llm
-
-    normal = llm.model_for(values, issue.step)
-    offer = issue.klass == "quality" and values["llm.escalation"] != "never"
-    pricier = values["llm.escalation_model"]
-    return {name: None if model is None else
-            {"model": model, "label": costs.label(model), "usd": costs.estimate(model, issue.input)}
-            for name, model in (("retry", normal),
-                                ("escalate", pricier if offer and pricier != normal else None))}
-
-
 def _issue_line(issue) -> str:
     return f"{issue.id}  {issue.flow} · {issue.klass}  {issue.message}"
 
@@ -378,11 +365,11 @@ def register(app: typer.Typer, responding) -> None:
 
     @app.command("eval")
     def evaluate(
-        flow: Annotated[str, typer.Argument(help="plan, chat_summary, wrapup or weekly.")] = "plan",
+        flow: Annotated[str, typer.Argument(help="plan, chat_summary, wrapup, weekly or ask.")] = "plan",
         case: Annotated[Optional[str], typer.Option("--case", help="Only this one.")] = None,
         as_json: Json = False,
     ) -> None:
-        """Check the summaries on made-up notes, with real calls. Costs a little."""
+        """Check the summaries and answers on made-up notes, with real calls. Costs a little."""
         from . import device_config, evals
 
         with responding(as_json) as response:
@@ -464,7 +451,7 @@ def register(app: typer.Typer, responding) -> None:
             names = {d["device_id"]: d.get("name")
                      for d in discovery.list_devices(ctx.vault.root)}
             details = issues.details(ctx, issue.id)
-            estimates = _estimates(issue, ctx.settings())
+            estimates = issues.estimates(issue, ctx.settings())
             data = {"issue": issue.as_json(), "details": details,
                     # What the attempts ran on, which a changed setting does not rewrite.
                     "model_label": costs.label(issue.model),

@@ -73,4 +73,7 @@ class FakeCopilot:
         log = self.folder / "calls.jsonl"
         if not log.exists():
             return []
-        return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+        calls = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+        for call in calls:  # dt writes it as text, so Windows sends \r\n
+            call["prompt"] = call["prompt"].replace("\r\n", "\n")
+        return calls

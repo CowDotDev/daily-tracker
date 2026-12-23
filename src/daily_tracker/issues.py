@@ -15,7 +15,7 @@ import re
 import secrets
 from dataclasses import asdict, dataclass
 
-from . import device_state, discovery, ledger, markdown, registry, vault
+from . import costs, device_state, discovery, ledger, llm, markdown, registry, vault
 from .ctx import Ctx
 from .errors import DtError
 from .platform import fs
@@ -117,15 +117,14 @@ def _parse(lines: list[str], start: int, stop: int, attrs: dict, path: str,
         re.sub(r" Cost so far: \$[0-9.]+\.$", "", message))
 
 
-def _in_note(ctx: Ctx, types: registry.Registry, type_name: str, day: dt.date) -> list[Issue]:
-    path = vault.locate(ctx, registry.note_path(types, type_name, day))
-    text = vault.read(ctx, path)
-    if text is None or "dt:issue" not in text:
+def in_text(note: registry.NoteType, text: str, path: str) -> list[Issue]:
+    """The open issues written into one note."""
+    if "dt:issue" not in text:
         return []
     lines = markdown.split_lines(text)
     found = []
     # Only generated sections: your own lines may quote a marker.
-    for section in types.note_type(type_name).generated_sections:
+    for section in note.generated_sections:
         span = markdown.find_section(lines, section)
         if span:
             for start, stop, attrs in _spans(lines, span[0] + 1, span[1]):
@@ -133,6 +132,23 @@ def _in_note(ctx: Ctx, types: registry.Registry, type_name: str, day: dt.date) -
                 if issue:
                     found.append(issue)
     return found
+
+
+def estimates(issue: Issue, values) -> dict:
+    """What a retry would cost, on the usual model and on the escalation model."""
+    normal = llm.model_for(values, issue.step)
+    offer = issue.klass == "quality" and values["llm.escalation"] != "never"
+    pricier = values["llm.escalation_model"]
+    return {name: None if model is None else
+            {"model": model, "label": costs.label(model), "usd": costs.estimate(model, issue.input)}
+            for name, model in (("retry", normal),
+                                ("escalate", pricier if offer and pricier != normal else None))}
+
+
+def _in_note(ctx: Ctx, types: registry.Registry, type_name: str, day: dt.date) -> list[Issue]:
+    path = vault.locate(ctx, registry.note_path(types, type_name, day))
+    text = vault.read(ctx, path)
+    return [] if text is None else in_text(types.note_type(type_name), text, path)
 
 
 def scan(ctx: Ctx, days: int = SCAN_DAYS) -> list[Issue]:

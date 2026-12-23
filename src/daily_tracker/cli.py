@@ -19,7 +19,7 @@ import typer
 from typer.core import TyperGroup
 
 from . import device_config, discovery, markdown, settings, vault, yamlio
-from . import cli_harness, cli_llm, cli_tags, cli_updates
+from . import cli_ask, cli_harness, cli_llm, cli_tags, cli_updates
 from .ctx import Ctx, configured_vaults, open_ctx
 from .errors import DtError
 
@@ -128,13 +128,29 @@ def init(
 ) -> None:
     """Set up a vault on this device, or adopt one that synced here."""
     from . import init_vault
+    from .platform import layout
 
     with _responding(as_json) as response:
         result = init_vault.init(path, name=name, preset=preset)
+        if layout.managed():  # installed, so the job can name a dt that stays where it is
+            _install_fallback_job(result["changes"], result["warnings"])
         lines = [f"{result['action'].capitalize()} vault {result['name']} at {result['path']}"]
         lines += [f"  {change}" for change in result["changes"]]
         lines += [f"  warning: {warning}" for warning in result["warnings"]]
         response.send(result, lines)
+
+
+def _install_fallback_job(changes: list[str], warnings: list[str]) -> None:
+    """The job that runs what is due when the app does not (§15.2)."""
+    from .platform import scheduler
+
+    try:
+        done = scheduler.install()
+    except (DtError, OSError) as error:
+        warnings.append(f"the fallback job was not installed: {error}")
+    else:
+        if done["changed"]:
+            changes.append(f"installed the fallback job ({done['backend']})")
 
 
 @vault_app.command("show")
@@ -455,18 +471,41 @@ def _opener(how: str):
 
 
 def _open(ctx: Ctx, path: str, how: str) -> tuple[str | None, list[str]]:
-    """Open a note; a failure is only a warning. There is no app yet."""
+    """Open a note; a failure is only a warning."""
     if how == "none":
         return None, []
     from .platform import launch
 
     target = ctx.vault.root / path
+    warnings = []
     try:
         if how == "obsidian":
             return launch.open_obsidian(target), []
-        return launch.open_editor(target), []
+        try:
+            if _open_in_app(ctx, path):
+                return "app", []
+        except DtError as error:
+            warnings.append(error.message)
+        return launch.open_editor(target), warnings
     except DtError as error:
-        return None, [error.message]
+        return None, [*warnings, error.message]
+
+
+def _open_in_app(ctx: Ctx, path: str) -> bool:
+    """Show a note in the app's editor, starting the app if it is not running.
+
+    False when there is no app to use, so that your own editor opens instead.
+    """
+    from .platform import ipc, launch
+
+    try:
+        ipc.send("open_editor", vault_id=ctx.vault.vault_id, path=path)
+    except ipc.NotRunning:
+        # A second vault is not the app's: it would not find the note.
+        if ctx.vault.vault_id != _known_vault_id():
+            return False
+        return launch.start_app("--open", "editor", "--path", path)
+    return True
 
 
 def _note(type_name: str, words, *, via: str, as_json: bool, body=None, open_how=None,
@@ -661,12 +700,12 @@ def snip(
             from .platform import clipboard
 
             code = clipboard.read_text()
-        elif editor:
-            return found
         elif sys.stdin is not None and not sys.stdin.isatty():
             code = _input_text()
         else:
             code = ""
+        if editor:  # code that was piped in goes in; without any, you write it there
+            return found | ({"body": code} if code.strip() else {})
         if not code.strip():
             raise DtError("empty", "no code: pipe it in, or use --file, --clip or --editor")
         return found | {"body": code}
@@ -739,9 +778,12 @@ def read(path: NotePath, as_json: Json = False) -> None:
     from . import notes
 
     with _responding(as_json) as response:
-        result = notes.read(response.open(), path)
+        ctx = response.open()
+        result = notes.read(ctx, path)
         if response.json:
-            response.send(result, [])
+            from . import editing
+
+            response.send(result | editing.describe(ctx, result), [])
         else:
             sys.stdout.flush()
             sys.stdout.buffer.write(result["content"].encode("utf-8"))
@@ -751,8 +793,10 @@ def read(path: NotePath, as_json: Json = False) -> None:
 @app.command("write")
 def write(
     path: NotePath,
-    base_hash: Annotated[str, typer.Option(
-        "--base-hash", help="From `dt read`; `new` for a file that must not exist.")],
+    base_hash: Annotated[Optional[str], typer.Option(
+        "--base-hash", help="From `dt read`; `new` for a file that must not exist.")] = None,
+    copy: Annotated[bool, typer.Option(
+        "--copy", help="Save beside --path, under a free name.")] = False,
     stdin: FromStdin = False,
     as_json: Json = False,
 ) -> None:
@@ -762,10 +806,51 @@ def write(
     with _responding(as_json) as response:
         if not stdin:
             raise DtError("bad_option", "write reads the new contents with --stdin")
+        if copy == bool(base_hash):
+            raise DtError("bad_option", "give --base-hash, or --copy")
         data = _input_bytes()
-        result = notes.write(response.open(), path, data, base_hash)
+        ctx = response.open()
+        result = (notes.write_copy(ctx, path, data) if copy
+                  else notes.write(ctx, path, data, base_hash))
         response.send(result, [f"Saved {result['path']}"]
                       + [f"warning: {w}" for w in result["warnings"]])
+
+
+@app.command("redact")
+def redact_text(stdin: FromStdin = False, as_json: Json = False) -> None:
+    """Take secrets out of text before it is pasted into a note."""
+    from . import editing
+
+    with _responding(as_json) as response:
+        if not stdin:
+            raise DtError("bad_option", "redact reads the text with --stdin")
+        text = _input_bytes()
+        ctx = response.open()
+        result = editing.clean_paste(ctx, _input_text(text))
+        response.send(result, [result["text"]])
+
+
+@app.command("frontmatter", hidden=True)
+def frontmatter(
+    change: Annotated[str, typer.Option("--set", help="tags=… or, for a snippet, lang=…")],
+    stdin: FromStdin = False,
+    as_json: Json = False,
+) -> None:
+    """Change a property in a frontmatter block. Nothing is written (the editor's)."""
+    from . import editing
+
+    with _responding(as_json) as response:
+        key, separator, value = change.partition("=")
+        if not stdin or not separator:
+            raise DtError("bad_option", "give --set key=value and the frontmatter with --stdin")
+        data = _input_bytes()
+        response.open()
+        try:
+            front = data.decode("utf-8")  # a byte order mark stays
+        except UnicodeDecodeError:
+            raise DtError("not_utf8", "the input is not UTF-8 text") from None
+        result = editing.set_property(front, key, value)
+        response.send(result, [result["front"]])
 
 
 # --- the app ------------------------------------------------------------------
@@ -807,13 +892,17 @@ def app_install_command(
     from .platform import app_install
 
     with _responding(as_json) as response:
+        config = device_config.load()
         if login is None:
-            config = device_config.load()
             chosen = config and settings.lookup(config["settings"], "launch_at_login", None)
             login = chosen is not False
         result = app_install.install(binary=binary, login=login)
+        changes: list[str] = []
+        if config and config["vaults"]:  # without one, `dt init` installs the job
+            _install_fallback_job(changes, result["warnings"])
         response.send(result, [f"Installed {result['version']} at {result['app']}"]
                       + [f"  {path}" for path in result["files"]]
+                      + [f"  {change}" for change in changes]
                       + [f"warning: {w}" for w in result["warnings"]])
 
 
@@ -828,9 +917,24 @@ def app_uninstall_command(as_json: Json = False) -> None:
                       or ["The app was not installed"])
 
 
+@app_app.command("start")
+def app_start_command(as_json: Json = False) -> None:
+    """Start the installed app, if it is not running."""
+    from .platform import processes
+
+    with _responding(as_json) as response:
+        started = processes.open_app()
+        response.send({"started": started}, [
+            "Started daily-tracker" if started else "daily-tracker is already running"])
+
+
 def _command_names() -> list[str]:
     visible = [c.name or c.callback.__name__ for c in app.registered_commands if not c.hidden]
     return visible + [group.name for group in app.registered_groups]
+
+
+# Everyday words that are close to a command ("ask", "context").
+_WORDS = frozenset({"task", "tasks", "content", "contest"})
 
 
 def _mistyped(word: str) -> str | None:
@@ -843,7 +947,7 @@ def _mistyped(word: str) -> str | None:
         return None
     word = word.lower()
     names = [n for n in _command_names() if n not in ("ack", "due")]
-    if any(word in (n + "d", n + "ed", n + "s") for n in names):
+    if word in _WORDS or any(word in (n + "d", n + "ed", n + "s") for n in names):
         return None
     close = difflib.get_close_matches(word, names, 1, 0.81)
     return close[0] if close else None
@@ -1101,6 +1205,7 @@ def schedule_status(as_json: Json = False) -> None:
 
 cli_updates.register(app, _responding)
 cli_llm.register(app, _responding)
+cli_ask.register(app, _responding)
 cli_harness.register(app, _responding)
 cli_tags.register(app, _responding, _change_vault)
 

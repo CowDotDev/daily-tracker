@@ -15,6 +15,9 @@ daily-tracker-theme.workspace = true
 rune-notify = { git = "https://github.com/anomalyco/rune", rev = "60d759920641effbc580b39a77be900006885b4f" }
 interprocess = "2"
 serde_json = "1"
+pulldown-cmark = { version = "0.13.6", default-features = false }
+htmd = "0.8.1"
+rune-fs-watch = { git = "https://github.com/anomalyco/rune", rev = "60d759920641effbc580b39a77be900006885b4f", version = "0.1.0" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 wayland-client = "0.31"

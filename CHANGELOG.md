@@ -19,6 +19,12 @@
 - **Needs attention.** If a summary fails, you'll see a red dot and a notification, and can try again, with a stronger model if you like.
 - **Weekly summary.** On your last working day of the week, you get highlights, what you accomplished by project, open todos, costs and ready-made brag bullets. Use **Regenerate ▸ Weekly** to write it again. If a week ends without one, it appears under **Needs attention**, where you can write it or dismiss it.
 - **Fixed:** setting **Close prompt after** to 0 now keeps a check-in card open.
+- **Fixed:** the wrap-up and morning briefing can tell which AI assistant session came later, so work finished later in the day shouldn't be listed as still open. Each session in the **Agent Chat Summary** now shows when it ran.
+- **Note editor.** **Today's note** and new meetings now open in the app. Headings, bold, links and code look the way they read, and the Markdown marks appear on the line you are editing. Click a checkbox to tick it, and tags complete as you type.
+- **Paste that tidies up.** Text copied from a web page arrives as Markdown, code offers to become a code block, and things that look like secrets are redacted.
+- **Fixed:** opening a new snippet in the editor from quick capture (`Ctrl+Shift+E`) now keeps the copied code, and the **Note** tab shows the shortcut too.
+- **Safe saving.** If the note changed elsewhere (Obsidian or sync) you are told, and can reload, overwrite or save a copy. Unsaved text is kept when you close the window.
+- **Generated sections** are marked in the editor. **Regenerate** writes one again, and one that failed has **Retry** right there.
 
 ### CLI Changes
 
@@ -50,5 +56,15 @@
 - `dt tags list|accept|alias|rebuild`, the `tags.aliases` setting, and tag rules (`tags.patterns`, `tags.keywords`, `tags.repos`) that need no model. A tag is what Obsidian reads as one, so no dots.
 - `dt week [--week YYYY-Www|this|last|latest] [--date D] [--refresh]` writes `Weekly/YYYY/YYYY-Www.md`. If no wrap-up ran, the schedule writes it after the grace period. `flows.weekly_rollup` turns it off. `dt week --dismiss --week W` drops the alert for a missed week, and `dt status --json` adds `missed_weeks`.
 - `dt eval plan|chat_summary|wrapup|weekly` checks a prompt over made-up data, with real, small calls.
+- `dt ask "…"` answers a question from your notes, with links to them, in one small Claude Haiku 5.5 call (two if it first has to work out where to look). It understands dates such as "yesterday" (your last working day), "last week" or "since March", and your tags. When there is too much to send, the notes that best match your words are kept, and small typos are forgiven. `--deep` reads much more. Check it with `dt eval ask`.
+- `dt context "…"` prints the notes that bear on a question, secrets redacted, for a coding agent to answer from. It calls no model. The files in [`integrations/`](integrations/README.md) now tell an agent to use it.
+- `dt doctor` no longer asks for ripgrep: nothing uses it.
+- `dt doctor` now says whether the app is running and reachable, whether its tray and hotkey work, whether cards can be shown over other windows, and on Hyprland the line that starts the app at sign-in. `api_version` is now 10.
+- The fallback job, which writes summaries and backs up when the app is closed, is now set up for you: by the installer, `dt app install`, `dt dev link`, or `dt init` if you set up your notes later.
+- The installers now start the app when they finish, and the new `dt app start` starts it if it is not running.
+- New [README](README.md) with setup for each system, vault presets, check-ins and sync, and a [manual smoke test](docs/smoke-test.md).
 - New dependency: `sigstore`, to check attestations without `gh`.
-- The app and `dt` now speak `api_version` 8, so update both together.
+- `dt edit`, `dt note --editor`, `dt snip --editor` and `dt meeting` open notes in the app's editor, starting the app if it is not running. Without a desktop, or for a vault the app is not on, your own editor opens.
+- `dt write --copy` saves beside a note under a free name, `dt redact` takes secrets out of text, and `dt read --json` adds the note's properties, generated sections, open issues and tags.
+- The app and `dt` now speak `api_version` 9, so update them together.
+- **Fixed:** changing a property no longer breaks the line endings of a Windows-style note that has comments in its frontmatter.

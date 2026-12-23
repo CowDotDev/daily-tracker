@@ -16,7 +16,7 @@ from unittest import mock
 from support import Sandbox
 
 from daily_tracker.errors import DtError
-from daily_tracker.platform import app_install, clipboard, hotkey, ipc
+from daily_tracker.platform import app_install, clipboard, desktop, hotkey, ipc, scheduler
 
 
 @unittest.skipIf(sys.platform == "win32", "Unix sockets")
@@ -63,6 +63,33 @@ class Channel(Sandbox):
         with self.assertRaises(DtError) as caught:
             ipc.send("open_capture")
         self.assertEqual(caught.exception.code, "update_required")
+
+    def doctor(self) -> dict:
+        code, data = self.dt_json("doctor")
+        self.assertEqual(code, 0, data)
+        return {c["name"]: (c["status"], c["detail"]) for c in data["checks"]}
+
+    def test_doctor_says_the_app_is_not_running(self):
+        self.init()
+        found = self.doctor()
+        self.assertEqual(found["app"][0], "warn")
+        self.assertIn("not running", found["app"][1])
+        self.assertNotIn("tray", found)
+
+    def test_doctor_passes_on_what_the_app_says_about_the_desktop(self):
+        self.init()
+        self.serve({"ok": True, "api_version": ipc.API_VERSION, "version": "1.2.3",
+                    "tray": False, "hotkey_error": "the key is taken"})
+        found = self.doctor()
+        self.assertEqual(found["app"][0], "ok")
+        self.assertIn("1.2.3", found["app"][1])
+        self.assertEqual((found["tray"][0], found["hotkey"]), ("warn", ("warn", "the key is taken")))
+        self.assertEqual(self.received[0]["cmd"], "hello")
+
+    def test_doctor_notices_an_app_of_another_version(self):
+        self.init()
+        self.serve({"ok": True, "api_version": ipc.API_VERSION - 1, "version": "0.0.9"})
+        self.assertIn("different versions", self.doctor()["app"][1])
 
 
 class Endpoint(Sandbox):
@@ -129,6 +156,16 @@ class Install(Sandbox):
         self.assertFalse(self.entry("data/applications").exists())
         self.assertFalse(self.entry("config/autostart").exists())
 
+    def test_with_a_vault_the_fallback_job_is_installed_too(self):
+        installed = mock.Mock(return_value={"backend": "systemd", "changed": True})
+        with mock.patch.object(scheduler, "install", installed):
+            self.dt_json("app", "install", "--binary", str(self.built))
+            installed.assert_not_called()  # no vault yet
+            self.init()
+            code, data = self.dt_json("app", "install", "--binary", str(self.built))
+        self.assertEqual(code, 0, data)
+        installed.assert_called_once_with()
+
     def test_no_login_takes_autostart_away(self):
         app_install.install(binary=self.built)
         app_install.install(binary=self.built, login=False)
@@ -168,6 +205,33 @@ class HotkeyHintTests(unittest.TestCase):
     def test_no_bind_where_the_app_takes_the_key_itself(self):
         self.assertIsNone(hotkey.hint(None, {}))
         self.assertIn("dt capture", hotkey.hint(None, {"WAYLAND_DISPLAY": "wayland-1"}))
+
+
+class DesktopTests(unittest.TestCase):
+    def test_where_cards_can_be_drawn(self):
+        for env, system, shows in (
+                ({}, "darwin", True), ({}, "win32", True), ({"DISPLAY": ":0"}, "linux", True),
+                ({"WAYLAND_DISPLAY": "w", "XDG_CURRENT_DESKTOP": "Hyprland"}, "linux", True),
+                ({"WAYLAND_DISPLAY": "w", "XDG_CURRENT_DESKTOP": "ubuntu:GNOME"}, "linux", False),
+                ({}, "linux", False)):
+            with self.subTest(env=env, system=system):
+                self.assertEqual(desktop.overlays(env, system)[0], shows)
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "Hyprland")
+class SignInLine(Sandbox):
+    def test_only_where_an_autostart_entry_might_be_ignored(self):
+        env = {"HYPRLAND_INSTANCE_SIGNATURE": "x"}
+        self.assertIsNone(desktop.sign_in_line(env))  # nothing is installed
+        entry = app_install._linux_places()["autostart"]
+        entry.parent.mkdir(parents=True)
+        entry.touch()
+        self.assertIn("exec-once = ", desktop.sign_in_line(env))
+        hypr = self.root / "home/.config/hypr"
+        hypr.mkdir(parents=True)
+        (hypr / "hyprland.lua").touch()
+        self.assertIn("hl.exec_cmd(", desktop.sign_in_line(env))
+        self.assertIsNone(desktop.sign_in_line({}))
 
 
 if __name__ == "__main__":

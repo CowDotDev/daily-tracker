@@ -162,6 +162,25 @@ def start_app() -> None:
     detach([str(launcher), "--dt", str(layout.stable_dt())], f"app-{_APP_ID}")
 
 
+def open_app(timeout: float = 10) -> bool:
+    """Start the installed app unless one is running. True if this started it."""
+    if hello() is not None:
+        return False
+    if not layout.stable_app_binary().exists():
+        raise DtError("no_app", "the app is not installed")
+    if sys.platform.startswith("linux") and not (os.environ.get("DISPLAY")
+                                                 or os.environ.get("WAYLAND_DISPLAY")):
+        raise DtError("no_desktop", "there is no desktop session here; "
+                                    "the app starts when you sign in")
+    start_app()
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if hello() is not None:  # so that `dt doctor`, run next, finds it
+            return True
+        time.sleep(0.2)
+    raise DtError("app_not_started", "the app did not start; run daily-tracker-app to see why")
+
+
 def await_app(version: str, timeout: float) -> None:
     """The handshake: the new app is up, is that version, and can talk to its dt."""
     deadline = time.monotonic() + timeout

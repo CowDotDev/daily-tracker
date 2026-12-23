@@ -35,4 +35,7 @@ python3 scripts/sync_version.py --check
 - Tests never touch a real vault, a real home folder or a real release.
 - OS-specific code lives in `src/daily_tracker/platform/` or behind `cfg` in Rust.
 - UI follows `design/`; propose differences in `design/decisions.md`.
+- `design/render-screens.sh --check` compares every screen with the approved renders, and
+  `app/tests/snapshots/editor.sh` the picture of the editor's Markdown styles (`--update`
+  rewrites it). Run them on the machine that made them: CI does not.
 - A test or command must not open a window on the desktop: render headlessly.

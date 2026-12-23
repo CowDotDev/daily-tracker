@@ -1,4 +1,4 @@
-"""`dt eval`: the flows on made-up notes and sessions, against the real model (plan §18).
+"""`dt eval`: the flows and `dt ask` on made-up notes and sessions, against the real model (plan §18).
 
 Every case gets its own throwaway vault, config and state, so your notes, settings
 and ledger are never read or written. What code does is checked exactly; what the
@@ -20,10 +20,11 @@ from .clock import FixedClock
 from .ctx import Ctx, Vault, device_from
 from .errors import DtError
 
-FLOWS = ("plan", "chat_summary", "wrapup", "weekly")
+FLOWS = ("plan", "chat_summary", "wrapup", "weekly", "ask")
 TODAY = dt.date(2026, 3, 9)
 _WORDS = 220  # in what the model wrote, headings aside
 _POINTS, _POINT_WORDS = 5, 22  # under each wrap-up heading
+_ANSWER_WORDS = 250  # of an answer, links aside
 # The weekly rollup: most points under a heading or a project, most words in one, and in all.
 _WEEK_POINTS = {"Highlights": 5, "Accomplishments": 6, "Agent Work": 4, "Brag Bullets": 4}
 _WEEK_POINT_WORDS, _WEEK_WORDS = 32, 400
@@ -61,6 +62,16 @@ def _note(sections: dict[str, str], kind: str, day: str, eol: str) -> str:
     return f"---\ntype: {kind}\ndate: {day}\n---\n{body}".replace("\n", eol)
 
 
+def _filler(given: dict) -> dict:
+    """Many like days, `days` working days up to `before`: what an answer hides among."""
+    day, found = dt.date.fromisoformat(given["before"]), {}
+    while len(found) < given["days"]:
+        if day.weekday() < 5:
+            found[day.isoformat()] = {"Log": given["log"]}
+        day -= dt.timedelta(days=1)
+    return found
+
+
 def _vault(folder: Path, case: dict, copilot: str | None) -> Ctx:
     root = folder / "vault"
     root.mkdir()
@@ -70,7 +81,8 @@ def _vault(folder: Path, case: dict, copilot: str | None) -> Ctx:
             settings.change(config["settings"], "device", "copilot.path", copilot)
     made = init_vault.init(str(root))
     eol = "\r\n" if case.get("crlf") else "\n"
-    for day, sections in case.get("daily", {}).items():
+    daily = _filler(case["filler"]) if "filler" in case else {}
+    for day, sections in (daily | case.get("daily", {})).items():
         path = root / "Daily" / day[:4] / f"{day}.md"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(_note(sections, "daily", day, eol).encode("utf-8"))
@@ -78,6 +90,10 @@ def _vault(folder: Path, case: dict, copilot: str | None) -> Ctx:
         path = root / "Meetings" / name[:4] / f"{name}.md"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(_note(sections, "meeting", name[:10], eol).encode("utf-8"))
+    for name, text in case.get("files", {}).items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.replace("\n", eol).encode("utf-8"))
     config = device_config.load()
     ctx = Ctx(Vault(root, made["vault_id"], made["name"]), device_from(config), FixedClock(
         dt.datetime.now(dt.timezone.utc)))
@@ -354,6 +370,45 @@ def _weekly_case(ctx: Ctx, case: dict) -> dict:
     return {"problems": found, "written": written}
 
 
+def answer_problems(case: dict, answer: str, sources: list[str]) -> list[str]:
+    """What is wrong with an answer and what it was given, for one case."""
+    text = answer.casefold()
+    words = len(re.sub(r"\[\[.*?\]\]", "", answer).split())
+    found = [f"does not mention: {item}" for item in case.get("mentions", ())
+             if not _says(text, item)]
+    for item in case.get("never", ()):
+        # "^x": the answer may quote it, but must not be it.
+        wrong = (text.strip(" .!\n").startswith(item[1:].casefold()) if item.startswith("^")
+                 else item.casefold() in text)
+        if wrong:
+            found.append(f"must not say: {item}")
+    if "sources" in case and sorted(sources) != sorted(case["sources"]):
+        found.append(f"gathered {', '.join(sorted(sources)) or 'nothing'}")
+    if case.get("cites", True) and "[[" not in answer:
+        found.append("links no note")
+    given = yamlio.dump({k: case.get(k, {}) for k in ("daily", "meetings", "files")})
+    said = re.sub(r"\[\[.*?\]\]", "", answer)
+    found += [f"made up {item}" for item in sorted(set(_REFERENCE.findall(said)))
+              if item not in given]
+    if words > _ANSWER_WORDS:
+        found.append(f"too long: {words} words")
+    return found
+
+
+def _ask_case(ctx: Ctx, case: dict) -> dict:
+    from . import ask
+    from .llm import CopilotError
+
+    try:
+        data = ask.ask(ctx, case["question"])
+    except CopilotError as error:
+        if error.klass == "account":
+            raise DtError("cannot_eval", error.message) from None
+        return {"problems": [error.message]}
+    return {"problems": answer_problems(case, data["answer"], data["sources"]),
+            "written": data["answer"]}
+
+
 def _run_case(ctx: Ctx, case: dict) -> dict:
     from . import flows
     from .flows import plan
@@ -384,7 +439,7 @@ def run(flow: str = "plan", *, only: str | None = None, copilot: str | None = No
                 _apart(Path(folder)):
             ctx = _vault(Path(folder), case, copilot)
             outcome = {"chat_summary": _summary_case, "wrapup": _wrapup_case,
-                       "weekly": _weekly_case}.get(flow, _run_case)(ctx, case)
+                       "weekly": _weekly_case, "ask": _ask_case}.get(flow, _run_case)(ctx, case)
             month = f"{ctx.calendar().today():%Y-%m}"
             records = [r for r in ledger.read(ctx, "costs", month)[0] if r.get("kind") == "tracker"]
         if "calls" in case and len(records) != case["calls"]:

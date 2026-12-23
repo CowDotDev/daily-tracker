@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::controller::Msg;
 
-pub const API_VERSION: u64 = 8;
+pub const API_VERSION: u64 = 10;
 /// What `--version` and `hello` say this app is.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const MAX_LINE: u64 = 64 * 1024;
@@ -60,6 +60,12 @@ struct State {
     busy: Option<String>,
     /// Whether this app and its `dt` understand each other; `None` until asked.
     dt_ok: Option<bool>,
+    /// The vault the app works in, once `dt` has said.
+    vault_id: String,
+    /// Whether this desktop shows the tray icon; `None` until known.
+    tray: Option<bool>,
+    /// Why the app has no global hotkey, if the desktop refused it.
+    hotkey_error: Option<String>,
 }
 
 impl Health {
@@ -71,8 +77,20 @@ impl Health {
         self.state().busy = why.map(str::to_owned);
     }
 
+    pub fn set_vault(&self, vault_id: &str) {
+        vault_id.clone_into(&mut self.state().vault_id);
+    }
+
     pub fn set_dt_ok(&self, ok: bool) {
         self.state().dt_ok = Some(ok);
+    }
+
+    pub fn set_tray(&self, shown: bool) {
+        self.state().tray = Some(shown);
+    }
+
+    pub fn set_hotkey_error(&self, why: String) {
+        self.state().hotkey_error = Some(why);
     }
 }
 
@@ -86,7 +104,8 @@ pub fn handle(line: &str, health: &Health) -> (Value, Option<Msg>) {
         Some("hello") => {
             let state = health.state();
             let answer = json!({"ok": true, "api_version": API_VERSION, "version": VERSION,
-                                "pid": std::process::id(), "busy": state.busy, "dt_ok": state.dt_ok});
+                                "pid": std::process::id(), "busy": state.busy, "dt_ok": state.dt_ok,
+                                "tray": state.tray, "hotkey_error": state.hotkey_error});
             return (answer, None);
         }
         Some("quit") => return (json!({"ok": true, "api_version": API_VERSION}), Some(Msg::Quit)),
@@ -99,8 +118,16 @@ pub fn handle(line: &str, health: &Health) -> (Value, Option<Msg>) {
         Some("open_capture") => Msg::OpenCapture(message["kind"].as_str().map(str::to_owned)),
         Some("reload_status" | "reload_settings") => Msg::Reload,
         Some("restart") => Msg::Relaunch,
-        // The editor arrives in Phase 12; `dt` falls back to the system one.
-        Some("open_editor") => return refuse("unsupported"),
+        Some("open_editor") => {
+            let Some(path) = message["path"].as_str().filter(|p| !p.is_empty()) else { return refuse("bad_message") };
+            // A path in another vault would open the wrong file.
+            let ours = health.state().vault_id.clone();
+            let theirs = message["vault_id"].as_str().unwrap_or_default();
+            if !ours.is_empty() && !theirs.is_empty() && ours != theirs {
+                return refuse("other_vault");
+            }
+            Msg::OpenEditor(path.to_owned())
+        }
         _ => return refuse("unknown_cmd"),
     };
     (json!({"ok": true, "api_version": API_VERSION}), Some(msg))
@@ -150,13 +177,13 @@ mod tests {
     #[test]
     fn requests_are_checked_before_anything_happens() {
         let health = Health::default();
-        let (answer, msg) = handle(r#"{"cmd": "open_capture", "api_version": 8, "kind": "todo"}"#, &health);
+        let (answer, msg) = handle(r#"{"cmd": "open_capture", "api_version": 10, "kind": "todo"}"#, &health);
         assert_eq!(answer["ok"], true);
         assert!(matches!(msg, Some(Msg::OpenCapture(Some(kind))) if kind == "todo"));
         for (line, error) in [
             (r#"{"cmd": "open_capture", "api_version": 4}"#, "api_version"),
-            (r#"{"cmd": "format_disk", "api_version": 8}"#, "unknown_cmd"),
-            (r#"{"cmd": "open_editor", "api_version": 8}"#, "unsupported"),
+            (r#"{"cmd": "format_disk", "api_version": 10}"#, "unknown_cmd"),
+            (r#"{"cmd": "open_editor", "api_version": 10}"#, "bad_message"),
             ("not json", "bad_message"),
         ] {
             let (answer, msg) = handle(line, &health);
@@ -166,23 +193,41 @@ mod tests {
     }
 
     #[test]
+    fn a_note_is_opened_only_in_the_apps_vault() {
+        let health = Health::default();
+        health.set_vault("abc");
+        let ask = |vault: &str| {
+            handle(
+                &format!(r#"{{"cmd": "open_editor", "api_version": 10, "vault_id": "{vault}", "path": "Notes/x.md"}}"#),
+                &health,
+            )
+        };
+        assert!(matches!(ask("abc").1, Some(Msg::OpenEditor(path)) if path == "Notes/x.md"));
+        assert_eq!(ask("zzz").0["error"], "other_vault");
+    }
+
+    #[test]
     fn an_update_is_answered_whatever_version_asks() {
         let health = Health::default();
-        let hello = |health: &Health| handle(r#"{"cmd": "hello", "api_version": 99}"#, health).0;
+        let hello = |health: &Health| handle(r#"{"cmd": "hello", "api_version": 109}"#, health).0;
         let first = hello(&health);
         assert_eq!((&first["ok"], &first["version"]), (&json!(true), &json!(VERSION)));
         assert_eq!((&first["busy"], &first["dt_ok"]), (&Value::Null, &Value::Null));
         health.set_busy(Some("a check-in is open"));
         health.set_dt_ok(true);
+        health.set_tray(false);
+        health.set_hotkey_error("taken".to_owned());
         let second = hello(&health);
+        assert_eq!((&second["tray"], &second["hotkey_error"]), (&json!(false), &json!("taken")));
         assert_eq!((&second["busy"], &second["dt_ok"]), (&json!("a check-in is open"), &json!(true)));
-        let (_, msg) = handle(r#"{"cmd": "quit", "api_version": 99}"#, &health);
+        let (_, msg) = handle(r#"{"cmd": "quit", "api_version": 109}"#, &health);
         assert!(matches!(msg, Some(Msg::Quit)));
     }
 
     #[cfg(unix)]
     #[test]
     fn a_stale_socket_is_replaced_and_a_live_one_is_not() {
+        let _alone = crate::one_at_a_time();
         let path = std::env::temp_dir().join(format!("dt-ipc-{}.sock", std::process::id()));
         let path = path.to_str().expect("a UTF-8 path");
         let _ = std::fs::remove_file(path);

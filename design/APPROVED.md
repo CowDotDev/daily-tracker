@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | **design-v1** |
-| Approved | 2026-12-21, by the owner ("Approve screens") |
-| Baselines | [screens/](screens/index.md): 100 frames × Light and Dark = 200 PNGs, Windows and Linux chrome |
+| Version | **design-v2** |
+| Approved | design-v1 on 2026-12-21, by the owner ("Approve screens"). design-v2 on 2026-12-23: the editor frames are the app's own editor, CAP-13 is dropped, and the Note tab's footer names its shortcut |
+| Baselines | [screens/](screens/index.md): 99 frames × Light and Dark = 198 PNGs, Windows and Linux chrome |
 | Rendered on | Linux, at the pinned Rune revision (root `Cargo.toml`) |
 
 The approval covers the principles ([DESIGN.md](DESIGN.md)), the wireframes, theme v0 with
@@ -60,7 +60,6 @@ A new screen or state needs a wireframe and an approved render before it is buil
 | CAP-10B | Note |
 | CAP-11 | Snippet, clipboard pre-filled |
 | CAP-12 | Language picker open |
-| CAP-13 | Expanded into the editor |
 | CAP-TODO-TYPING | Todo, typing |
 | CAP-TODO-SAVING | Todo, saving |
 | CAP-TODO-SAVED | Todo, saved |

@@ -2,10 +2,12 @@
 //! the saves. No drawing here, and no vault: `dt` answers and a [`Shell`] shows, so
 //! all of it runs headless in tests.
 
+pub mod editing;
 mod evening;
 mod updates;
 
 use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::thread::ScopedJoinHandle;
@@ -16,6 +18,7 @@ use crate::checkin::{self, Briefing, CheckIn, Question};
 use crate::clock::{Moment, VaultClock};
 use crate::draft::{Draft, Drafts};
 use crate::dt::{Dt, DtError, Value};
+use crate::editor::{self, Editor};
 use crate::fallback::Fallback;
 use crate::icon::IconState;
 use crate::ipc::{API_VERSION, Health};
@@ -51,6 +54,8 @@ impl Outbox {
 pub enum Msg {
     /// The global hotkey.
     Hotkey,
+    /// `dt` asks for a note to be opened to write in.
+    OpenEditor(String),
     OpenCapture(Option<String>),
     Capture(capture::Event),
     CheckIn(checkin::Event),
@@ -66,6 +71,7 @@ pub enum Msg {
     Relaunch,
     Update(update::Event),
     Issue(issue::Event),
+    Editor(editor::Event),
     Quit,
     Done(Done),
 }
@@ -116,6 +122,7 @@ pub enum Done {
     TagsChanged(Result<Value, DtError>),
     /// **Always use …** was written to the settings.
     ModelChosen(String, Result<Value, DtError>),
+    Editor(Box<editing::Reply>),
 }
 
 /// A briefing `dt` is writing for this app.
@@ -192,6 +199,11 @@ pub trait Shell {
     fn issue(&self, change: Box<dyn FnOnce(&mut IssuePanel) + Send>);
     fn show_issue(&self);
     fn hide_issue(&self);
+    fn editor(&self, change: Box<dyn FnOnce(&mut Editor) + Send>);
+    fn show_editor(&self);
+    fn hide_editor(&self);
+    /// Reports writes to this file as `editor::Event::FileChanged`; `None` stops.
+    fn watch(&self, file: Option<PathBuf>);
     fn tray(&self, model: TrayModel, icon: IconState);
     fn fallback(&self, fallback: Fallback);
     fn notify(&self, title: &str, body: &str);
@@ -303,6 +315,7 @@ pub struct Controller<S: Shell> {
     now: Instant,
     updates: updates::Updates,
     evening: evening::Evening,
+    editing: editing::Editing,
     /// What an update reads about this app before restarting it.
     pub health: Arc<Health>,
     /// `dt` speaks another version of the contract.
@@ -468,6 +481,7 @@ impl<S: Shell> Controller<S> {
             now,
             updates: updates::Updates::new(now),
             evening: evening::Evening::default(),
+            editing: editing::Editing::default(),
             health: Arc::default(),
             mismatch: false,
             queued: None,
@@ -485,6 +499,7 @@ impl<S: Shell> Controller<S> {
         self.shell.capture(Box::new(move |s| s.dark = dark));
         self.shell.check_in(Box::new(move |s| s.dark = dark));
         self.shell.issue(Box::new(move |s| s.dark = dark));
+        self.shell.editor(Box::new(move |s| s.dark = dark));
         let unknown = cfg!(target_os = "linux") && self.system_dark.is_none();
         self.shell.settings(Box::new(move |s| (s.dark, s.theme_unknown) = (dark, unknown)));
     }
@@ -547,6 +562,7 @@ impl<S: Shell> Controller<S> {
             self.second();
         }
         self.tick_updates(now);
+        self.tick_editor(now);
         let due: Vec<Timer> = self.timers.iter().filter(|(at, _)| *at <= now).map(|(_, t)| *t).collect();
         self.timers.retain(|(at, _)| *at > now);
         for timer in due {
@@ -574,7 +590,7 @@ impl<S: Shell> Controller<S> {
         } else if self.retrying_issue() {
             Some("a summary is being retried")
         } else {
-            None
+            self.editor_busy()
         };
         self.health.set_busy(busy);
     }
@@ -632,6 +648,7 @@ impl<S: Shell> Controller<S> {
             Msg::CheckIn(event) => self.on_check_in(event),
             Msg::Tray(id) => self.on_tray(&id),
             Msg::NoTray => {
+                self.health.set_tray(false);
                 self.windowed = true;
                 self.show_fallback();
             }
@@ -655,10 +672,18 @@ impl<S: Shell> Controller<S> {
             }
             Msg::OpenSettings => self.open_settings(),
             Msg::Settings(event) => self.on_settings(event),
-            Msg::Relaunch => self.shell.relaunch(),
-            Msg::Quit => self.shell.quit(),
+            Msg::Relaunch => {
+                self.keep_note_draft();
+                self.shell.relaunch();
+            }
+            Msg::Quit => {
+                self.keep_note_draft();
+                self.shell.quit();
+            }
             Msg::Update(event) => self.on_update(event),
             Msg::Issue(event) => self.on_issue(event),
+            Msg::Editor(event) => self.on_editor(event),
+            Msg::OpenEditor(path) => self.open_editor(path),
             Msg::Done(done) => self.on_done(done),
         }
         self.report_health();
@@ -1603,6 +1628,7 @@ impl<S: Shell> Controller<S> {
                 self.shell.capture(Box::new(move |s| s.clipboard = Some(text)));
             }
             Done::Answered(result) => self.answered(result),
+            Done::Editor(reply) => self.editor_replied(*reply),
             Done::Planned(writing, result) => self.planned(writing, result),
             Done::Settings(asked, loaded) => self.settings_loaded(asked, *loaded),
             Done::Changed(change, result) => self.changed(change, result),
@@ -1644,6 +1670,7 @@ impl<S: Shell> Controller<S> {
         if let Ok(vault) = config.vault {
             self.vault = vault["name"].as_str().unwrap_or_default().to_owned();
             self.vault_id = vault["vault_id"].as_str().unwrap_or_default().to_owned();
+            self.health.set_vault(&self.vault_id);
             self.read_only = vault["read_only"].as_bool() == Some(true);
         }
         if let Ok(registry) = config.registry {

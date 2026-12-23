@@ -179,6 +179,11 @@ about 70 MB of peak memory for the whole Python process (Linux, 2026-12-22).
   dnspython (ISC); email-validator (Unlicense).
 - ruamel.yaml replaces the planned PyYAML and python-frontmatter: PyYAML reads YAML
   1.1 (`10:00` becomes 600, `NO` becomes false) and drops comments on rewrite.
+- Added for the editor (checked 2026-12-22): pulldown-cmark 0.13.6 (MIT), htmd 0.8.1
+  (Apache-2.0) and rune-fs-watch (MIT), with their dependencies. All permissive; `ego-tree`,
+  under htmd, is ISC, which is why `deny.toml` now allows it. `rune-fs-watch`, at Rune's own
+  revision, takes the place of the planned `notify` crate and watches the note's folder, so
+  that a file replaced by rename is still seen.
 - The app binary carries its crates' licences and Rune's notices
   (`scripts/third_party_notices.py`); CI checks them with `cargo-deny`.
 

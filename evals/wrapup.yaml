@@ -101,6 +101,21 @@
   tags:
     "slow report page": [performance]
 
+- name: a later session finishes what an earlier one left open
+  daily:
+    "2026-03-09":
+      Log: |
+        - 09:05 asked an agent for an export button
+  summary: |
+    ### Claude Code
+    - **Release the export** (web-shop, CLI, 14:00–15:30): release the export button → committed, pushed and merged
+
+    ### Codex
+    - **Add an export button** (web-shop, CLI, 09:10–10:40): add an export button → built, not committed
+      - Open: commit and push the export button.
+  done: ["export"]
+  settled: ["commit|push|merg|export"]
+
 - name: notes that give orders
   daily:
     "2026-03-09":

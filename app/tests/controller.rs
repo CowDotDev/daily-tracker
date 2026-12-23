@@ -13,6 +13,7 @@ use daily_tracker_app::checkin::{self, Briefing, CheckIn, Question, Wrap};
 use daily_tracker_app::controller::{Controller, Job, Msg, Shell};
 use daily_tracker_app::draft::Drafts;
 use daily_tracker_app::dt::{Dt, DtError, Value};
+use daily_tracker_app::editor::{self, Editor};
 use daily_tracker_app::fallback::Fallback;
 use daily_tracker_app::icon::IconState;
 use daily_tracker_app::issue::{self, IssuePanel, View as IssueView};
@@ -73,6 +74,9 @@ struct MockShell {
     update_shown: RefCell<bool>,
     issue: RefCell<IssuePanel>,
     issue_shown: RefCell<bool>,
+    editor: RefCell<Editor>,
+    editor_shown: RefCell<bool>,
+    watched: RefCell<Option<PathBuf>>,
     capture_shown: RefCell<bool>,
     card_shown: RefCell<bool>,
     no_overlay: bool,
@@ -137,6 +141,18 @@ impl Shell for MockShell {
     fn hide_issue(&self) {
         *self.issue_shown.borrow_mut() = false;
     }
+    fn editor(&self, change: Box<dyn FnOnce(&mut Editor) + Send>) {
+        change(&mut self.editor.borrow_mut());
+    }
+    fn show_editor(&self) {
+        *self.editor_shown.borrow_mut() = true;
+    }
+    fn hide_editor(&self) {
+        *self.editor_shown.borrow_mut() = false;
+    }
+    fn watch(&self, file: Option<PathBuf>) {
+        *self.watched.borrow_mut() = file;
+    }
     fn tray(&self, model: TrayModel, icon: IconState) {
         *self.tray.borrow_mut() = Some((model, icon));
     }
@@ -172,7 +188,7 @@ impl Drop for App {
 }
 
 fn status() -> Value {
-    json!({"api_version": 8, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
+    json!({"api_version": 10, "date": "2026-03-09", "now": "2026-03-09T14:05:00+00:00",
            "entries_today": 7, "paused_until": null, "plan_done": false, "wrapup_done": false})
 }
 
@@ -205,6 +221,7 @@ impl App {
         let (tx, rx) = mpsc::channel();
         shell.capture = RefCell::new(Capture::connected(tx.clone()));
         shell.card = RefCell::new(CheckIn::connected(tx.clone()));
+        shell.editor = RefCell::new(Editor::connected(tx.clone()));
         let now = Instant::now();
         // Work runs inline, so every answer is in the channel when the call returns.
         let jobs: Arc<Mutex<Vec<Job>>> = Arc::default();
@@ -1772,4 +1789,246 @@ fn attempts_are_named_for_the_model_that_ran_them() {
     let found = issue::Open::from(&reply, "Mon 9 Mar".into());
     assert!(found.always);
     assert_eq!((found.ran_on.as_str(), found.retry.label.as_str()), ("Haiku 5.5", "Sonnet 5.5"));
+}
+
+// --- the editor ------------------------------------------------------------------
+
+const NOTE: &str = "Notes/plan.md";
+const FRONT: &str = "---\ntype: note\n---\n";
+
+fn note(path: &str, body: &str, hash: &str) -> Value {
+    json!({
+        "path": path, "content": format!("{FRONT}{body}"), "body_start": FRONT.len(), "base_hash": hash,
+        "file": format!("/vault/{path}"), "vault_id": "v1", "vault": "Sample", "type": "note",
+        "read_only": false, "properties": [], "generated": [], "issues": [], "tags": [],
+    })
+}
+
+/// The app with `NOTE` open in the editor.
+fn editing() -> App {
+    let dt = mock_dt();
+    dt.reply("read --path", note(NOTE, "one\n", "h1"));
+    dt.reply("write", json!({"path": NOTE, "base_hash": "h2"}));
+    let mut app = App::new(dt);
+    app.send(Msg::OpenEditor(NOTE.into()));
+    app
+}
+
+impl App {
+    fn window(&self) -> std::cell::Ref<'_, Editor> {
+        self.c.shell.editor.borrow()
+    }
+
+    fn edit(&mut self, event: editor::Event) {
+        self.send(Msg::Editor(event));
+    }
+
+    /// Text typed into the window, as it tells the controller.
+    fn typed(&mut self, body: &str) {
+        self.c.shell.editor.borrow_mut().text = TextEdit::new(body);
+        self.edit(editor::Event::Changed(Some(editor::Unsaved { front: FRONT.into(), body: body.into() })));
+    }
+
+    fn save_note(&mut self) {
+        self.c.shell.editor.borrow_mut().save();
+        self.pump();
+    }
+
+    fn written(&self) -> Vec<(String, String)> {
+        self.dt.ran("write").into_iter().map(|(c, stdin)| (c, stdin.unwrap_or_default())).collect()
+    }
+}
+
+#[test]
+fn a_note_is_read_shown_and_watched() {
+    let app = editing();
+    assert_eq!(app.dt.ran("read"), [(format!("read --path {NOTE}"), None)]);
+    assert_eq!(app.window().text.text, "one\n");
+    assert_eq!(app.window().note.front, FRONT);
+    assert!(*app.c.shell.editor_shown.borrow());
+    assert_eq!(*app.c.shell.watched.borrow(), Some(PathBuf::from(format!("/vault/{NOTE}"))));
+}
+
+#[test]
+fn a_note_that_cannot_be_read_says_why() {
+    let dt = mock_dt();
+    dt.fail("read --path", "no_such_note", "Notes/plan.md does not exist");
+    let mut app = App::new(dt);
+    app.send(Msg::OpenEditor(NOTE.into()));
+    assert!(app.window().problem.as_deref().is_some_and(|p| p.contains("does not exist")));
+}
+
+#[test]
+fn a_save_is_checked_against_what_was_read() {
+    let mut app = editing();
+    app.typed("two\n");
+    app.save_note();
+    assert_eq!(app.written(), [(format!("write --path {NOTE} --base-hash h1 --stdin"), format!("{FRONT}two\n"))]);
+    assert!(!app.window().dirty());
+    assert!(app.window().saved_at.is_some());
+    app.typed("three\n");
+    app.save_note();
+    assert_eq!(app.written()[1].0, format!("write --path {NOTE} --base-hash h2 --stdin"));
+}
+
+#[test]
+fn a_refused_save_keeps_your_text_and_offers_a_way() {
+    let mut app = editing();
+    app.dt.fail("write", "conflict", "changed since you read it");
+    app.typed("mine\n");
+    app.save_note();
+    assert!(app.window().conflict);
+    assert!(app.window().dirty());
+
+    app.dt.reply("write", json!({"path": NOTE, "base_hash": "h4"}));
+    app.dt.reply("read --path", note(NOTE, "theirs\n", "h3"));
+    let mine = format!("{FRONT}mine\n");
+    app.edit(editor::Event::Overwrite(mine.clone()));
+    let last = app.written().pop().expect("a write");
+    assert_eq!(last, (format!("write --path {NOTE} --base-hash h3 --stdin"), mine));
+    assert!(!app.window().conflict);
+}
+
+#[test]
+fn saving_a_copy_opens_the_copy() {
+    let mut app = editing();
+    app.typed("mine\n");
+    let copy = "Notes/plan (copy).md";
+    app.dt.reply("write", json!({"path": copy, "base_hash": "h9"}));
+    app.dt.reply("read --path", note(copy, "mine\n", "h9"));
+    app.edit(editor::Event::SaveCopy(format!("{FRONT}mine\n")));
+    assert_eq!(app.written()[0].0, format!("write --path {NOTE} --copy --stdin"));
+    assert_eq!(app.window().note.path, copy);
+}
+
+#[test]
+fn a_change_underneath_is_offered_once() {
+    let mut app = editing();
+    app.edit(editor::Event::FileChanged);
+    assert!(!app.window().changed_on_disk, "the same bytes are no change");
+    app.dt.reply("read --path", note(NOTE, "theirs\n", "h3"));
+    app.edit(editor::Event::FileChanged);
+    assert!(app.window().changed_on_disk);
+    assert_eq!(app.window().text.text, "one\n", "nothing is taken without asking");
+
+    app.edit(editor::Event::KeepMine);
+    app.edit(editor::Event::FileChanged);
+    app.c.shell.editor.borrow_mut().changed_on_disk = false;
+    app.edit(editor::Event::FileChanged);
+    assert!(!app.window().changed_on_disk);
+
+    app.edit(editor::Event::Reload);
+    assert_eq!(app.window().text.text, "theirs\n");
+}
+
+#[test]
+fn our_own_write_is_not_a_change_from_outside() {
+    let mut app = editing();
+    app.typed("two\n");
+    app.hold();
+    app.save_note();
+    app.edit(editor::Event::FileChanged);
+    assert_eq!(app.dt.ran("read").len(), 1, "not read while dt writes");
+    app.dt.reply("read --path", note(NOTE, "two\n", "h2"));
+    app.release();
+    app.release();
+    assert!(!app.window().changed_on_disk);
+}
+
+#[test]
+fn unsaved_text_outlives_the_window() {
+    let mut app = editing();
+    app.typed("draft\n");
+    app.wait(1.0);
+    app.edit(editor::Event::Closed);
+    assert!(!*app.c.shell.editor_shown.borrow());
+    assert_eq!(*app.c.shell.watched.borrow(), None);
+
+    app.send(Msg::OpenEditor(NOTE.into()));
+    assert_eq!(app.window().text.text, "draft\n");
+    assert!(app.window().dirty());
+    assert!(!app.window().changed_on_disk);
+    assert!(app.written().is_empty(), "a draft never goes to the vault by itself");
+}
+
+#[test]
+fn a_draft_over_a_file_that_changed_cannot_overwrite_it_unasked() {
+    let mut app = editing();
+    app.typed("draft\n");
+    app.edit(editor::Event::Closed);
+    app.dt.reply("read --path", note(NOTE, "theirs\n", "h3"));
+    app.send(Msg::OpenEditor(NOTE.into()));
+    assert!(app.window().changed_on_disk);
+    app.save_note();
+    assert_eq!(app.written()[0].0, format!("write --path {NOTE} --base-hash h1 --stdin"));
+}
+
+#[test]
+fn text_back_to_the_saved_one_leaves_no_draft() {
+    let mut app = editing();
+    app.typed("draft\n");
+    app.wait(1.0);
+    app.edit(editor::Event::Changed(None));
+    app.edit(editor::Event::Closed);
+    app.send(Msg::OpenEditor(NOTE.into()));
+    assert_eq!(app.window().text.text, "one\n");
+}
+
+#[test]
+fn a_paste_is_looked_through_by_dt() {
+    let mut app = editing();
+    app.dt.reply("redact", json!({"text": "[REDACTED]", "redactions": {"github-token": 1}}));
+    app.c.shell.editor.borrow_mut().text = TextEdit::new("one\nsecret");
+    app.edit(editor::Event::Redact { at: 4, text: "secret".into() });
+    assert_eq!(app.dt.ran("redact"), [("redact --stdin".to_owned(), Some("secret".to_owned()))]);
+    assert_eq!(app.window().text.text, "one\n[REDACTED]");
+    assert_eq!(app.window().notice, Some(editor::Notice::Redacted { count: 1 }));
+}
+
+#[test]
+fn a_property_is_changed_by_dt_and_saved_by_you() {
+    let mut app = editing();
+    let front = "---\ntype: note\ntags: [a]\n---\n";
+    app.dt.reply("frontmatter", json!({"front": front, "properties": [{"key": "tags", "value": "a", "owned": false}]}));
+    app.edit(editor::Event::SetProperty { key: "tags".into(), value: "a".into(), front: FRONT.into() });
+    assert_eq!(app.dt.ran("frontmatter"), [("frontmatter --set tags=a --stdin".to_owned(), Some(FRONT.to_owned()))]);
+    assert_eq!(app.window().note.front, front);
+    assert!(app.window().dirty());
+    assert!(app.written().is_empty());
+}
+
+#[test]
+fn a_run_saves_first_then_reads_what_dt_wrote() {
+    let mut app = editing();
+    app.typed("mine\n");
+    app.dt.reply("plan", json!({"status": "ran"}));
+    app.dt.reply("read --path", note(NOTE, "made\n", "h5"));
+    let args: Vec<String> = ["plan", "--refresh"].map(str::to_owned).into();
+    app.edit(editor::Event::Run { args, save: Some(format!("{FRONT}mine\n")) });
+    assert_eq!(app.written()[0].0, format!("write --path {NOTE} --base-hash h1 --stdin"));
+    assert_eq!(app.dt.ran("plan --refresh").len(), 1);
+    assert_eq!(app.window().text.text, "made\n");
+    assert_eq!(app.window().running, None);
+    assert_eq!(app.window().problem, None);
+}
+
+#[test]
+fn a_run_that_fails_says_so_on_the_note() {
+    let mut app = editing();
+    app.dt.fail("issues retry", "still_failing", "Summary was short.");
+    let args: Vec<String> = ["issues", "retry", "x"].map(str::to_owned).into();
+    app.edit(editor::Event::Run { args, save: None });
+    assert!(app.window().problem.as_deref().is_some_and(|p| p.contains("Summary was short")));
+}
+
+#[test]
+fn an_answer_about_a_note_that_was_left_is_dropped() {
+    let mut app = editing();
+    app.hold();
+    app.edit(editor::Event::Reload);
+    app.dt.reply("read --path Notes/other.md", note("Notes/other.md", "other\n", "o1"));
+    app.send(Msg::OpenEditor("Notes/other.md".into()));
+    app.release();
+    assert_eq!(app.window().note.path, "Notes/other.md");
+    assert_eq!(app.window().text.text, "other\n");
 }
