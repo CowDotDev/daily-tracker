@@ -1,7 +1,7 @@
 //! Shared pieces of the gallery: text, buttons, fields, status lines and window frames.
 
 use daily_tracker_theme::space;
-use rune::{Color, El, Icon, TextEdit, col, el, icon, row, text};
+use rune::{Chrome, Color, El, Icon, TextEdit, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Spinner, State as Look, Switch, TextArea, TextInput, glyphs};
 
 /// What a view needs besides the frame it draws.
@@ -18,6 +18,9 @@ pub struct Ui {
 pub const TITLE_BAR: f32 = 32.0;
 /// Canvas left around a panel or menu.
 pub const MARGIN: f32 = space::XL;
+/// The frame of every app window. macOS keeps its title bar above the content: Rune's
+/// default runs the content under it, behind the close, minimise and zoom buttons.
+pub const FRAME: Chrome = Chrome { full_size_content: false, ..Chrome::DEFAULT };
 
 #[derive(Clone, Copy)]
 pub enum Press {
@@ -166,7 +169,12 @@ impl Ui {
     /// A floating panel: header, body and footer separated by rules.
     pub fn panel(&self, width: f32, header: Option<El>, body: El, footer: Option<El>) -> El {
         let k = &self.k;
-        let mut card = col().w(width).radius(k.radius.xl).fill(k.c.bg_base);
+        k.elevate(self.sheet(width, header, body, footer).radius(k.radius.xl), &k.elevation.overlay)
+    }
+
+    /// A panel's layout, square and flat: what fills a window of its own.
+    pub fn sheet(&self, width: f32, header: Option<El>, body: El, footer: Option<El>) -> El {
+        let mut card = col().w(width).fill(self.k.c.bg_base);
         if let Some(header) = header {
             card = card.child(row().w_full().padding(space::MD).child(header)).child(self.divider());
         }
@@ -174,7 +182,7 @@ impl Ui {
         if let Some(footer) = footer {
             card = card.child(self.divider()).child(row().w_full().padding(space::MD).child(footer));
         }
-        k.elevate(card, &k.elevation.overlay)
+        card
     }
 
     /// The crop target around a panel or menu, so the render keeps its shadow.

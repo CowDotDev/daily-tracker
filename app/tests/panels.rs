@@ -8,7 +8,7 @@ use daily_tracker_app::controller::Msg;
 use daily_tracker_app::settings::{self, Change, Data, Scope, Settings};
 use daily_tracker_app::ui::Ui;
 use daily_tracker_app::update::{self, Update, View};
-use daily_tracker_theme::kit;
+use daily_tracker_theme::{kit, window};
 use rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime};
 use serde_json::{Value, json};
 
@@ -285,6 +285,36 @@ fn a_saved_entry_is_not_saved_again() {
     assert_eq!((rt.state.kind().name.as_str(), rt.state.text.text.as_str()), ("todo", ""));
     press(&mut rt, Key::Enter, Mods::default());
     assert_eq!(saves(&rx), []);
+}
+
+fn window_view(s: &Capture, _: &mut Cx<Capture>) -> El {
+    capture::window(ui(), s)
+}
+
+/// A native capture window, sized to its content as the app's is.
+fn native(state: Capture) -> Runtime<Capture> {
+    let mut rt = runtime(state, window_view, capture::ENTRY);
+    rt.host.set_fit_height(true);
+    draw(&mut rt);
+    rt
+}
+
+#[test]
+fn a_capture_window_is_only_as_tall_as_the_panel() {
+    for tab in 0..capture::builtin_kinds().len() {
+        let height = native(Capture { tab, ..Capture::default() }).content_height();
+        assert!((100.0..window::CAPTURE_MAX_HEIGHT).contains(&height), "tab {tab} opens {height} tall");
+    }
+}
+
+#[test]
+fn a_capture_window_grows_to_hold_an_open_list() {
+    let mut rt = native(Capture { tab: 1, ..Capture::default() });
+    assert!(rt.content_height() < window::CAPTURE_MAX_HEIGHT);
+    press(&mut rt, Key::Tab, Mods::default());
+    press(&mut rt, Key::Text(" ".into()), Mods::default());
+    assert!(rt.state.due_select.is_open());
+    assert_eq!(rt.content_height(), window::CAPTURE_MAX_HEIGHT);
 }
 
 fn settings_view(s: &Settings, cx: &mut Cx<Settings>) -> El {

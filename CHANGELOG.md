@@ -8,6 +8,8 @@
 - **Check-ins.** A small card asks what you're working on, at the times and days you choose. It won't take over your keyboard until you click into it.
 - **Light and dark looks**, or let it follow your system.
 - **No tray? No problem.** A window with the same actions is there instead.
+- **Fixed on a Mac:** what's in a window no longer runs under its close, minimise and zoom buttons.
+- **A smaller quick capture window** on Mac and Windows. It is only as big as what's in it, without the empty border around it.
 - **Settings window.** Open it from the tray (**Settings…**), or press `Ctrl+,` (`⌘,` on a Mac) in quick capture. Changes apply right away.
 - **Updates.** The tray tells you when a new version is ready and shows what's new. Under **Settings › Updates** you can check or update now, choose how updates arrive, or go back to the previous version. If an update doesn't work, the previous version is restored.
 - **Nothing lost during upgrades.** If another device has upgraded your notes, anything you capture here is held and saved once this device updates.
