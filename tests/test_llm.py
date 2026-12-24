@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 import unittest
 
@@ -121,6 +122,63 @@ class Calls(WithCopilot):
     def test_a_test_cannot_run_the_real_copilot(self):
         self.dt("settings", "unset", "--scope", "device", "--key", "copilot.path")
         self.assertIsNone(llm.program(self.ctx()))
+
+
+class SignIn(WithCopilot):
+    """dt's own Copilot folder is told which account yours is signed in to."""
+
+    ME = {"host": "https://github.com", "login": "someone"}
+    OTHER = {"host": "https://github.com", "login": "someone-else"}
+
+    def config(self, folder, **data):
+        folder.mkdir(parents=True, exist_ok=True)
+        text = "// This file is managed automatically.\n" + json.dumps(data, indent=2)
+        (folder / "config.json").write_text(text, encoding="utf-8")
+
+    def yours(self):
+        return self.root / "home" / ".copilot"
+
+    def ours(self):
+        return self.ctx().state_dir / "copilot-home"
+
+    def call(self) -> dict | None:
+        llm.complete(self.ctx(), "hi", category="ask")
+        path = self.ours() / "config.json"
+        if not path.exists():
+            return None
+        lines = path.read_text(encoding="utf-8").splitlines()
+        return json.loads("\n".join(x for x in lines if not x.startswith("//")))
+
+    def test_only_who_you_are_is_copied(self):
+        self.config(self.yours(), lastLoggedInUser=self.ME | {"extra": "no"},
+                    loggedInUsers=[self.ME], copilotTokens={"someone": "not-a-real-token"},
+                    trustedFolders=["somewhere"])
+        self.assertEqual(self.call(), {"lastLoggedInUser": self.ME, "loggedInUsers": [self.ME]})
+
+    def test_it_follows_you_and_keeps_what_copilot_wrote(self):
+        self.config(self.ours(), firstLaunchAt="2026-12-01", lastLoggedInUser=self.ME)
+        self.config(self.yours(), lastLoggedInUser=self.OTHER)
+        self.assertEqual(self.call(),
+                         {"firstLaunchAt": "2026-12-01", "lastLoggedInUser": self.OTHER})
+
+    def test_copilot_home_says_where_yours_is(self):
+        os.environ["COPILOT_HOME"] = str(self.root / "elsewhere")
+        self.config(self.root / "elsewhere", last_logged_in_user=self.ME)
+        self.assertEqual(self.call(), {"last_logged_in_user": self.ME})
+
+    def test_a_token_kept_in_our_folder_keeps_its_account(self):
+        own = {"lastLoggedInUser": self.OTHER, "copilotTokens": {"x": "not-a-real-token"}}
+        self.config(self.ours(), **own)
+        self.config(self.yours(), lastLoggedInUser=self.ME)
+        self.assertEqual(self.call(), own)
+
+    def test_nothing_usable_changes_nothing(self):
+        self.assertIsNone(self.call())  # no config of yours at all
+        self.yours().mkdir(parents=True)
+        for text in ("not json", "[]", '{"lastLoggedInUser": "someone"}'):
+            with self.subTest(text=text):
+                (self.yours() / "config.json").write_text(text, encoding="utf-8")
+                self.assertIsNone(self.call())
 
 
 class Tidy(WithCopilot):
