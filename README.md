@@ -37,11 +37,11 @@ Only some agents have been tried against real logs
 The installer adds [`uv`](https://docs.astral.sh/uv/) if you have none. You also want:
 
 - **[GitHub Copilot CLI](https://docs.github.com/en/copilot)**, for the summaries and
-  `dt ask`: install it, run `copilot` and `/login`. The account needs a plan with AI
-  credits and access to Claude Haiku 5.5. Without it, capture, check-ins and backups
-  still work. `dt` turns session sync off for its own calls; your own Copilot sessions
-  follow your own settings. On a work computer, check your employer's policy on sending
-  work notes through Copilot.
+  `dt ask`: install it, run `copilot` and `/login`; `dt` uses the account signed in
+  there. The account needs a plan with AI credits and access to Claude Haiku 5.5. Without
+  it, capture, check-ins and backups still work. `dt` turns session sync off for its own
+  calls; your own Copilot sessions follow your own settings. On a work computer, check
+  your employer's policy on sending work notes through Copilot.
 - **[Obsidian](https://obsidian.md)**, to read and browse your notes. The app's editor
   opens one note at a time; it has no note list or search window. `dt` and the app also
   work on a plain folder of Markdown without it.

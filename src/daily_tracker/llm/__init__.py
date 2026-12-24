@@ -85,6 +85,7 @@ def complete(ctx: Ctx, prompt: str, *, category: str, model: str | None = None,
                            copilot.message_for("not_installed", model))
     work, home = sandbox.folders(ctx)
     sandbox.prune(home)
+    sandbox.share_account(home)
     try:
         reply = copilot.call(found, prompt, model=model, work=work, home=home, timeout=timeout)
     except CopilotError as error:

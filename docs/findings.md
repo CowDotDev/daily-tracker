@@ -15,7 +15,7 @@ Windows, X11, GNOME and Obsidian Sync are **not tested yet**.
 | Where usage appears | `--usage-output-file F`: tokens per model, plus actual cost in `totalNanoAiu` (1e9 = 1 credit = $0.01) | tested |
 | Large prompts | piped stdin with no `-p` works; 158 KB arrived whole | tested |
 | Tools off | `--available-tools=` (empty) leaves 0 tools | tested |
-| Separate state | `COPILOT_HOME=<dir>` works and stays signed in | tested |
+| Separate state | `COPILOT_HOME=<dir>` works and stays signed in on Linux, **not on macOS** (below) | tested |
 | From a systemd user unit | works | tested |
 | Reasoning effort | `none` is rejected for Haiku 5.5; `low` works; default is `medium` | tested |
 
@@ -40,6 +40,14 @@ Checked 2026-12-22, when the layer was built (Linux):
 | No network | exit 1, stderr `Error: Failed to load models`, then `[ECONNREFUSED]` | tested (dead proxy) |
 | Out of AI credits, rate limited | **not seen**; dt matches `quota`, `credits`, `402`, `429`, `rate limit` | guess |
 | Sonnet 5.5 (escalation) | ID `claude-sonnet-5.5` **not tried**; $2 in, $0.10 cached, $2.50 cache write, $10 out | docs |
+
+Checked 2026-12-23 (macOS):
+
+| Question | Answer | How |
+|---|---|---|
+| A new `COPILOT_HOME` after `/login` | signed out; `copilot login` with that `COPILOT_HOME` fixes it | tested |
+| Why | `config.json` there records no account (`lastLoggedInUser`, `loggedInUsers`: host and login). The token is in the keychain. dt copies the account, never the token | public sources, not tried |
+| Without a keychain | the token is in `config.json` (`copilotTokens`), so dt's folder needs its own `copilot login` | public sources, not tried |
 
 Open: the rates above 100K tokens; which account a signed-out CLI falls back to;
 sign-in from an app or scheduler on macOS and Windows.

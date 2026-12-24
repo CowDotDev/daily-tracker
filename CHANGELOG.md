@@ -30,6 +30,7 @@
 
 ### CLI Changes
 
+- Fixed: on a Mac, Copilot could show as signed out although you had run `/login`. `dt`'s own Copilot folder is now told which account your `copilot` is signed in to; your token is not copied.
 - Edge builds wait until nothing new has been merged for 15 minutes, so changes merged close together arrive as one update.
 - Setup and settings: `dt init` (create or adopt a vault), `dt vault show`, `dt settings schema|get|set|unset`, `dt registry`, `dt migrate` and `dt doctor`, all with `--json`.
 - Vault writes are locked, atomic and keep line endings. A vault in a newer format is read-only.
