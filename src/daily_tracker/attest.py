@@ -3,8 +3,6 @@
 GitHub signs that statement with Sigstore. `gh` checks it where it is installed
 and works; otherwise the `sigstore` library does. Both require the same signer:
 `.github/workflows/release.yml` of the repository, run from `main` (§16.5).
-
-Neither has been run against a real release: there is none yet.
 """
 
 from __future__ import annotations

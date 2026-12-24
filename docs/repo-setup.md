@@ -33,14 +33,16 @@ there is one dependency fewer. `dt dev link` can switch them on later.
 
 ## Before the first stable release
 
-- [ ] Check your employment agreement about personal projects used on work equipment
-- [ ] Push to `main` and check that an edge release appears, with `manifest.json`,
+- [x] Push to `main` and check that an edge release appears, with `manifest.json`,
       `attestation.sigstore.json`, `SHA256SUMS`, the installers and three app archives
 - [ ] Install an edge build on a device without the repository
       (`DT_CHANNEL=edge`, the `install.sh` from the `edge` release), and update it from
       the tray after the next push
 - [ ] `gh attestation verify` one of the downloaded files by hand
-- [ ] Release the first stable version: Actions, release, Run workflow, bump `none`
+- [x] Give `CHANGELOG.md` its version section: `python3 scripts/release.py bump --version
+      0.1.0`, merged to `main`. The button does this itself only when it bumps
+- [ ] Release the first stable version once CI has passed on `main` (the button does not
+      check): Actions, release, Run workflow, bump `none`
       (later ones also happen by themselves when `VERSION` is raised)
 
 The release workflow commits a bumped `VERSION` to `main` when the button asks for a

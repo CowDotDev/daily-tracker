@@ -9,9 +9,9 @@ summary of your AI agents' sessions and automatic tags) and the weekly rollup, a
 keeps count of what that costs. Your notes stay ordinary Markdown, and capture never
 waits for a model.
 
-**Status: early development.** There are edge builds of the main branch (changes merged
-close together share one) and no numbered release yet. It has been used on Linux. **macOS and Windows have only run
-the automated tests; nobody has used it on either by hand**, so expect rough edges there.
+**Status: early development.** It has been used mostly on Linux. **macOS and Windows have
+had only a quick try by hand, not the full [smoke test](docs/smoke-test.md)**, so expect
+rough edges there.
 Only some agents have been tried against real logs
 ([docs/harness-specs.md](docs/harness-specs.md), [docs/findings.md](docs/findings.md)).
 
@@ -27,6 +27,9 @@ Only some agents have been tried against real logs
 ## Set up a computer
 
 ### 1. Prerequisites
+
+There are builds for Linux (x86_64), macOS (Apple silicon) and Windows (x86_64), not for
+Intel Macs or Linux on ARM.
 
 | | |
 |---|---|
@@ -48,23 +51,23 @@ The installer adds [`uv`](https://docs.astral.sh/uv/) if you have none. You also
 
 ### 2. Install
 
-There is no numbered release yet, so install the edge build. Replace `<owner>` with the
-account that publishes the copy you want.
+Replace `<owner>` with the account that publishes the copy you want.
 
 Linux and macOS:
 
 ```sh
-curl -fsSL https://github.com/<owner>/daily-tracker/releases/download/edge/install.sh | sh
+curl -fsSL https://github.com/<owner>/daily-tracker/releases/latest/download/install.sh | sh
 ```
 
-Windows (PowerShell; not yet tried on a Windows machine):
+Windows (PowerShell):
 
 ```sh
-irm https://github.com/<owner>/daily-tracker/releases/download/edge/install.ps1 | iex
+irm https://github.com/<owner>/daily-tracker/releases/latest/download/install.ps1 | iex
 ```
 
-Once there are numbered releases, use `releases/latest/download/` in place of
-`releases/download/edge/`.
+That is the latest numbered release. For the edge channel, which gets a build of the main
+branch as changes are merged, use `releases/download/edge/` in place of
+`releases/latest/download/`.
 
 The installer needs no administrator rights and no GitHub account. It puts `dt` and the
 app in your user folders, starts the app and has it start when you sign in, asks where your notes are

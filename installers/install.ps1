@@ -6,8 +6,6 @@
 # and lets it do the rest: the newest version of the channel (set $env:DT_CHANNEL='edge'
 # for every build of the main branch), verified and installed side by side. No
 # administrator rights, no token.
-#
-# Not yet run on Windows.
 
 function Install-DailyTracker {
     $ErrorActionPreference = 'Stop'
