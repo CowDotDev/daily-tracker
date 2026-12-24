@@ -1,5 +1,7 @@
 # daily-tracker
 
+https://github.com/user-attachments/assets/313dec68-eb7c-4aa3-b3f4-9f99a720e632
+
 A personal note-taking system on top of an Obsidian vault (or any folder of Markdown
 files): a Python `dt` CLI and a small desktop app for macOS, Linux and Windows.
 
