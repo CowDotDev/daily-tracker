@@ -2,8 +2,6 @@
 //! stable `dt.exe` and `daily-tracker.exe` never change: each reads `current.txt` beside
 //! itself, which names the version folder, and starts the program inside it
 //! (`platform/layout.py`). Standard library only, so a stub stays small and unchanging.
-//!
-//! Not yet run on Windows.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
